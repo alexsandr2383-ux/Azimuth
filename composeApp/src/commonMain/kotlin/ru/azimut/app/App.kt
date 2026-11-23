@@ -537,6 +537,18 @@ fun App() {
                     onOpenPoints = { navigate(Screen.Points) },
                     onOpenJournal = { navigate(Screen.Journal) },
                     onOpenRoutes = { navigate(Screen.Routes) },
+                    trackSummaries = summaries,
+                    onShowSaved = { summary, follow ->
+                        scope.launch {
+                            val track = withContext(Dispatchers.IO) { trackStore.load(summary.id) }
+                            if (track != null) {
+                                shownTrack = track
+                                backgroundTracks = backgroundTracks.filterNot { it.id == track.id }
+                                following = follow
+                                followSetup = ru.azimut.app.core.routing.FollowSetup()
+                            }
+                        }
+                    },
                     onOpenSettings = { navigate(Screen.Settings) },
                     onOpenHelp = { navigate(Screen.Help) },
                     onOpenAbout = { navigate(Screen.About) },

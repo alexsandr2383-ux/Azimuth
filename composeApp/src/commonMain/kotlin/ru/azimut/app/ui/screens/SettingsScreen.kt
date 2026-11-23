@@ -426,8 +426,6 @@ fun SettingsScreen(
                     Text(tr("Конвертировать .sqlitedb/.gpkg", "Convert .sqlitedb/.gpkg"))
                 }
                 Spacer(Modifier.height(8.dp))
-            }
-
                 SwitchRow(
                     tr("POI вместе с областью карт", "POI with map area download"),
                     settings.poiAutoLoad,
@@ -437,6 +435,7 @@ fun SettingsScreen(
                         "When downloading a map area, fetch POI for it too (needs network)",
                     ),
                 )
+            }
 
             if (!compact) AccordionSection(
                 tr("Ориентация карты", "Map orientation"),

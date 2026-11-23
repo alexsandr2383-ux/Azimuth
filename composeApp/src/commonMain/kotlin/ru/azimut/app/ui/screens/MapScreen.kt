@@ -186,6 +186,9 @@ fun MapScreen(
     onToggleTrackShown: (Track) -> Unit = {},
     onRenameTrack: (Track, String) -> Unit = { _, _ -> },
     onDeleteTrack: (String) -> Unit = {},
+    /** Journal contents for the route window's «Tracks & plans» tab. */
+    trackSummaries: List<ru.azimut.app.core.model.TrackSummary> = emptyList(),
+    onShowSaved: (ru.azimut.app.core.model.TrackSummary, Boolean) -> Unit = { _, _ -> },
 ) {
     val recorder by TrackRecorder.state.collectAsState()
     val locateRequest by AppCommands.locate.collectAsState()
@@ -220,11 +223,18 @@ fun MapScreen(
     var picked by remember { mutableStateOf<GeoPoint?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     val saveFailedMessage = tr(
-        "Не удалось сохранить трек. Точки остались в автосохранении.",
+        "?? ??????? ????????? ????. ????? ???????? ? ??????????????.",
         "Could not save the track. Points are kept in the autosave file.",
     )
+    val trackSavedPrefix = tr("???? ????????: ", "Track saved: ")
+    val emptyTrackMessage = tr("???? ?????? ? ?????? ?????????.", "Track is empty ? nothing to save.")
+    LaunchedEffect(Unit) { TrackRecorder.saveFailed.collect { message = saveFailedMessage } }
+    LaunchedEffect(Unit) { TrackRecorder.emptyStop.collect { message = emptyTrackMessage } }
     LaunchedEffect(Unit) {
-        TrackRecorder.saveFailed.collect { message = saveFailedMessage }
+        TrackRecorder.saved.collect { track ->
+            message = trackSavedPrefix + track.name
+            onShowTrack(track, false, ru.azimut.app.core.routing.FollowSetup())
+        }
     }
     var showExit by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
@@ -755,6 +765,7 @@ fun MapScreen(
         val wide = maxWidth >= 600.dp
         val compact = maxHeight < 600.dp
         val panelMaxHeight = maxHeight * 0.6f
+        val screenWidth = maxWidth
         val controlSize = if (compact) 44.dp else 48.dp
         val controlSpacing = if (compact) 6.dp else 8.dp
         val recordSize = if (compact) 52.dp else 62.dp
@@ -1151,30 +1162,35 @@ fun MapScreen(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
         Surface(
-            modifier = Modifier.gestureBarrier(),
+            modifier = Modifier
+                .gestureBarrier()
+                // Never reach the POI/Layers buttons in the top-right corner.
+                .widthIn(max = screenWidth - controlSize * 2 - controlSpacing - 30.dp)
+                .clickable { infoExpanded = !infoExpanded },
             shape = MapButtonShape,
             color = MapPanelColor,
             contentColor = MapPanelContent,
             shadowElevation = 4.dp,
         ) {
+          Column {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp).horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
                     formatSpeed(current?.speed),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                 )
                 Text(
                     current?.altitude?.let { "▲ ${it.roundToInt()} " + tr("м", "m") } ?: "▲ —",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
                     current?.bearing?.takeIf { (current.speed ?: 0f) >= MIN_COURSE_SPEED_MPS }
                         ?.let { "⌖ ${it.roundToInt()}°" } ?: "⌖ —",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     color = MapAccent,
                 )
                 Icon(
@@ -1196,14 +1212,59 @@ fun MapScreen(
                     )
                 }
             }
+            if (infoExpanded) {
+                Column(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp)) {
+                    Text(
+                        (if (current != null) formatCoord(current.lat, current.lon) else "—") +
+                            (if (accuracy != null) " · ±${accuracy.roundToInt()} " + tr("м", "m") else ""),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                    )
+                        val distanceLabel = tr("Пробег", "Distance")
+                    val pointsLabel = tr("Точек", "Points")
+                    val baseLabel = tr("До базы", "To base")
+                    val rallyLabel = tr("До сбора", "To rally")
+                    val details = mutableListOf<Pair<String, String>>()
+                    details.add(distanceLabel to formatDistance(recorder.distanceMeters))
+                    details.add(pointsLabel to recorder.points.size.toString())
+                    settings.basePoint?.let { base ->
+                        currentGeo?.let { position ->
+                            details.add(baseLabel to formatDistance(distanceMeters(position, base)))
+                        }
+                    }
+                    settings.rallyPoint?.let { rally ->
+                        currentGeo?.let { position ->
+                            details.add(rallyLabel to formatDistance(distanceMeters(position, rally)))
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        details.forEach { (label, value) ->
+                            Text(
+                                "$label $value",
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+          }
         }
 
-        RecordingStatusCard(
-            recording = recorder.recording,
-            elapsedSec = recElapsedSec,
-            points = recorder.points.size,
-            onRecPressed = { onRecPressed() },
-        )
+        // Idle needs no card: the REC button already says "not recording".
+        if (recorder.recording) {
+            RecordingStatusCard(
+                recording = true,
+                elapsedSec = recElapsedSec,
+                points = recorder.points.size,
+                distanceMeters = recorder.distanceMeters,
+                onRecPressed = { onRecPressed() },
+            )
+        }
 
         corridorProgress?.let { (d, ttl) ->
             Surface(
@@ -1244,12 +1305,16 @@ fun MapScreen(
             }
         }
 
-        // Layers + POI toggle: top-right corner.
-        Row(
+        // POI toggle + Layers, with Search right under Layers: top-right corner.
+        Column(
             Modifier
                 .align(Alignment.TopEnd)
                 .padding(top = 10.dp, end = 10.dp)
                 .gestureBarrier(),
+            verticalArrangement = Arrangement.spacedBy(controlSpacing),
+            horizontalAlignment = Alignment.End,
+        ) {
+        Row(
             horizontalArrangement = Arrangement.spacedBy(controlSpacing),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1281,6 +1346,15 @@ fun MapScreen(
                         onDismiss = { showLayers = false },
                     )
                 }
+            }
+        }
+            MapControl(Icons.Filled.Search, tr("Поиск", "Search"), size = controlSize) { showSearch = true }
+            if (showSearch) {
+                MapSearchSheet(
+                    points = points + remember(poiVersion) { ru.azimut.app.core.poi.PoiCache.asWaypoints() },
+                    onGo = { gotoTarget = it; gotoKey++ },
+                    onDismiss = { showSearch = false },
+                )
             }
         }
 
@@ -1330,13 +1404,6 @@ fun MapScreen(
                 ) { TrackRecorder.setPaused(!recorder.paused) }
             }
 
-            if (currentGeo != null && camera != null) {
-                MapControl(
-                    Icons.Filled.MyLocation,
-                    tr("К текущему местоположению", "Back to location"),
-                    size = controlSize,
-                ) { recenter++ }
-            }
 
             MapControl(
                 Icons.Filled.Route,
@@ -1348,19 +1415,8 @@ fun MapScreen(
                 secondaryMenu = null
             }
 
-            MapControl(Icons.Filled.Search, tr("Поиск", "Search"), size = controlSize) { showSearch = true }
-            if (showSearch) {
-                MapSearchSheet(
-                    points = points + remember(poiVersion) { ru.azimut.app.core.poi.PoiCache.asWaypoints() },
-                    onGo = { gotoTarget = it; gotoKey++ },
-                    onDismiss = { showSearch = false },
-                )
-            }
 
 
-            MapControl(Icons.Filled.AddLocationAlt, tr("Точка", "Waypoint"), size = controlSize) {
-                if (currentGeo == null) message = noFixMessage else picked = currentGeo
-            }
 
             if (showPoiTypes) {
                 AlertDialog(
@@ -1446,6 +1502,25 @@ fun MapScreen(
                 }
             }
 
+        }
+
+        // Bottom-right: back to my location, Menu right under it.
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(end = 10.dp, bottom = 10.dp)
+                .gestureBarrier(),
+            verticalArrangement = Arrangement.spacedBy(controlSpacing),
+            horizontalAlignment = Alignment.End,
+        ) {
+            if (currentGeo != null && camera != null) {
+                MapControl(
+                    Icons.Filled.MyLocation,
+                    tr("К текущему местоположению", "Back to location"),
+                    size = controlSize,
+                ) { recenter++ }
+            }
             MapControl(Icons.Filled.Menu, tr("Меню", "Menu"), size = controlSize) { showMenu = true }
             if (showMenu) {
                 MapMenuSheet(
@@ -1679,70 +1754,7 @@ fun MapScreen(
                     },
                 )
             }
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { infoExpanded = !infoExpanded },
-                shape = RoundedCornerShape(12.dp),
-                color = MapPanelColor,
-                contentColor = MapPanelContent,
-                tonalElevation = 2.dp,
-            ) {
-                Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            (if (current != null) formatCoord(current.lat, current.lon) else "—") +
-                                " · " + formatSpeed(current?.speed),
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            " · " + (if (accuracy != null) "±${accuracy.roundToInt()} м" else "±—"),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (accuracy == null || accuracy > 30f) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                            maxLines = 1,
-                        )
-                    }
-                    if (infoExpanded) {
-                        val distanceLabel = tr("Пробег", "Distance")
-                        val pointsLabel = tr("Точек", "Points")
-                        val baseLabel = tr("До базы", "To base")
-                        val rallyLabel = tr("До сбора", "To rally")
-                        val details = mutableListOf<Pair<String, String>>()
-                        details.add(distanceLabel to formatDistance(recorder.distanceMeters))
-                        details.add(pointsLabel to recorder.points.size.toString())
-                        settings.basePoint?.let { base ->
-                            currentGeo?.let { position ->
-                                details.add(baseLabel to formatDistance(distanceMeters(position, base)))
-                            }
-                        }
-                        settings.rallyPoint?.let { rally ->
-                            currentGeo?.let { position ->
-                                details.add(rallyLabel to formatDistance(distanceMeters(position, rally)))
-                            }
-                        }
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            details.forEach { (label, value) ->
-                                Text(
-                                    "$label $value",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+
         }
         }
     }
@@ -1903,6 +1915,12 @@ fun MapScreen(
             },
             onDownloadSegments = { downloadRoutingData() },
             fuelText = fuelText.orEmpty(),
+            summaries = trackSummaries,
+            onShowSaved = { summary, follow ->
+                routeDialogOpen = false
+                onShowSaved(summary, follow)
+            },
+            onOpenJournal = { routeDialogOpen = false; onOpenJournal() },
         )
     }
 

@@ -831,7 +831,10 @@ actual fun PlatformMap(
                 for (waypoint in waypoints) {
                     val center = onScreen(waypoint) ?: continue
                     if (seen++ % stride != 0) continue
-                    drawPoiIcon(center, waypoint.poiType, iconScale)
+                    // «Other»/unknown POIs carry no glyph and are numerous: draw them 40% smaller.
+                    val plain = waypoint.poiType == ru.azimut.app.core.model.PoiTypes.OTHER ||
+                        waypoint.poiType !in ru.azimut.app.core.model.PoiTypes.ALL
+                    drawPoiIcon(center, waypoint.poiType, if (plain) iconScale * 0.6f else iconScale)
                 }
             }
 

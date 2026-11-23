@@ -253,10 +253,11 @@ internal fun RecordingStatusCard(
     recording: Boolean,
     elapsedSec: Long,
     points: Int,
+    distanceMeters: Double = 0.0,
     onRecPressed: () -> Unit,
 ) {
     androidx.compose.material3.Surface(
-        modifier = Modifier.clickable { if (!recording) onRecPressed() },
+        modifier = Modifier.clickable { onRecPressed() },
         shape = MapButtonShape,
         color = if (recording) MapRecordRed else MapPanelColor,
         contentColor = if (recording) androidx.compose.ui.graphics.Color.White else MapPanelContent,
@@ -272,16 +273,16 @@ internal fun RecordingStatusCard(
                 val mm = (elapsedSec % 3600) / 60
                 val ss = elapsedSec % 60
                 val stamp = if (hh > 0) "%d:%02d:%02d".format(hh, mm, ss) else "%02d:%02d".format(mm, ss)
+                val dist = if (distanceMeters >= 950) "%.1f km".format(distanceMeters / 1000) else "${distanceMeters.toInt()} m"
                 Text(
-                    "● $stamp · $points " + tr("точ.", "pts"),
+                    "? $stamp ? $dist ? $points " + tr("???", "pts") + " ? " + tr("??????? ????? ??????????", "tap to stop"),
                     style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
                 )
             } else {
-                Text(
-                    tr("⏺ Не записано", "⏺ Not recording"),
-                    style = MaterialTheme.typography.labelLarge,
-                )
+                Text(tr("? ?? ????????????", "? Not recording"), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
 }
+
