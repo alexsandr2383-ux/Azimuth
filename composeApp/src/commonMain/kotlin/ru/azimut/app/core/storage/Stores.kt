@@ -138,11 +138,11 @@ class TrackStore {
                 val text = PlatformFiles.readText("tracks/$fileName") ?: return@mapNotNull null
                 val track = runCatching { Gpx.parseImport(text).tracks.firstOrNull() }.getOrNull()
                     ?: return@mapNotNull null
-                println("AZ-REBUILD $fileName ${System.currentTimeMillis() - fileStart} ms")
+                ru.azimut.app.core.log.AppLog.debug("REBUILD", "$fileName ${System.currentTimeMillis() - fileStart} ms")
                 track.copy(id = fileName.substringBeforeLast('.')).toSummary()
             }
             .sortedByDescending { it.startedAt }
-        println("AZ-REBUILD total ${System.currentTimeMillis() - t0} ms, ${summaries.size} tracks")
+        ru.azimut.app.core.log.AppLog.debug("REBUILD", "total ${System.currentTimeMillis() - t0} ms, ${summaries.size} tracks")
         if (summaries.isNotEmpty()) {
             runCatching { PlatformFiles.writeText("tracks/index.json", json.encodeToString(summaries)) }
         }

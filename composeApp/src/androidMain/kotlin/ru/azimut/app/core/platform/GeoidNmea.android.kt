@@ -1,10 +1,13 @@
 package ru.azimut.app.core.platform
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.location.OnNmeaMessageListener
+import androidx.core.content.ContextCompat
 
 /**
  * Geoid separation N (ellipsoid − sea level) from the receiver's own NMEA GGA sentences.
@@ -26,6 +29,9 @@ object GeoidNmea {
         if (Build.VERSION.SDK_INT >= 34) return
         users++
         if (listener != null) return
+        if (ContextCompat.checkSelfPermission(AndroidApp.context, Manifest.permission.ACCESS_FINE_LOCATION) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return
         val l = OnNmeaMessageListener { message, _ -> parse(message) }
         runCatching {
             manager.addNmeaListener(l, Handler(Looper.getMainLooper()))

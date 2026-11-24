@@ -1,5 +1,6 @@
 package ru.azimut.app.core.platform
 
+import android.os.Build
 import java.io.File
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
@@ -127,7 +128,7 @@ actual object PlatformFiles {
     }.getOrDefault(false)
 
     actual fun hasAllFilesAccess(): Boolean = runCatching {
-        android.os.Environment.isExternalStorageManager()
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && android.os.Environment.isExternalStorageManager()
     }.getOrDefault(false)
 
     actual fun requestAllFilesAccess() {

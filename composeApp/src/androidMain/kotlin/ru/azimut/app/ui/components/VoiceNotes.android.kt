@@ -1,6 +1,7 @@
 package ru.azimut.app.ui.components
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -20,6 +21,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ru.azimut.app.core.platform.AndroidApp
 import ru.azimut.app.core.platform.PlatformFiles
 import java.io.File
 import java.io.FileOutputStream
@@ -38,6 +40,9 @@ private class AndroidWavRecorder {
     @Volatile private var active = false
 
     fun start(): Boolean {
+        if (ContextCompat.checkSelfPermission(AndroidApp.context, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return false
         val minBuffer = AudioRecord.getMinBufferSize(
             VOICE_SAMPLE_RATE,
             AudioFormat.CHANNEL_IN_MONO,
@@ -130,6 +135,7 @@ private class AndroidWavRecorder {
     }
 }
 
+@SuppressLint("RememberReturnType")
 @Composable
 actual fun rememberVoiceRecorder(
     onSaved: (fileName: String) -> Unit,

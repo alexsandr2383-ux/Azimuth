@@ -113,7 +113,7 @@ fun App() {
 
     LaunchedEffect(Unit) {
         val t0 = System.currentTimeMillis()
-        fun mark(label: String) = println("AZ-SPLASH $label ${System.currentTimeMillis() - t0} ms")
+        fun mark(label: String) = ru.azimut.app.core.log.AppLog.debug("SPLASH", "$label ${System.currentTimeMillis() - t0} ms")
         PlatformFiles.ensureDirs()
         mark("ensureDirs")
         UserMaps.refresh()

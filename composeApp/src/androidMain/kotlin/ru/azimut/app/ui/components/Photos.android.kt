@@ -1,5 +1,6 @@
 package ru.azimut.app.ui.components
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -36,6 +37,7 @@ actual fun loadPhoto(fileName: String, maxSize: Int): ImageBitmap? = runCatching
     decodeSampled({ file.inputStream() }, maxSize)?.asImageBitmap()
 }.getOrNull()
 
+@SuppressLint("RememberReturnType")
 @Composable
 actual fun rememberPhotoCapture(
     quality: String,

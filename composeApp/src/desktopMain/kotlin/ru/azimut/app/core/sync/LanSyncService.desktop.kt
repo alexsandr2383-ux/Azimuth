@@ -8,6 +8,7 @@ import java.io.File
 import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.security.SecureRandom
+import java.util.UUID
 import java.util.concurrent.Executors
 
 /**
@@ -16,6 +17,9 @@ import java.util.concurrent.Executors
  * path traversal is rejected, writes are atomic-ish (tmp + rename).
  */
 actual object LanSyncService {
+    private const val MAX_PUT_BYTES = 512L * 1024 * 1024
+    private const val MIN_FREE_BYTES = 256L * 1024 * 1024
+
     private var server: HttpServer? = null
     private var info: LanServerInfo? = null
     private var executor: java.util.concurrent.ExecutorService? = null
@@ -117,18 +121,42 @@ actual object LanSyncService {
                             exchange.responseBody.use { Files.copy(file.toPath(), it) }
                         }
                         "PUT" -> {
+                            val declared = exchange.requestHeaders.getFirst("Content-Length")?.toLongOrNull()
+                            if (declared != null && declared > MAX_PUT_BYTES) {
+                                exchange.sendResponseHeaders(413, -1)
+                                return
+                            }
+                            val usable = runCatching { Files.getFileStore(root.toPath()).usableSpace }
+                                .getOrElse { Long.MAX_VALUE }
+                            val limit = minOf(MAX_PUT_BYTES, maxOf(0L, usable - MIN_FREE_BYTES))
                             file.parentFile?.mkdirs()
-                            val tmp = File(file.parentFile, file.name + ".lan-tmp")
+                            val tmp = File(file.parentFile, file.name + ".lan-${UUID.randomUUID()}.tmp")
                             // Stream the body to disk: bodies can be hundreds of MB.
-                            val written = runCatching {
+                            val buffer = ByteArray(64 * 1024)
+                            var written = 0L
+                            val overflow = runCatching {
                                 exchange.requestBody.use { input ->
-                                    tmp.outputStream().use { input.copyTo(it) }
+                                    tmp.outputStream().use { output ->
+                                        while (true) {
+                                            val read = input.read(buffer)
+                                            if (read < 0) break
+                                            written += read
+                                            if (written > limit) break
+                                            output.write(buffer, 0, read)
+                                        }
+                                    }
                                 }
-                            }.isSuccess
+                                written > limit
+                            }.getOrDefault(true)
+                            if (overflow) {
+                                tmp.delete()
+                                exchange.sendResponseHeaders(413, -1)
+                                return
+                            }
                             // File.renameTo() does not replace an existing target on
                             // Windows and would report success via a silent 200; use
                             // Files.move with REPLACE_EXISTING and fail loudly.
-                            val moved = written && runCatching {
+                            val moved = runCatching {
                                 Files.move(
                                     tmp.toPath(),
                                     file.toPath(),

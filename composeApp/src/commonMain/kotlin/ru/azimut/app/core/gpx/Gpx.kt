@@ -2,6 +2,7 @@ package ru.azimut.app.core.gpx
 
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
+import ru.azimut.app.core.log.AppLog
 import ru.azimut.app.core.model.GeoPoint
 import ru.azimut.app.core.model.KIND_TRACK
 import ru.azimut.app.core.model.PoiTypes
@@ -23,7 +24,154 @@ data class GpxImportOutcome(
     val failed: Boolean = false,
 )
 
+private class RawPoint(
+    val lat: Double,
+    val lon: Double,
+    val segStart: Boolean = false,
+) {
+    var altitude: Double? = null
+    var timeMillis: Long = 0L
+    var accuracy: Float? = null
+    var speed: Float? = null
+    var bearing: Float? = null
+    var susanin: Boolean = false
+    var trail: Boolean = false
+
+    fun assign(name: String, value: String) {
+        when (name) {
+            "ele" -> altitude = value.toDoubleOrNull()
+            "time" -> timeMillis = parseIso(value)
+            "accuracy" -> accuracy = value.toFloatOrNull()
+            "speed" -> speed = value.toFloatOrNull()
+            "bearing" -> bearing = value.toFloatOrNull()
+            "susanin" -> susanin = value.equals("true", ignoreCase = true)
+            "trail" -> trail = value.equals("true", ignoreCase = true) || value == "1"
+        }
+    }
+
+    fun toTrackPoint() = TrackPoint(
+        lat = lat,
+        lon = lon,
+        altitude = altitude,
+        timeMillis = timeMillis,
+        accuracy = accuracy,
+        speed = speed,
+        bearing = bearing,
+        susanin = susanin,
+        trail = trail,
+        segStart = segStart,
+    )
+
+    fun toGeoPoint() = GeoPoint(lat, lon, altitude)
+}
+
+private class RawTrack {
+    var name: String = ""
+    var profile: String? = null
+    var kind: String? = null
+    var plannedTimeSeconds: String? = null
+    val points = mutableListOf<RawPoint>()
+    var segmentCount: Int = 0
+    var pendingSegStart: Boolean = false
+
+    fun assign(name: String, value: String) {
+        when (name) {
+            "name" -> if (value.isNotEmpty()) this.name = value
+            "type" -> profile = value
+            "kind" -> kind = value
+            "plannedTimeSeconds" -> plannedTimeSeconds = value
+        }
+    }
+
+    fun finish(fallbackProfile: String, metadataTime: Long?, index: Int): Track? {
+        if (points.isEmpty()) return null
+        val trackPoints = points.map { it.toTrackPoint() }
+        val startedAt = trackPoints.firstOrNull { it.timeMillis > 0 }?.timeMillis
+            ?: metadataTime
+            ?: Clock.System.now().toEpochMilliseconds()
+        var distance = 0.0
+        for (i in 1 until trackPoints.size) {
+            if (trackPoints[i].segStart) continue
+            distance += distanceMeters(
+                GeoPoint(trackPoints[i - 1].lat, trackPoints[i - 1].lon),
+                GeoPoint(trackPoints[i].lat, trackPoints[i].lon),
+            )
+        }
+        return Track(
+            id = "import-$startedAt-$index",
+            name = name,
+            profile = normalizeProfile(profile, fallbackProfile),
+            startedAt = startedAt,
+            points = trackPoints,
+            distanceMeters = distance,
+            susanin = trackPoints.any { it.susanin },
+            kind = kind?.takeIf { it.isNotBlank() } ?: KIND_TRACK,
+            plannedTimeSeconds = plannedTimeSeconds?.toDoubleOrNull(),
+        )
+    }
+}
+
+private class RawWaypoint(val lat: Double, val lon: Double) {
+    var name: String = ""
+    var description: String = ""
+    var altitude: Double? = null
+    var timeMillis: Long = 0L
+    var sym: String? = null
+    var type: String? = null
+
+    fun assign(name: String, value: String) {
+        when (name) {
+            "name" -> if (value.isNotEmpty()) this.name = value
+            "desc" -> description = value
+            "ele" -> altitude = value.toDoubleOrNull()
+            "time" -> timeMillis = parseIso(value)
+            "sym" -> sym = value
+            "type" -> type = value
+        }
+    }
+
+    fun finish(index: Int): Waypoint = Waypoint(
+        id = "import-$lat-$lon-$index",
+        name = name.ifBlank { "Точка" },
+        description = description,
+        lat = lat,
+        lon = lon,
+        altitude = altitude,
+        createdAt = timeMillis.takeIf { it > 0 } ?: Clock.System.now().toEpochMilliseconds(),
+        kind = "imported",
+        category = PoiTypes.fromGpx(sym = sym, type = type, name = name),
+        isPoi = true,
+    )
+}
+
+private class ParsedDocument(
+    val tracks: List<Track>,
+    val waypoints: List<Waypoint>,
+    val points: List<GeoPoint>,
+)
+
+private fun parseIso(raw: String): Long =
+    runCatching { Instant.parse(raw).toEpochMilliseconds() }.getOrDefault(0L)
+
+private fun normalizeProfile(raw: String?, fallback: String): String {
+    val value = raw?.trim()?.lowercase().orEmpty()
+    if (value.isBlank()) return fallback
+    return when {
+        value.contains("hiking") || value.contains("foot") || value.contains("walk") -> "foot"
+        value.contains("mtb") -> "mtb"
+        value.contains("bike") || value.contains("cycl") -> "bike"
+        value.contains("motor") || value.contains("moto") -> "motorcycle"
+        value.contains("atv") || value.contains("quad") -> "atv"
+        value.contains("4x4") || value.contains("offroad") || value.contains("suv") -> "4x4"
+        value.contains("car") || value.contains("auto") -> "car"
+        value.contains("enduro") -> "enduro"
+        else -> fallback
+    }
+}
+
 object Gpx {
+    private const val MAX_IMPORT_CHARS = 200_000_000
+
     fun writeTrack(track: Track): String {
         val sb = StringBuilder()
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
@@ -108,214 +256,135 @@ object Gpx {
     fun parseImport(xml: String, fallbackProfile: String = "enduro"): ParsedGpx {
         val text = xml.removePrefix("\uFEFF")
         require(text.contains("<gpx", ignoreCase = true)) { "Not a GPX document" }
-        return ParsedGpx(parseTracks(text, fallbackProfile), parseWaypoints(text))
+        require(text.length <= MAX_IMPORT_CHARS) { "GPX document is too large" }
+        val document = readDocument(text, fallbackProfile)
+        return ParsedGpx(document.tracks, document.waypoints)
     }
 
-    fun parseTracks(xml: String, fallbackProfile: String = "enduro"): List<Track> {
-        val result = mutableListOf<Track>()
-        val trkRegex = Regex("<trk\\b[^>]*>(.*?)</trk>", RegexOption.DOT_MATCHES_ALL)
-        trkRegex.findAll(xml).forEach { match ->
-            val body = match.groupValues[1]
-            val points = parseTrackPoints(body)
-            if (points.isEmpty()) return@forEach
-            val name = tagValue(body, "name")?.let(::unescape).orEmpty()
-            val profile = normalizeProfile(tagValue(body, "type")?.let(::unescape), fallbackProfile)
-            val startedAt = points.firstOrNull { it.timeMillis > 0 }?.timeMillis
-                ?: metadataTime(xml)
-                ?: Clock.System.now().toEpochMilliseconds()
-            var distance = 0.0
-            for (i in 1 until points.size) {
-                if (points[i].segStart) continue
-                distance += distanceMeters(
-                    GeoPoint(points[i - 1].lat, points[i - 1].lon),
-                    GeoPoint(points[i].lat, points[i].lon),
-                )
-            }
-            result.add(
-                Track(
-                    id = "import-$startedAt-${result.size}",
-                    name = name,
-                    profile = profile,
-                    startedAt = startedAt,
-                    points = points,
-                    distanceMeters = distance,
-                    susanin = points.any { it.susanin },
-                    kind = tagValue(body, "azimut:kind")?.let(::unescape) ?: KIND_TRACK,
-                    plannedTimeSeconds = tagValue(body, "azimut:plannedTimeSeconds")?.let(::unescape)?.toDoubleOrNull(),
-                )
-            )
+    fun parseTracks(xml: String, fallbackProfile: String = "enduro"): List<Track> =
+        readDocument(xml.removePrefix("\uFEFF"), fallbackProfile).tracks
+
+    fun parseWaypoints(xml: String): List<Waypoint> =
+        readDocument(xml.removePrefix("\uFEFF"), "enduro").waypoints
+
+    fun parsePoints(xml: String): List<GeoPoint> =
+        readDocument(xml.removePrefix("\uFEFF"), "enduro").points
+
+    private fun readDocument(xml: String, fallbackProfile: String): ParsedDocument {
+        val reader = XmlPullReader(xml)
+        val stack = ArrayList<String>()
+        val rawTracks = mutableListOf<RawTrack>()
+        val rawWaypoints = mutableListOf<RawWaypoint>()
+        val points = mutableListOf<GeoPoint>()
+        var metadataTime: Long? = null
+        var currentTrack: RawTrack? = null
+        var currentWaypoint: RawWaypoint? = null
+        var currentPoint: RawPoint? = null
+        var dropped = 0
+        val text = StringBuilder()
+
+        fun finishPoint() {
+            currentPoint?.let { points.add(it.toGeoPoint()) }
+            currentPoint = null
         }
-        return result
-    }
 
-    fun parseWaypoints(xml: String): List<Waypoint> {
-        val result = mutableListOf<Waypoint>()
-        val wptRegex = Regex("<wpt\\b([^>]*)>(.*?)</wpt>", RegexOption.DOT_MATCHES_ALL)
-        wptRegex.findAll(xml.removePrefix("\uFEFF")).forEach { m ->
-            val attributes = m.groupValues[1]
-            val lat = attrValue(attributes, "lat")?.toDoubleOrNull() ?: return@forEach
-            val lon = attrValue(attributes, "lon")?.toDoubleOrNull() ?: return@forEach
-            val body = m.groupValues[2]
-            val name = tagValue(body, "name")?.let(::unescape) ?: "Точка"
-            val desc = tagValue(body, "desc")?.let(::unescape).orEmpty()
-            result.add(
-                Waypoint(
-                    id = "import-${lat}-${lon}-${result.size}",
-                    name = name,
-                    description = desc,
-                    lat = lat,
-                    lon = lon,
-                    altitude = tagValue(body, "ele")?.toDoubleOrNull(),
-                    createdAt = parseTimeMillis(tagValue(body, "time"))
-                        ?: Clock.System.now().toEpochMilliseconds(),
-                    kind = "imported",
-                    category = PoiTypes.fromGpx(
-                        sym = tagValue(body, "sym")?.let(::unescape),
-                        type = tagValue(body, "type")?.let(::unescape),
-                        name = name,
-                    ),
-                    isPoi = true,
-                )
-            )
+        fun finishWaypoint() {
+            currentWaypoint?.let { rawWaypoints.add(it) }
+            currentWaypoint = null
         }
-        return result
-    }
 
-    private fun parseTrackPoints(xml: String): List<TrackPoint> {
-        val result = mutableListOf<TrackPoint>()
-        val trkptRegex = Regex("<trkpt\\b([^>]*)>(.*?)</trkpt>", RegexOption.DOT_MATCHES_ALL)
-        // Each <trkseg> after the first one marks its first point as a segment start.
-        val segPositions = Regex("<trkseg\\b").findAll(xml).map { it.range.first }.toList()
-        var segIdx = 0
-        trkptRegex.findAll(xml).forEach { m ->
-            var newSeg = false
-            while (segIdx < segPositions.size && segPositions[segIdx] < m.range.first) {
-                if (segIdx > 0) newSeg = true
-                segIdx++
-            }
-            val attributes = m.groupValues[1]
-            val lat = attrValue(attributes, "lat")?.toDoubleOrNull() ?: return@forEach
-            val lon = attrValue(attributes, "lon")?.toDoubleOrNull() ?: return@forEach
-            val body = m.groupValues[2]
-            result.add(
-                TrackPoint(
-                    lat = lat,
-                    lon = lon,
-                    altitude = tagValue(body, "ele")?.toDoubleOrNull(),
-                    timeMillis = parseTimeMillis(tagValue(body, "time")) ?: 0L,
-                    accuracy = tagValue(body, "azimut:accuracy")?.toFloatOrNull(),
-                    speed = tagValue(body, "azimut:speed")?.toFloatOrNull(),
-                    bearing = tagValue(body, "azimut:bearing")?.toFloatOrNull(),
-                    susanin = tagValue(body, "azimut:susanin")?.equals("true", ignoreCase = true) == true,
-                    trail = tagValue(body, "azimut:trail")?.equals("true", ignoreCase = true) == true,
-                    segStart = newSeg && result.isNotEmpty(),
-                )
-            )
-        }
-        return result
-    }
-
-    // Manual scans instead of Regex(...) per call: a 10k-waypoint file asks for these
-    // values ~60k times, and compiling a fresh pattern each time dominated the import.
-    private fun attrValue(attributes: String, name: String): String? {
-        var from = 0
         while (true) {
-            val start = attributes.indexOf(name, from, ignoreCase = true)
-            if (start < 0) return null
-            var i = start + name.length
-            while (i < attributes.length && attributes[i].isWhitespace()) i++
-            if (i < attributes.length && attributes[i] == '=') {
-                i++
-                while (i < attributes.length && attributes[i].isWhitespace()) i++
-                if (i < attributes.length && attributes[i] == '"') {
-                    val end = attributes.indexOf('"', i + 1)
-                    if (end > i + 1) return attributes.substring(i + 1, end)
+            val token = reader.next()
+            when (token.event) {
+                XmlEvent.EOF -> break
+                XmlEvent.START -> {
+                    text.setLength(0)
+                    when (token.name) {
+                        "trk", "rte" -> {
+                            currentTrack = RawTrack()
+                            rawTracks.add(currentTrack!!)
+                        }
+                        "trkseg" -> currentTrack?.let {
+                            it.segmentCount++
+                            if (it.segmentCount > 1) it.pendingSegStart = true
+                        }
+                        "trkpt", "rtept" -> {
+                            val lat = token.attributes["lat"]?.toDoubleOrNull()
+                            val lon = token.attributes["lon"]?.toDoubleOrNull()
+                            if (lat == null || lon == null) {
+                                dropped++
+                                currentPoint = null
+                            } else {
+                                val point = RawPoint(
+                                    lat = lat,
+                                    lon = lon,
+                                    segStart = if (token.name == "trkpt") currentTrack?.pendingSegStart == true else false,
+                                )
+                                if (token.name == "trkpt") currentTrack?.pendingSegStart = false
+                                currentPoint = point
+                                currentTrack?.points?.add(point)
+                            }
+                        }
+                        "wpt" -> {
+                            val lat = token.attributes["lat"]?.toDoubleOrNull()
+                            val lon = token.attributes["lon"]?.toDoubleOrNull()
+                            currentWaypoint = if (lat != null && lon != null) RawWaypoint(lat, lon) else {
+                                dropped++
+                                null
+                            }
+                        }
+                    }
+                    if (token.selfClosing) {
+                        when (token.name) {
+                            "trkpt", "rtept" -> finishPoint()
+                            "wpt" -> finishWaypoint()
+                        }
+                    } else {
+                        stack.add(token.name)
+                    }
+                }
+                XmlEvent.TEXT -> text.append(token.text)
+                XmlEvent.END -> {
+                    val value = text.toString().trim()
+                    val owner = stack.asReversed().firstOrNull {
+                        it == "trkpt" || it == "rtept" || it == "wpt" || it == "trk" || it == "rte"
+                    }
+                    if (token.name == "time" && stack.contains("metadata")) {
+                        metadataTime = parseIso(value).takeIf { it > 0 }
+                    } else {
+                        when (owner) {
+                            "trkpt", "rtept" -> currentPoint?.assign(token.name, value)
+                            "wpt" -> currentWaypoint?.assign(token.name, value)
+                            "trk", "rte" -> currentTrack?.assign(token.name, value)
+                        }
+                    }
+                    when (token.name) {
+                        "trkpt", "rtept" -> finishPoint()
+                        "wpt" -> finishWaypoint()
+                        "trk", "rte" -> currentTrack = null
+                    }
+                    stack.removeLastOrNull()
+                    text.setLength(0)
                 }
             }
-            from = start + name.length
         }
+        if (dropped > 0) AppLog.warn("Gpx", "Dropped $dropped malformed GPX elements")
+        val tracks = rawTracks.mapIndexedNotNull { index, it -> it.finish(fallbackProfile, metadataTime, index) }
+        val waypoints = rawWaypoints.mapIndexed { index, it -> it.finish(index) }
+        return ParsedDocument(tracks, waypoints, points)
     }
 
-    private fun tagValue(xml: String, tag: String): String? {
-        val open = "<$tag"
-        var from = 0
-        while (true) {
-            val start = xml.indexOf(open, from, ignoreCase = true)
-            if (start < 0) return null
-            val afterName = start + open.length
-            if (afterName < xml.length &&
-                xml[afterName] != '>' && !xml[afterName].isWhitespace()
-            ) {
-                from = afterName
-                continue
-            }
-            val openEnd = xml.indexOf('>', afterName)
-            if (openEnd < 0) return null
-            val closeStart = xml.indexOf("</$tag>", openEnd + 1, ignoreCase = true)
-            if (closeStart < 0) return null
-            return xml.substring(openEnd + 1, closeStart).trim()
-        }
-    }
-
-    private fun parseTimeMillis(raw: String?): Long? =
-        raw?.takeIf { it.isNotBlank() }?.let {
-            runCatching { Instant.parse(it).toEpochMilliseconds() }.getOrNull()
-        }
-
-    private fun normalizeProfile(raw: String?, fallback: String): String {
-        val value = raw?.trim()?.lowercase().orEmpty()
-        if (value.isBlank()) return fallback
-        return when {
-            value.contains("hiking") || value.contains("foot") || value.contains("walk") -> "foot"
-            value.contains("mtb") -> "mtb"
-            value.contains("bike") || value.contains("cycl") -> "bike"
-            value.contains("motor") || value.contains("moto") -> "motorcycle"
-            value.contains("atv") || value.contains("quad") -> "atv"
-            value.contains("4x4") || value.contains("offroad") || value.contains("suv") -> "4x4"
-            value.contains("car") || value.contains("auto") -> "car"
-            value.contains("enduro") -> "enduro"
-            else -> fallback
-        }
-    }
-
-    fun parsePoints(xml: String): List<GeoPoint> {
-        val result = mutableListOf<GeoPoint>()
-        val trkRegex = Regex("<trkpt[^>]*lat=\"([-0-9.]+)\"[^>]*lon=\"([-0-9.]+)\"[^>]*>(.*?)</trkpt>", RegexOption.DOT_MATCHES_ALL)
-        val eleRegex = Regex("<ele>(.*?)</ele>", RegexOption.DOT_MATCHES_ALL)
-        trkRegex.findAll(xml).forEach { m ->
-            val lat = m.groupValues[1].toDoubleOrNull() ?: return@forEach
-            val lon = m.groupValues[2].toDoubleOrNull() ?: return@forEach
-            val ele = eleRegex.find(m.groupValues[3])?.groupValues?.get(1)?.toDoubleOrNull()
-            result.add(GeoPoint(lat, lon, ele))
-        }
-        return result
-    }
-
-    /** GPX 1.1 links to the point's photos, relative to the NavData/ folder. */
     private fun photoLinks(w: Waypoint): String = w.photos.joinToString("") { photo ->
         "    <link href=\"photos/${escape(photo)}\"><type>image/jpeg</type></link>\n"
     }
 
     private fun coord(value: Double): String = formatFixed(value, 7)
 
-    /** <metadata><time> of the document — the start time for point-less routes. */
-    private fun metadataTime(xml: String): Long? =
-        Regex("<metadata>.*?<time>(.*?)</time>", RegexOption.DOT_MATCHES_ALL)
-            .find(xml)?.groupValues?.get(1)?.trim()
-            ?.let { runCatching { Instant.parse(it).toEpochMilliseconds() }.getOrNull() }
-
-    private fun iso(timeMillis: Long): String =
-        Instant.fromEpochMilliseconds(timeMillis).toString()
+    private fun iso(timeMillis: Long): String = Instant.fromEpochMilliseconds(timeMillis).toString()
 
     private fun escape(s: String): String = s
         .replace("&", "&amp;")
         .replace("<", "&lt;")
         .replace(">", "&gt;")
         .replace("\"", "&quot;")
-
-    private fun unescape(s: String): String = s
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&amp;", "&")
 }

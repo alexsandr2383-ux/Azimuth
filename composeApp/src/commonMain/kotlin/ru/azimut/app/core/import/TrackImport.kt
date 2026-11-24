@@ -1,6 +1,8 @@
 package ru.azimut.app.core.import
 
 import kotlinx.datetime.Clock
+import ru.azimut.app.core.gpx.XmlEvent
+import ru.azimut.app.core.gpx.XmlPullReader
 import ru.azimut.app.core.gpx.GpxImportOutcome
 import ru.azimut.app.core.gpx.GpxImporter
 import ru.azimut.app.core.model.Track
@@ -62,15 +64,76 @@ object TrackImport {
         Kind.KMZ, Kind.OOPT_GEOJSON, Kind.UNKNOWN -> Parsed(GpxImportOutcome(failed = true), emptyList(), emptyList())
     }
 
-    // ---- KML ----
-
     private fun parseKml(fileName: String, xml: String, fallbackProfile: String): Parsed {
-        val doc = runCatching { KmlDoc.parse(xml) }.getOrNull() ?: return Parsed(GpxImportOutcome(failed = true), emptyList(), emptyList())
+        val reader = XmlPullReader(xml.removePrefix("\uFEFF"))
+        val stack = ArrayList<String>()
+        val tracks = mutableListOf<List<KmlPt>>()
+        val places = mutableListOf<KmlPlace>()
+        val text = StringBuilder()
+        var lineCoords: StringBuilder? = null
+        var trackCoords: MutableList<KmlPt>? = null
+        var placeName = ""
+        var placeDescription = ""
+        var placeCoords: String? = null
+
+        while (true) {
+            val token = reader.next()
+            when (token.event) {
+                XmlEvent.EOF -> break
+                XmlEvent.START -> {
+                    text.setLength(0)
+                    when (token.name) {
+                        "LineString" -> lineCoords = StringBuilder()
+                        "Track" -> trackCoords = mutableListOf()
+                        "Placemark" -> {
+                            placeName = ""
+                            placeDescription = ""
+                            placeCoords = null
+                        }
+                    }
+                    if (!token.selfClosing) stack.add(token.name)
+                }
+                XmlEvent.TEXT -> text.append(token.text)
+                XmlEvent.END -> {
+                    val value = text.toString().trim()
+                    val owner = stack.asReversed().firstOrNull {
+                        it == "LineString" || it == "Track" || it == "Placemark" || it == "Point"
+                    }
+                    when {
+                        token.name == "coordinates" && owner == "LineString" -> lineCoords?.append(value)
+                        token.name == "coordinates" && owner == "Point" -> placeCoords = value
+                        token.name == "coord" && owner == "Track" -> {
+                            parseCoordTriple(value)?.let { trackCoords?.add(it) }
+                        }
+                        token.name == "name" && owner == "Placemark" -> placeName = value
+                        token.name == "description" && owner == "Placemark" -> placeDescription = value
+                    }
+                    when (token.name) {
+                        "LineString" -> {
+                            lineCoords?.let { parseCoords(it.toString()) }?.let { if (it.size >= 2) tracks.add(it) }
+                            lineCoords = null
+                        }
+                        "Track" -> {
+                            trackCoords?.let { if (it.size >= 2) tracks.add(it) }
+                            trackCoords = null
+                        }
+                        "Placemark" -> {
+                            placeCoords?.let { parseCoords(it).firstOrNull() }?.let { pt ->
+                                places.add(KmlPlace(placeName.ifBlank { "Точка" }, placeDescription, pt.lat, pt.lon, pt.altitude))
+                            }
+                        }
+                    }
+                    stack.removeLastOrNull()
+                    text.setLength(0)
+                }
+            }
+        }
+
         val sourceId = "kml-${Clock.System.now().toEpochMilliseconds()}"
-        val tracks = doc.tracks.mapIndexed { index, pts ->
+        val parsedTracks = tracks.mapIndexed { index, pts ->
             trackFromPoints(pts, "${fileName.substringBeforeLast('.')}-${index + 1}", sourceId, index, fallbackProfile)
         }.filterNotNull()
-        val waypoints = doc.places.mapIndexed { index, place ->
+        val waypoints = places.mapIndexed { index, place ->
             Waypoint(
                 id = "kmlw-$sourceId-$index",
                 name = place.name,
@@ -84,11 +147,11 @@ object TrackImport {
             )
         }
         val outcome = GpxImportOutcome(
-            tracks = tracks.size,
+            tracks = parsedTracks.size,
             waypoints = waypoints.size,
-            empty = tracks.isEmpty() && waypoints.isEmpty(),
+            empty = parsedTracks.isEmpty() && waypoints.isEmpty(),
         )
-        return Parsed(outcome, tracks, waypoints)
+        return Parsed(outcome, parsedTracks, waypoints)
     }
 
     private fun trackFromPoints(
@@ -119,151 +182,115 @@ object TrackImport {
 
     private class KmlPt(val lat: Double, val lon: Double, val altitude: Double?)
     private class KmlPlace(val name: String, val description: String, val lat: Double, val lon: Double, val altitude: Double?)
-    private class KmlDoc(val tracks: List<List<KmlPt>>, val places: List<KmlPlace>) {
-        companion object {
-            fun parse(xml: String): KmlDoc {
-                val tracks = mutableListOf<List<KmlPt>>()
-                Regex("<LineString\\b[^>]*>(.*?)</LineString>", RegexOption.DOT_MATCHES_ALL)
-                    .findAll(xml)
-                    .forEach { m ->
-                        val coords = tag(m.groupValues[1], "coordinates") ?: return@forEach
-                        val pts = parseCoords(coords)
-                        if (pts.size >= 2) tracks.add(pts)
-                    }
-                Regex("<(?:gx:)?Track\\b[^>]*>(.*?)</(?:gx:)?Track>", RegexOption.DOT_MATCHES_ALL)
-                    .findAll(xml) // gx:Track from Google Earth recordings (and plain <Track>)
-                    .forEach { m ->
-                        // Every gx:coord holds one "lon lat [alt]" triple; scanning the
-                        // whole group would pair coordinates across adjacent elements.
-                        val coords = Regex("<gx:coord[^>]*>([\\s\\S]*?)</gx:coord>", RegexOption.IGNORE_CASE)
-                            .findAll(m.groupValues[1])
-                            .mapNotNull { c ->
-                                val nums = Regex("([\\-0-9.eE+]+)\\s+([\\-0-9.eE+]+)(?:\\s+([\\-0-9.eE+]+))?")
-                                    .find(c.groupValues[1]) ?: return@mapNotNull null
-                                KmlPt(
-                                    nums.groupValues[2].toDoubleOrNull() ?: return@mapNotNull null,
-                                    nums.groupValues[1].toDoubleOrNull() ?: return@mapNotNull null,
-                                    nums.groupValues[3]?.toDoubleOrNull(),
-                                )
-                            }
-                            .toList()
-                        if (coords.size >= 2) tracks.add(coords)
-                    }
-                val places = mutableListOf<KmlPlace>()
-                Regex("<Placemark\\b[^>]*>(.*?)</Placemark>", RegexOption.DOT_MATCHES_ALL)
-                    .findAll(xml)
-                    .forEach { m ->
-                        val body = m.groupValues[1]
-                        // Only placemarks with a Point geometry are waypoints; lines become tracks.
-                        if (body.contains("<Point")) {
-                            val coords = tag(body, "coordinates") ?: return@forEach
-                            val pt = parseCoords(coords).firstOrNull() ?: return@forEach
-                            places.add(
-                                KmlPlace(
-                                    tag(body, "name")?.let(::unescape) ?: "Точка",
-                                    tag(body, "description")?.let(::unescape).orEmpty(),
-                                    pt.lat,
-                                    pt.lon,
-                                    pt.altitude,
-                                )
-                            )
-                        }
-                    }
-                return KmlDoc(tracks, places)
-            }
 
-            private fun parseCoords(raw: String): List<KmlPt> = raw.trim()
-                .split(Regex("\\s+"))
-                .mapNotNull { triple ->
-                    val parts = triple.split(',')
-                    if (parts.size < 2) return@mapNotNull null
-                    val lon = parts[0].toDoubleOrNull() ?: return@mapNotNull null
-                    val lat = parts[1].toDoubleOrNull() ?: return@mapNotNull null
-                    KmlPt(lat, lon, parts.getOrNull(2)?.toDoubleOrNull())
-                }
-
-            private fun tag(xml: String, name: String): String? {
-                val open = "<$name"
-                val start = xml.indexOf(open, ignoreCase = true)
-                if (start < 0) return null
-                val openEnd = xml.indexOf('>', start)
-                if (openEnd < 0) return null
-                val closeStart = xml.indexOf("</$name>", openEnd, ignoreCase = true)
-                if (closeStart < 0) return null
-                return xml.substring(openEnd + 1, closeStart).trim()
-            }
-
-            private fun unescape(s: String): String = s
-                .replace("&lt;", "<")
-                .replace("&gt;", ">")
-                .replace("&quot;", "\"")
-                .replace("&apos;", "'")
-                .replace("&amp;", "&")
-        }
+    private fun parseCoordTriple(raw: String): KmlPt? {
+        val parts = raw.trim().split(Regex("\\s+"), limit = 3)
+        if (parts.size < 2) return null
+        val lon = parts[0].toDoubleOrNull() ?: return null
+        val lat = parts[1].toDoubleOrNull() ?: return null
+        return KmlPt(lat, lon, parts.getOrNull(2)?.toDoubleOrNull())
     }
 
-    // ---- TCX ----
+    private fun parseCoords(raw: String): List<KmlPt> = raw.trim()
+        .split(Regex("\\s+"))
+        .mapNotNull { triple ->
+            val parts = triple.split(',')
+            if (parts.size < 2) return@mapNotNull null
+            val lon = parts[0].toDoubleOrNull() ?: return@mapNotNull null
+            val lat = parts[1].toDoubleOrNull() ?: return@mapNotNull null
+            KmlPt(lat, lon, parts.getOrNull(2)?.toDoubleOrNull())
+        }
 
     private fun parseTcx(fileName: String, xml: String, fallbackProfile: String): Parsed {
-        val sourceId = "tcx-${Clock.System.now().toEpochMilliseconds()}"
+        val reader = XmlPullReader(xml.removePrefix("\uFEFF"))
+        val stack = ArrayList<String>()
         val tracks = mutableListOf<Track>()
-        Regex("<Activity\\b[^>]*>(.*?)</Activity>", RegexOption.DOT_MATCHES_ALL)
-            .findAll(xml)
-            .forEachIndexed { activityIndex, m ->
-                val body = m.groupValues[1]
-                val sport = Regex("Sport=\"([^\"]+)\"").find(body)?.groupValues?.get(1)
-                    ?: fallbackProfile
-                val pts = mutableListOf<TrackPoint>()
-                Regex("<Trackpoint\\b[^>]*>(.*?)</Trackpoint>", RegexOption.DOT_MATCHES_ALL)
-                    .findAll(body)
-                    .forEach { p ->
-                        val pb = p.groupValues[1]
-                        val lat = tag(pb, "LatitudeDegrees")?.toDoubleOrNull() ?: return@forEach
-                        val lon = tag(pb, "LongitudeDegrees")?.toDoubleOrNull() ?: return@forEach
-                        val alt = tag(pb, "AltitudeMeters")?.toDoubleOrNull()
-                        val time = tag(pb, "Time")
-                        pts.add(
-                            TrackPoint(
-                                lat = lat,
-                                lon = lon,
-                                altitude = alt,
-                                timeMillis = time?.let(::parseIso) ?: 0L,
-                            )
-                        )
+        val sourceId = "tcx-${Clock.System.now().toEpochMilliseconds()}"
+        val text = StringBuilder()
+        var sport: String? = null
+        var lat: Double? = null
+        var lon: Double? = null
+        var altitude: Double? = null
+        var timeMillis = 0L
+        var points = mutableListOf<TrackPoint>()
+
+        while (true) {
+            val token = reader.next()
+            when (token.event) {
+                XmlEvent.EOF -> break
+                XmlEvent.START -> {
+                    text.setLength(0)
+                    when (token.name) {
+                        "Activity" -> {
+                            sport = token.attributes["Sport"]
+                            points = mutableListOf()
+                        }
+                        "Trackpoint" -> {
+                            lat = null
+                            lon = null
+                            altitude = null
+                            timeMillis = 0L
+                        }
                     }
-                if (pts.size >= 2) {
-                    var distance = 0.0
-                    for (i in 1 until pts.size) {
-                        distance += distanceMeters(
-                            ru.azimut.app.core.model.GeoPoint(pts[i - 1].lat, pts[i - 1].lon),
-                            ru.azimut.app.core.model.GeoPoint(pts[i].lat, pts[i].lon),
-                        )
+                    if (!token.selfClosing) stack.add(token.name)
+                }
+                XmlEvent.TEXT -> text.append(token.text)
+                XmlEvent.END -> {
+                    val value = text.toString().trim()
+                    val owner = stack.asReversed().firstOrNull { it == "Activity" || it == "Trackpoint" }
+                    if (owner == "Trackpoint") {
+                        when (token.name) {
+                            "LatitudeDegrees" -> lat = value.toDoubleOrNull()
+                            "LongitudeDegrees" -> lon = value.toDoubleOrNull()
+                            "AltitudeMeters" -> altitude = value.toDoubleOrNull()
+                            "Time" -> timeMillis = parseIso(value)
+                        }
                     }
-                    tracks.add(
-                        Track(
-                            id = "$sourceId-$activityIndex",
-                            name = "${fileName.substringBeforeLast('.')} ${activityIndex + 1}",
-                            profile = normalizeSport(sport, fallbackProfile),
-                            startedAt = pts.firstOrNull { it.timeMillis > 0 }?.timeMillis
-                                ?: Clock.System.now().toEpochMilliseconds(),
-                            points = pts,
-                            distanceMeters = distance,
-                        )
-                    )
+                    when (token.name) {
+                        "Trackpoint" -> {
+                            val pointLat = lat
+                            val pointLon = lon
+                            if (pointLat != null && pointLon != null) {
+                                points.add(
+                                    TrackPoint(
+                                        lat = pointLat,
+                                        lon = pointLon,
+                                        altitude = altitude,
+                                        timeMillis = timeMillis,
+                                    )
+                                )
+                            }
+                        }
+                        "Activity" -> {
+                            if (points.size >= 2) {
+                                var distance = 0.0
+                                for (i in 1 until points.size) {
+                                    distance += distanceMeters(
+                                        ru.azimut.app.core.model.GeoPoint(points[i - 1].lat, points[i - 1].lon),
+                                        ru.azimut.app.core.model.GeoPoint(points[i].lat, points[i].lon),
+                                    )
+                                }
+                                tracks.add(
+                                    Track(
+                                        id = "$sourceId-${tracks.size}",
+                                        name = "${fileName.substringBeforeLast('.')} ${tracks.size + 1}",
+                                        profile = normalizeSport(sport ?: fallbackProfile, fallbackProfile),
+                                        startedAt = points.firstOrNull { it.timeMillis > 0 }?.timeMillis
+                                            ?: Clock.System.now().toEpochMilliseconds(),
+                                        points = points.toList(),
+                                        distanceMeters = distance,
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    stack.removeLastOrNull()
+                    text.setLength(0)
                 }
             }
+        }
         val outcome = GpxImportOutcome(tracks = tracks.size, empty = tracks.isEmpty())
         return Parsed(outcome, tracks, emptyList())
-    }
-
-    private fun tag(xml: String, name: String): String? {
-        val start = xml.indexOf("<$name", ignoreCase = true)
-        if (start < 0) return null
-        val openEnd = xml.indexOf('>', start)
-        if (openEnd < 0) return null
-        val closeStart = xml.indexOf("</$name>", openEnd, ignoreCase = true)
-        if (closeStart < 0) return null
-        return xml.substring(openEnd + 1, closeStart).trim()
     }
 
     private fun parseIso(raw: String): Long = runCatching {

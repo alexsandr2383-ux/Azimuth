@@ -1,5 +1,6 @@
 package ru.azimut.app.core.gpx
 
+import ru.azimut.app.core.log.AppLog
 import ru.azimut.app.core.model.Track
 import ru.azimut.app.core.model.Waypoint
 
@@ -12,7 +13,10 @@ data class GpxImportResult(
 object GpxImporter {
     fun parse(fileName: String, xml: String, fallbackProfile: String): GpxImportResult {
         val parsed = runCatching { Gpx.parseImport(xml, fallbackProfile) }
-            .getOrElse { return GpxImportResult(GpxImportOutcome(failed = true)) }
+            .getOrElse {
+                AppLog.error("GpxImport", "Failed to parse $fileName", it)
+                return GpxImportResult(GpxImportOutcome(failed = true))
+            }
         val sourceId = stableHash(xml)
         val baseName = fileName.substringBeforeLast('.').trim().ifBlank { "GPX" }
         val tracks = parsed.tracks.mapIndexed { index, track ->

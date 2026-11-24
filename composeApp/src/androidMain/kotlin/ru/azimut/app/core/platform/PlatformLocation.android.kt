@@ -123,8 +123,11 @@ actual object PlatformLocation {
         previewIntervalMs = if (batterySaver) maxOf(recordingIntervalMs, 5_000L) else 1_000L
         if (previewing) {
             val manager = AndroidApp.context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            runCatching { manager.removeUpdates(previewListener) }
+            if (ContextCompat.checkSelfPermission(AndroidApp.context, Manifest.permission.ACCESS_FINE_LOCATION) !=
+                PackageManager.PERMISSION_GRANTED
+            ) return
             runCatching {
-                manager.removeUpdates(previewListener)
                 manager.requestLocationUpdates(
                     LocationManager.GPS_PROVIDER,
                     previewIntervalMs,

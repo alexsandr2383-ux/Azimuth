@@ -1,20 +1,39 @@
+import java.security.MessageDigest
 import java.util.Properties
 
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    kotlin("multiplatform")
-    kotlin("plugin.serialization")
-    id("com.android.application")
-    id("org.jetbrains.compose")
-    id("org.jetbrains.kotlin.plugin.compose")
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.compose)
+    alias(libs.plugins.kotlin.compose)
 }
 
-// Версия живёт в AppInfo.kt (commonMain) — единственный источник.
 fun appInfo(name: String): String {
     val text = file("src/commonMain/kotlin/ru/azimut/app/AppInfo.kt").readText()
-    return Regex("""const val $name\s*=\s*"?([^"\s]+)"?""").find(text)!!.groupValues[1]
+    val match = Regex("""const val $name\s*=\s*"?([^"\s]+)"?""").find(text)
+        ?: error("AppInfo.$name not found in src/commonMain/kotlin/ru/azimut/app/AppInfo.kt")
+    return match.groupValues[1]
+}
+
+val brouterJar = file("libs/brouter-1.7.10-ro.jar")
+val brouterChecksum = file("libs/brouter-1.7.10-ro.jar.sha256")
+val verifyBrouterJar by tasks.registering {
+    inputs.file(brouterJar)
+    inputs.file(brouterChecksum)
+    doLast {
+        val expected = brouterChecksum.readText().trim().substringBefore(' ').lowercase()
+        val actual = MessageDigest.getInstance("SHA-256").digest(brouterJar.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        check(expected == actual) { "BRouter jar checksum mismatch: expected $expected, got $actual" }
+    }
+}
+
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    dependsOn(verifyBrouterJar)
 }
 
 kotlin {
@@ -44,27 +63,27 @@ kotlin {
                 implementation(compose.material3)
                 implementation(compose.materialIconsExtended)
                 implementation(compose.ui)
-                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
-                implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
-                implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.1")
+                implementation(libs.kotlinx.coroutines.core)
+                implementation(libs.kotlinx.serialization.json)
+                implementation(libs.kotlinx.datetime)
             }
         }
         val androidMain by getting {
             dependencies {
-                implementation("androidx.activity:activity-compose:1.9.3")
-                implementation("androidx.core:core-ktx:1.13.1")
-                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-                implementation("org.maplibre.gl:android-sdk:11.8.0")
-                implementation(files("libs/brouter-1.7.10-ro.jar"))
+                implementation(libs.androidx.activity.compose)
+                implementation(libs.androidx.core.ktx)
+                implementation(libs.kotlinx.coroutines.android)
+                implementation(libs.maplibre.android.sdk)
+                implementation(files(brouterJar))
             }
         }
         val desktopMain by getting {
             dependencies {
                 implementation(compose.desktop.currentOs)
-                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
-                implementation("org.xerial:sqlite-jdbc:3.46.1.3")
-                implementation("com.fazecast:jSerialComm:2.11.0")
-                implementation(files("libs/brouter-1.7.10-ro.jar"))
+                implementation(libs.kotlinx.coroutines.swing)
+                implementation(libs.sqlite.jdbc)
+                implementation(libs.jserialcomm)
+                implementation(files(brouterJar))
             }
         }
         val desktopTest by getting {
@@ -137,7 +156,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Azimuth"
-            packageVersion = "0.5.1"
+            packageVersion = appInfo("VERSION")
             description = "Azimuth - offline navigation for enduro and hiking"
             vendor = "Sklyarov Aleksandr Mikhailovich"
             // java.sql is needed by sqlite-jdbc (.mbtiles); jlink drops it otherwise.
