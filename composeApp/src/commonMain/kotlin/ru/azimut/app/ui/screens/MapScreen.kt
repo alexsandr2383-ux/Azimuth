@@ -702,6 +702,34 @@ fun MapScreen(
     val shownRoutePoints = remember(shownTrack) {
         shownTrack?.points?.map { GeoPoint(it.lat, it.lon) }.orEmpty()
     }
+    /** Recording gaps of the shown track: a bridge between these must not be drawn solid. */
+    val shownTrackGaps = remember(shownTrack) {
+        shownTrack?.points?.mapIndexedNotNull { i, p ->
+            if (i > 0 && p.segStart) shownRoutePoints[i - 1] to shownRoutePoints[i] else null
+        }.orEmpty()
+    }
+    // Frame a track opened from the journal: without this the camera stays where it was and
+    // the track can be a barely visible line on another part of the map.
+    var fitKey by remember { mutableStateOf(0) }
+    LaunchedEffect(shownTrack?.id) {
+        if (shownTrack != null) fitKey++
+    }
+    val fitBounds = remember(shownRoutePoints) {
+        if (shownRoutePoints.isEmpty()) return@remember null
+        var minLat = shownRoutePoints[0].lat
+        var maxLat = minLat
+        var minLon = shownRoutePoints[0].lon
+        var maxLon = minLon
+        for (p in shownRoutePoints) {
+            minLat = minOf(minLat, p.lat)
+            maxLat = maxOf(maxLat, p.lat)
+            minLon = minOf(minLon, p.lon)
+            maxLon = maxOf(maxLon, p.lon)
+        }
+        // A zero-area box (a track standing still) would make MapLibre zoom to maximum.
+        if (maxLat - minLat < 1e-5 && maxLon - minLon < 1e-5) null
+        else GeoPoint(minLat, minLon) to GeoPoint(maxLat, maxLon)
+    }
     val shownRouteSections = remember(shownTrack) {
         shownTrack?.let { track -> trackSections(track.points) }.orEmpty()
     }
@@ -930,6 +958,7 @@ fun MapScreen(
             routePoints = routeResult?.takeIf { it.ok }?.points ?: emptyList(),
             routeSections = routeResult?.takeIf { it.ok }?.sections ?: emptyList(),
             shownTrackPoints = if (shownTrack != null) shownRoutePoints else emptyList(),
+            shownTrackGaps = if (shownTrack != null) shownTrackGaps else emptyList(),
             shownTrackGrades = shownTrackGrades,
             routeStops = if (routeResult != null || routeDialogOpen || pickTarget != null) {
                 listOfNotNull(routeFrom) + routeVia + listOfNotNull(routeTo)
@@ -954,14 +983,21 @@ fun MapScreen(
             },
             onViewportChange = { lat, lon, zoom -> camera = MapCamera(lat, lon, zoom) },
             recenterKey = recenter,
+            // Split each saved track at its recording gaps so a pause is not drawn as one line.
             backgroundTracks = remember(backgroundTracks) {
-                backgroundTracks.map { track -> track.points.map { GeoPoint(it.lat, it.lon) } }
+                backgroundTracks.map { track ->
+                    ru.azimut.app.core.model.splitSegments(track.points)
+                        .filter { it.size >= 2 }
+                        .map { seg -> seg.map { GeoPoint(it.lat, it.lon) } }
+                }.filter { it.isNotEmpty() }
             },
             protectedAreas = if (settings.showProtected) protectedPolygons else emptyList(),
             trackGrades = trackGrades,
             sunsetAzimuthDeg = sunsetAzimuthDeg,
             gotoTarget = gotoTarget,
             gotoKey = gotoKey,
+            fitBounds = fitBounds,
+            fitKey = fitKey,
             hillshadeTiles = hillshadeTiles,
             // Compass for the arrow; GPS course takes over when the compass is absent (or
             // the device lies flat) and the fix is definitely moving.

@@ -69,6 +69,7 @@ actual fun PlatformMap(
     overlayOpacity: Float,
     cacheOnly: Boolean,
     shownTrackPoints: List<GeoPoint>,
+    shownTrackGaps: List<Pair<GeoPoint, GeoPoint>>,
     shownTrackGrades: List<Float>?,
     showPois: Boolean,
     mapBearing: Float,
@@ -82,12 +83,14 @@ actual fun PlatformMap(
     followLocation: Boolean,
     downloadCorridor: Pair<String, List<GeoPoint>>?,
     /** Saved tracks drawn as thin background lines (journal eye toggle). */
-    backgroundTracks: List<List<GeoPoint>>,
+    backgroundTracks: List<List<List<GeoPoint>>>,
     protectedAreas: List<ru.azimut.app.core.protected.ProtectedPolygon>,
     trackGrades: List<Float>?,
     sunsetAzimuthDeg: Double?,
     gotoTarget: GeoPoint?,
     gotoKey: Int,
+    fitBounds: Pair<GeoPoint, GeoPoint>?,
+    fitKey: Int,
     hillshadeTiles: List<ru.azimut.app.core.dem.HillshadeTile>,
     headingDegrees: Float?,
     corridorKey: Int,
@@ -287,14 +290,27 @@ actual fun PlatformMap(
             }
             source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
         } else {
-            val points = ru.azimut.app.core.model.simplifyGeoLine(shownTrackPoints)
-                .map { Point.fromLngLat(it.lon, it.lat) }
-            source.setGeoJson(
-                if (points.size >= 2) {
-                    FeatureCollection.fromFeature(Feature.fromGeometry(LineString.fromLngLats(points)))
-                } else {
-                    FeatureCollection.fromFeatures(emptyArray())
+            // Split at recording gaps: one LineString per continuous run, so a pause is not
+            // bridged by a solid line. The hop itself is drawn dashed from shown-gap-src.
+            val runs = splitAtGaps(shownTrackPoints, shownTrackGaps)
+            val features = withContext(Dispatchers.Default) {
+                runs.mapNotNull { run ->
+                    val pts = ru.azimut.app.core.model.simplifyGeoLine(run)
+                        .map { Point.fromLngLat(it.lon, it.lat) }
+                    if (pts.size >= 2) Feature.fromGeometry(LineString.fromLngLats(pts)) else null
                 }
+            }
+            source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
+            map?.style?.getSourceAs<GeoJsonSource>("shown-gap-src")?.setGeoJson(
+                FeatureCollection.fromFeatures(
+                    shownTrackGaps.map { (a, b) ->
+                        Feature.fromGeometry(
+                            LineString.fromLngLats(
+                                listOf(Point.fromLngLat(a.lon, a.lat), Point.fromLngLat(b.lon, b.lat))
+                            )
+                        )
+                    }.toTypedArray()
+                )
             )
         }
     }
@@ -337,14 +353,19 @@ actual fun PlatformMap(
     LaunchedEffect(backgroundTracks, styleVersion) {
         val source = map?.style?.getSourceAs<GeoJsonSource>("saved-tracks-src") ?: return@LaunchedEffect
         val features = withContext(Dispatchers.Default) {
-            backgroundTracks.mapIndexed { index, line ->
-                Feature.fromGeometry(
-                    // Douglas-Peucker 1.5 m: fewer LatLngs for MapLibre to tessellate.
-                    LineString.fromLngLats(
-                        ru.azimut.app.core.model.simplifyGeoLine(line)
-                            .map { Point.fromLngLat(it.lon, it.lat) }
-                    )
-                ).apply { addNumberProperty("c", index) }
+            // "c" is the track index (colour); pieces of one track share it, so a recording
+            // gap is simply a missing line instead of a long straight hop.
+            backgroundTracks.flatMapIndexed { index, pieces ->
+                pieces.mapNotNull { line ->
+                    if (line.size < 2) return@mapNotNull null
+                    Feature.fromGeometry(
+                        // Douglas-Peucker 1.5 m: fewer LatLngs for MapLibre to tessellate.
+                        LineString.fromLngLats(
+                            ru.azimut.app.core.model.simplifyGeoLine(line)
+                                .map { Point.fromLngLat(it.lon, it.lat) }
+                        )
+                    ).apply { addNumberProperty("c", index) }
+                }
             }
         }
         source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
@@ -442,6 +463,29 @@ actual fun PlatformMap(
             ),
             250,
         )
+    }
+
+    // A track opened from the journal: frame the whole track instead of leaving the camera put.
+    LaunchedEffect(map, fitKey) {
+        val box = fitBounds ?: return@LaunchedEffect
+        if (fitKey == 0) return@LaunchedEffect
+        runCatching {
+            // LatLngBounds.from takes north, east, south, west — not the SW/NE order of [box].
+            map?.easeCamera(
+                CameraUpdateFactory.newLatLngBounds(
+                    org.maplibre.android.geometry.LatLngBounds.from(
+                        box.second.lat,
+                        box.second.lon,
+                        box.first.lat,
+                        box.first.lon,
+                    ),
+                    96,
+                ),
+                600,
+            )
+        }.onFailure {
+            ru.azimut.app.core.log.AppLog.error("Fit", "easeCamera failed", it)
+        }
     }
 
     // In north-up mode location updates must not move the camera, or panning would be impossible.
@@ -733,6 +777,16 @@ private fun ensureSources(style: Style) {
             )
         }
     }
+    if (style.getSource("shown-gap-src") == null) {
+        style.addSource(GeoJsonSource("shown-gap-src", FeatureCollection.fromFeatures(emptyArray())))
+        style.addLayer(
+            LineLayer("shown-gap", "shown-gap-src").withProperties(
+                PropertyFactory.lineColor("#8D6E63"),
+                PropertyFactory.lineWidth(3f),
+                PropertyFactory.lineDasharray(arrayOf(2f, 2f)),
+            )
+        )
+    }
     if (style.getSource("sunset-src") == null) {
         style.addSource(GeoJsonSource("sunset-src", FeatureCollection.fromFeatures(emptyArray())))
         style.addLayer(
@@ -898,6 +952,28 @@ internal fun gradeBucket(percent: Float): Int = gradeBucketOf(percent)
 private val BG_TRACK_COLORS = listOf(
     "#7E57C2", "#00ACC1", "#FF7043", "#66BB6A", "#5C6BC0", "#EC407A",
 )
+
+/**
+ * Splits [points] wherever a gap starts, so each returned run is a continuous stretch.
+ * Gaps are matched by their start point; a boundary missing from the list is ignored.
+ */
+internal fun splitAtGaps(
+    points: List<GeoPoint>,
+    gaps: List<Pair<GeoPoint, GeoPoint>>,
+): List<List<GeoPoint>> {
+    if (gaps.isEmpty() || points.size < 2) return listOf(points)
+    val starts = gaps.map { it.first }.toHashSet()
+    val runs = mutableListOf<List<GeoPoint>>()
+    var from = 0
+    for (i in 1 until points.size) {
+        if (points[i - 1] in starts) {
+            if (i - from >= 2) runs.add(points.subList(from, i))
+            from = i
+        }
+    }
+    if (points.size - from >= 2) runs.add(points.subList(from, points.size))
+    return runs
+}
 
 /** Chains consecutive same-bucket segments into per-bucket line features. */
 internal fun gradeFeatures(points: List<Pair<Double, Double>>, grades: List<Float>): List<Feature> {

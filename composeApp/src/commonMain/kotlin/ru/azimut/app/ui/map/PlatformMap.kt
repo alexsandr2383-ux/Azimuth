@@ -31,6 +31,8 @@ expect fun PlatformMap(
     cacheOnly: Boolean = false,
     /** Track opened from the journal: drawn grade-colored (like the elevation chart) when grades exist. */
     shownTrackPoints: List<GeoPoint> = emptyList(),
+    /** Start/end pairs of recording gaps in [shownTrackPoints] (pause, lost GPS, restart). */
+    shownTrackGaps: List<Pair<GeoPoint, GeoPoint>> = emptyList(),
     shownTrackGrades: List<Float>? = null,
     showPois: Boolean = true,
     /** Map rotation in degrees from true north (0 = north up). */
@@ -53,8 +55,11 @@ expect fun PlatformMap(
     followLocation: Boolean = false,
     /** Desktop: route name and line to offer a "maps along the route" download for. */
     downloadCorridor: Pair<String, List<GeoPoint>>? = null,
-    /** Saved tracks drawn as thin background lines (journal eye toggle). */
-    backgroundTracks: List<List<GeoPoint>> = emptyList(),
+    /**
+     * Saved tracks drawn as thin background lines (journal eye toggle).
+     * Each track is split at its recording gaps, so a pause is not bridged by a solid line.
+     */
+    backgroundTracks: List<List<List<GeoPoint>>> = emptyList(),
     /** Protected area (OOPT) polygons drawn as translucent fill + outline. */
     protectedAreas: List<ru.azimut.app.core.protected.ProtectedPolygon> = emptyList(),
     /** Per-segment track grade in percent (same count as trackPoints-1); null = plain color. */
@@ -64,6 +69,12 @@ expect fun PlatformMap(
     /** Jump the camera to an arbitrary point; [gotoKey] increments per request. */
     gotoTarget: GeoPoint? = null,
     gotoKey: Int = 0,
+    /**
+     * Frame these points (a track opened from the journal); [fitKey] increments per request.
+     * South-west and north-east corners of the box to show.
+     */
+    fitBounds: Pair<GeoPoint, GeoPoint>? = null,
+    fitKey: Int = 0,
     /** Pre-rendered hillshade tiles from the DEM (settings.hillshade). */
     hillshadeTiles: List<ru.azimut.app.core.dem.HillshadeTile> = emptyList(),
     /** Phone compass heading in degrees true - rotates the location arrow; null = unknown. */

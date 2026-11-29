@@ -125,6 +125,7 @@ actual fun PlatformMap(
     overlayOpacity: Float,
     cacheOnly: Boolean,
     shownTrackPoints: List<GeoPoint>,
+    shownTrackGaps: List<Pair<GeoPoint, GeoPoint>>,
     shownTrackGrades: List<Float>?,
     showPois: Boolean,
     mapBearing: Float,
@@ -140,12 +141,14 @@ actual fun PlatformMap(
     followLocation: Boolean,
     downloadCorridor: Pair<String, List<GeoPoint>>?,
     /** Saved tracks drawn as thin background lines (journal eye toggle). */
-    backgroundTracks: List<List<GeoPoint>>,
+    backgroundTracks: List<List<List<GeoPoint>>>,
     protectedAreas: List<ru.azimut.app.core.protected.ProtectedPolygon>,
     trackGrades: List<Float>?,
     sunsetAzimuthDeg: Double?,
     gotoTarget: GeoPoint?,
     gotoKey: Int,
+    fitBounds: Pair<GeoPoint, GeoPoint>?,
+    fitKey: Int,
     hillshadeTiles: List<ru.azimut.app.core.dem.HillshadeTile>,
     headingDegrees: Float?,
     corridorKey: Int,
@@ -360,6 +363,25 @@ actual fun PlatformMap(
         onViewportChangeState(state.centerLat, state.centerLon, state.zoom)
     }
 
+    // A track opened from the journal: frame it. Desktop has no map camera object, so the
+    // box is turned into centre + zoom with the usual mercator formulas.
+    LaunchedEffect(fitKey, viewport) {
+        val box = fitBounds ?: return@LaunchedEffect
+        if (fitKey == 0) return@LaunchedEffect
+        if (viewport.width <= 0 || viewport.height <= 0) return@LaunchedEffect
+        val (sw, ne) = box
+        val latSpan = (ne.lat - sw.lat).coerceAtLeast(1e-6)
+        val lonSpan = (ne.lon - sw.lon).coerceAtLeast(1e-6)
+        val latRad = Math.toRadians(((sw.lat + ne.lat) / 2).coerceIn(-80.0, 80.0))
+        // World is 256 * 2^zoom px; solve for the zoom that fits both spans with 15% margin.
+        val zoomLat = kotlin.math.ln(viewport.height * 0.85 / (latSpan / 360.0 * 256.0)) / kotlin.math.ln(2.0)
+        val zoomLon = kotlin.math.ln(viewport.width * 0.85 / (lonSpan / 360.0 * 256.0 * kotlin.math.cos(latRad))) / kotlin.math.ln(2.0)
+        state.centerLat = (sw.lat + ne.lat) / 2
+        state.centerLon = (sw.lon + ne.lon) / 2
+        state.zoom = minOf(zoomLat, zoomLon).coerceIn(3.0, 17.0)
+        centered = true
+    }
+
     // "Go to coordinates": recentre on the requested point.
     LaunchedEffect(gotoKey) {
         val target = gotoTarget ?: return@LaunchedEffect
@@ -415,7 +437,11 @@ actual fun PlatformMap(
 
     // Douglas-Peucker 1.5 m subsets, recomputed only when inputs change.
     val simplifiedBackgroundTracks = remember(backgroundTracks) {
-        backgroundTracks.map { ru.azimut.app.core.model.simplifyGeoLine(it) }
+        backgroundTracks.map { pieces ->
+            pieces
+                .map { ru.azimut.app.core.model.simplifyGeoLine(it) }
+                .filter { it.size >= 2 }
+        }
     }
     // Grades are per original segment, so grade colouring needs the unsimplified indices.
     val simplifiedTrackPoints = remember(trackPoints, trackGrades) {
@@ -593,35 +619,62 @@ actual fun PlatformMap(
             }
 
             // Saved tracks from the journal: one vivid color per track (cycled), under the route.
-            for ((trackIndex, line) in simplifiedBackgroundTracks.withIndex()) {
-                if (line.size < 2) continue
+            // A recording gap is a separate piece; the hop between pieces is a faint dashed bridge.
+            for ((trackIndex, pieces) in simplifiedBackgroundTracks.withIndex()) {
+                if (pieces.isEmpty()) continue
                 val savedTrackColor = Color(BG_TRACK_COLORS[trackIndex % BG_TRACK_COLORS.size]).copy(alpha = 0.9f)
-                for (i in 1 until line.size) {
-                    drawLine(
-                        color = savedTrackColor,
-                        start = project(line[i - 1].lat, line[i - 1].lon),
-                        end = project(line[i].lat, line[i].lon),
-                        strokeWidth = 3.dp.toPx(),
-                    )
+                for (pieceIndex in pieces.indices) {
+                    val line = pieces[pieceIndex]
+                    for (i in 1 until line.size) {
+                        drawLine(
+                            color = savedTrackColor,
+                            start = project(line[i - 1].lat, line[i - 1].lon),
+                            end = project(line[i].lat, line[i].lon),
+                            strokeWidth = 3.dp.toPx(),
+                        )
+                    }
+                    // Join the previous piece to this one as a gap.
+                    val previous = pieces.getOrNull(pieceIndex - 1)?.lastOrNull()
+                    val first = line.firstOrNull()
+                    if (previous != null && first != null) {
+                        drawLine(
+                            color = savedTrackColor.copy(alpha = 0.45f),
+                            start = project(previous.lat, previous.lon),
+                            end = project(first.lat, first.lon),
+                            strokeWidth = 2.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(
+                                floatArrayOf(8.dp.toPx(), 7.dp.toPx()),
+                            ),
+                        )
+                    }
                 }
             }
 
             // Track opened from the journal: grade-colored like the elevation chart.
+            // Recording gaps are not bridged by a solid line; the hop is drawn faint dashed.
             if (shownTrackPoints.size >= 2) {
                 val line = ru.azimut.app.core.model.simplifyGeoLine(shownTrackPoints)
+                val gapStarts = shownTrackGaps.map { it.first }.toHashSet()
                 val grades = shownTrackGrades
                 val useGrades = grades != null && grades.size == shownTrackPoints.size - 1
                 for (i in 1 until line.size) {
                     val a = line[i - 1]
                     val b = line[i]
+                    val isGap = a in gapStarts
                     drawLine(
-                        color = Color.White.copy(alpha = 0.9f),
+                        color = if (isGap) Color(0xFF8D6E63).copy(alpha = 0.6f) else Color.White.copy(alpha = 0.9f),
                         start = project(a.lat, a.lon),
                         end = project(b.lat, b.lon),
-                        strokeWidth = 8.dp.toPx(),
+                        strokeWidth = if (isGap) 3.dp.toPx() else 8.dp.toPx(),
+                        pathEffect = if (isGap) {
+                            PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 7.dp.toPx()))
+                        } else {
+                            null
+                        },
                     )
                 }
                 for (i in 1 until line.size) {
+                    if (line[i - 1] in gapStarts) continue
                     val color = if (useGrades) {
                         Color(GRADE_COLORS[gradeBucketOf(grades[i - 1]) - 1])
                     } else {
