@@ -223,11 +223,11 @@ fun MapScreen(
     var picked by remember { mutableStateOf<GeoPoint?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     val saveFailedMessage = tr(
-        "?? ??????? ????????? ????. ????? ???????? ? ??????????????.",
+        "Не удалось сохранить трек. Точки остались в файле автосохранения.",
         "Could not save the track. Points are kept in the autosave file.",
     )
-    val trackSavedPrefix = tr("???? ????????: ", "Track saved: ")
-    val emptyTrackMessage = tr("???? ?????? ? ?????? ?????????.", "Track is empty ? nothing to save.")
+    val trackSavedPrefix = tr("Трек сохранён: ", "Track saved: ")
+    val emptyTrackMessage = tr("Трек пустой — сохранять нечего.", "Track is empty — nothing to save.")
     LaunchedEffect(Unit) { TrackRecorder.saveFailed.collect { message = saveFailedMessage } }
     LaunchedEffect(Unit) { TrackRecorder.emptyStop.collect { message = emptyTrackMessage } }
     LaunchedEffect(Unit) {
@@ -1262,6 +1262,7 @@ fun MapScreen(
                 elapsedSec = recElapsedSec,
                 points = recorder.points.size,
                 distanceMeters = recorder.distanceMeters,
+                rejectedAccuracy = recorder.rejectedAccuracy,
                 onRecPressed = { onRecPressed() },
             )
         }

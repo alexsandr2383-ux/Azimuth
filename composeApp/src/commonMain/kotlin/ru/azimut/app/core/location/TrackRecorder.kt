@@ -18,8 +18,12 @@ import ru.azimut.app.core.model.TrackPoint
 import ru.azimut.app.core.model.distanceMeters
 import ru.azimut.app.core.storage.TrackStore
 
-/** Fixes worse than this are shown as the current position but never written to the track. */
-const val MAX_TRACK_ACCURACY_M = 30f
+/**
+ * Fixes worse than this are shown as the current position but never written to the track.
+ * Under canopy and in valleys a phone GPS routinely reports 30–45 m, so the cut-off sits at
+ * 50 m: that still drops cell/network fixes (100 m+) without silently swallowing a whole ride.
+ */
+const val MAX_TRACK_ACCURACY_M = 50f
 
 data class LocationFix(
     val lat: Double,
@@ -42,6 +46,8 @@ data class TrackState(
     val lastFix: LocationFix? = null,
     /** Paused recording keeps the GPS alive but adds no points. */
     val paused: Boolean = false,
+    /** Accuracy of the last fix that was too poor to record; null once a good fix lands. */
+    val rejectedAccuracy: Float? = null,
 )
 
 object TrackRecorder {
@@ -137,7 +143,10 @@ object TrackRecorder {
         val current = _state.value
         val accurate = fix.accuracy == null || fix.accuracy <= MAX_TRACK_ACCURACY_M
         if (!current.recording || !accurate || current.paused) {
-            _state.value = current.copy(lastFix = fix)
+            // Remember why nothing was written, so the recording card can say it instead of
+            // sitting at "0 pts" with no explanation.
+            val rejected = if (!accurate) fix.accuracy else current.rejectedAccuracy
+            _state.value = current.copy(lastFix = fix, rejectedAccuracy = rejected)
             return
         }
         val previous = current.points.lastOrNull()
@@ -180,6 +189,7 @@ object TrackRecorder {
             points = points,
             distanceMeters = current.distanceMeters + add,
             lastFix = fix,
+            rejectedAccuracy = null,
         )
         _state.value = updated
         if (points.size == 1 || points.size % 5 == 0) {

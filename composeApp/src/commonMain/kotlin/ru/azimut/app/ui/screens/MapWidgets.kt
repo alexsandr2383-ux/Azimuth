@@ -254,6 +254,7 @@ internal fun RecordingStatusCard(
     elapsedSec: Long,
     points: Int,
     distanceMeters: Double = 0.0,
+    rejectedAccuracy: Float? = null,
     onRecPressed: () -> Unit,
 ) {
     androidx.compose.material3.Surface(
@@ -273,14 +274,20 @@ internal fun RecordingStatusCard(
                 val mm = (elapsedSec % 3600) / 60
                 val ss = elapsedSec % 60
                 val stamp = if (hh > 0) "%d:%02d:%02d".format(hh, mm, ss) else "%02d:%02d".format(mm, ss)
-                val dist = if (distanceMeters >= 950) "%.1f km".format(distanceMeters / 1000) else "${distanceMeters.toInt()} m"
-                Text(
-                    "? $stamp ? $dist ? $points " + tr("???", "pts") + " ? " + tr("??????? ????? ??????????", "tap to stop"),
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                )
+                val dist = if (distanceMeters >= 950) "%.1f км".format(distanceMeters / 1000) else "${distanceMeters.toInt()} м"
+                // A recording that cannot write anything says why: otherwise it just sits at 0 pts.
+                val line = if (rejectedAccuracy != null && points == 0) {
+                    tr(
+                        "● $stamp · сигнал GPS слабый (±${rejectedAccuracy.toInt()} м), точки не пишутся",
+                        "● $stamp · weak GPS (±${rejectedAccuracy.toInt()} m), not recording points",
+                    )
+                } else {
+                    "● $stamp · $dist · $points " + tr("точ.", "pts") + " · " +
+                        tr("нажмите, чтобы остановить", "tap to stop")
+                }
+                Text(line, style = MaterialTheme.typography.labelLarge, maxLines = 1)
             } else {
-                Text(tr("? ?? ????????????", "? Not recording"), style = MaterialTheme.typography.labelLarge)
+                Text(tr("⏺ Не записано", "⏺ Not recording"), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
