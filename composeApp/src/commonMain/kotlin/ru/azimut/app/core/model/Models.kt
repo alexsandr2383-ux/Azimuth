@@ -37,6 +37,8 @@ data class Waypoint(
     val kind: String = "point",
     val category: String = "poi",
     val isPoi: Boolean = false,
+    /** File or set the point came from ("points.gpx", "OsmAnd export"); empty for own points. */
+    val source: String = "",
     /** File names in NavData/photos/. */
     val photos: List<String> = emptyList(),
     /** WAV file names in NavData/voice/. */

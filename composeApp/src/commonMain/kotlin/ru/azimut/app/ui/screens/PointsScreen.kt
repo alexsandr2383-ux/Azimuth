@@ -142,6 +142,7 @@ fun PointsScreen(
             filter == "fav" -> sortedPoints.filter { it.favorite }
             filter == "recent" -> sortedPoints.take(10)
             filter.startsWith("cat:") -> sortedPoints.filter { it.poiType == filter.removePrefix("cat:") }
+            filter.startsWith("src:") -> sortedPoints.filter { it.source == filter.removePrefix("src:") }
             else -> sortedPoints
         }
         val q = searchQuery.trim().lowercase()
@@ -161,6 +162,7 @@ fun PointsScreen(
             scope.launch {
                 val imported = withContext(Dispatchers.IO) {
                     runCatching { PointsIO.import(fileName, content, bytes) }.getOrDefault(emptyList())
+                        .map { w -> if (w.source.isBlank()) w.copy(source = fileName) else w }
                 }
                 if (imported.isEmpty()) {
                     ioMessage = importFailed
@@ -235,7 +237,19 @@ fun PointsScreen(
                     onClick = { filter = "recent" },
                     label = { Text(tr("Недавние", "Recent")) },
                 )
-                // Category "folders" with a counter: only the ones that have points.
+                // Import sets ("наборы") as their own chips: a file can bring hundreds of
+                // points and the user needs to hide them without deleting.
+                val sources = remember(points) {
+                    points.map { it.source }.filter { it.isNotBlank() }.distinct().sorted()
+                }
+                sources.take(8).forEach { src ->
+                    val tag = "src:$src"
+                    FilterChip(
+                        selected = filter == tag,
+                        onClick = { filter = if (filter == tag) "all" else tag },
+                        label = { Text(src) },
+                    )
+                }
                 val catCounts = remember(points) { points.groupingBy { it.poiType }.eachCount() }
                 PoiTypes.ALL.forEach { type ->
                     val count = catCounts[type] ?: 0
@@ -299,6 +313,15 @@ fun PointsScreen(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary,
                                     )
+                                    if (point.source.isNotBlank()) {
+                                        Text(
+                                            point.source,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                     if (point.photos.isNotEmpty()) {
                                         Spacer(Modifier.height(6.dp))
                                         PhotoStrip(point.photos)

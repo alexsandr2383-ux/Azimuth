@@ -416,7 +416,7 @@ fun App() {
                             if (parsed.waypoints.isNotEmpty()) {
                                 val next = withContext(Dispatchers.Default) {
                                     val ids = parsed.waypoints.map { it.id }.toSet()
-                                    points.filterNot { it.id in ids } + parsed.waypoints
+                                    points.filterNot { it.id in ids } + parsed.waypoints.map { w -> if (w.source.isBlank()) w.copy(source = file.name) else w }
                                 }
                                 if (savePoints(next)) {
                                     points = next
@@ -448,7 +448,7 @@ fun App() {
                         tracks += savedTracks.size
                         importedTracks += savedTracks
                         if (parsed.waypoints.isNotEmpty()) {
-                            val next = points + parsed.waypoints
+                            val next = points + parsed.waypoints.map { w -> if (w.source.isBlank()) w.copy(source = file.name) else w }
                             if (savePoints(next)) {
                                 points = next
                                 waypoints += parsed.waypoints.size
@@ -468,7 +468,7 @@ fun App() {
                     } else {
                         val next = withContext(Dispatchers.Default) {
                             val ids = parsed.map { it.id }.toSet()
-                            points.filterNot { it.id in ids } + parsed
+                            points.filterNot { it.id in ids } + parsed.map { w -> if (w.source.isBlank()) w.copy(source = file.name) else w }
                         }
                         if (savePoints(next)) {
                             points = next
@@ -500,7 +500,7 @@ fun App() {
                         if (parsed.waypoints.isNotEmpty()) {
                             val next = withContext(Dispatchers.Default) {
                                 val ids = parsed.waypoints.map { it.id }.toSet()
-                                points.filterNot { it.id in ids } + parsed.waypoints
+                                points.filterNot { it.id in ids } + parsed.waypoints.map { w -> if (w.source.isBlank()) w.copy(source = file.name) else w }
                             }
                             if (savePoints(next)) {
                                 points = next
@@ -555,18 +555,19 @@ fun App() {
         if (importedTracks.isNotEmpty() || (waypoints > 0 && !settings.showPois)) {
             // Show what was just imported: an empty map after a successful import reads
             // as "nothing happened" and hides the whole mechanism from the user.
-            val nextShown = if (importedTracks.isNotEmpty()) {
-                (backgroundTracks + importedTracks).distinctBy { it.id }.takeLast(12)
+            // Points-only imports must not wipe the saved track selection.
+            if (importedTracks.isNotEmpty()) {
+                val nextShown = (backgroundTracks + importedTracks).distinctBy { it.id }.takeLast(12)
+                backgroundTracks = nextShown
+                updateSettings(
+                    settings.copy(
+                        shownTrackIds = nextShown.map { it.id }.toSet(),
+                        showPois = if (waypoints > 0) true else settings.showPois,
+                    ),
+                )
             } else {
-                backgroundTracks
+                updateSettings(settings.copy(showPois = true))
             }
-            backgroundTracks = nextShown
-            updateSettings(
-                settings.copy(
-                    shownTrackIds = nextShown.map { it.id }.toSet(),
-                    showPois = if (waypoints > 0) true else settings.showPois,
-                ),
-            )
         }
         if (maps > 0) UserMaps.refresh()
         if (done.isNotEmpty()) dataVersion++
