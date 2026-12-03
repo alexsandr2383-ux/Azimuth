@@ -18,20 +18,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -39,15 +38,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ru.azimut.app.ui.tr
 
 private val SheetBackground = Color(0xFFF2F2F7)
 private val GroupColor = Color.White
 private val RowText = Color(0xFF1C1C1E)
+private val SubText = Color(0xFF8E8E93)
 private val Chevron = Color(0xFFC7C7CC)
 
-/** Guru-style grouped menu: white rounded groups, coloured icon tiles, chevrons. */
+/**
+ * Guru-style grouped menu: white rounded groups, coloured icon tiles.
+ *
+ * Three row kinds, deliberately different so a tap is predictable:
+ *  - navigation: chevron, opens a screen;
+ *  - instant action: no chevron (set base, download an area);
+ *  - toggle: a switch (Explorer Mode).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MapMenuSheet(
@@ -60,13 +69,18 @@ internal fun MapMenuSheet(
     onDownloadPoi: () -> Unit,
     onDownloadArea: (() -> Unit)?,
     baseSet: Boolean,
+    baseDistanceText: String?,
     onSaveBase: () -> Unit,
     susaninOn: Boolean,
     onToggleSusanin: () -> Unit,
     onExitHere: (() -> Unit)?,
+    recording: Boolean = false,
+    pointCount: Int = 0,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        // Four sections need more than half a screen: a partially expanded sheet cut the
+        // first row of "Навигация" in half, so open fully and let the list scroll.
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = SheetBackground,
         contentColor = RowText,
@@ -74,40 +88,76 @@ internal fun MapMenuSheet(
         Column(
             Modifier.navigationBarsPadding().verticalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp).padding(bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             MenuSectionLabel(tr("Мои данные", "My data"))
             MenuGroup {
-                MenuRow(Icons.Filled.Timeline, Color(0xFFEA580C), tr("Треки", "Tracks"), onJournal)
+                MenuRow(
+                    Icons.Filled.Timeline, Color(0xFFEA580C), tr("Треки", "Tracks"), onJournal,
+                    subtitle = if (recording) {
+                        tr("идёт запись · $pointCount точ.", "recording · $pointCount pts")
+                    } else {
+                        tr("журнал и анализ", "journal and analysis")
+                    },
+                    badge = if (recording) "REC" else null,
+                )
                 MenuDivider()
-                MenuRow(Icons.Filled.Route, Color(0xFF2563EB), tr("Маршруты", "Routes"), onRoutes)
+                MenuRow(
+                    Icons.Filled.Place, Color(0xFF65A30D), tr("Точки", "Waypoints"), onPoints,
+                    subtitle = tr("свои точки, фото, голос", "own points, photos, voice"),
+                )
                 MenuDivider()
-                MenuRow(Icons.Filled.Place, Color(0xFF65A30D), tr("Точки", "Waypoints"), onPoints)
+                MenuRow(
+                    Icons.Filled.Route, Color(0xFF2563EB), tr("Маршруты", "Routes"), onRoutes,
+                    subtitle = tr("сохранённые планы", "saved plans"),
+                )
             }
             MenuSectionLabel(tr("Навигация", "Navigation"))
             MenuGroup {
                 MenuRow(
-                    Icons.Filled.Home, Color(0xFF2E7D32), tr("«База» здесь", "Base here"), onSaveBase,
-                    value = if (baseSet) tr("задана", "set") else null,
+                    Icons.Filled.Home, Color(0xFF2E7D32), tr("База", "Base"), onSaveBase,
+                    subtitle = when {
+                        !baseSet -> tr("нажмите, чтобы поставить здесь", "tap to set it here")
+                        baseDistanceText != null -> tr("здесь · $baseDistanceText", "set · $baseDistanceText")
+                        else -> tr("задана", "set")
+                    },
+                    showChevron = false,
                 )
                 MenuDivider()
                 MenuRow(
                     Icons.Filled.Warning, Color(0xFFF59E0B), tr("Режим Сусанина", "Explorer Mode"), onToggleSusanin,
-                    value = if (susaninOn) tr("вкл", "on") else tr("выкл", "off"),
+                    subtitle = if (susaninOn) {
+                        tr("включён: эксперименты разрешены", "on: experimental paths allowed")
+                    } else {
+                        tr("выключен", "off")
+                    },
+                    checked = susaninOn,
                 )
                 if (onExitHere != null) {
                     MenuDivider()
-                    MenuRow(Icons.AutoMirrored.Filled.ExitToApp, Color(0xFFDC2626), tr("Выйти отсюда", "Get me out"), onExitHere)
+                    MenuRow(
+                        Icons.AutoMirrored.Filled.ExitToApp, Color(0xFFDC2626), tr("Выйти отсюда", "Get me out"), onExitHere,
+                        subtitle = tr("кратчайший путь к дороге или базе", "shortest way back to a road"),
+                    )
                 }
             }
             MenuSectionLabel(tr("Офлайн", "Offline"))
             MenuGroup {
                 if (onDownloadArea != null) {
-                    MenuRow(Icons.Filled.CloudDownload, Color(0xFF7C3AED), tr("Карта этой области", "Map of this area"), onDownloadArea)
+                    MenuRow(
+                        Icons.Filled.CloudDownload, Color(0xFF7C3AED), tr("Карта этой области", "Map of this area"), onDownloadArea,
+                        subtitle = tr("тайлы на выбранный зум", "tiles for a chosen zoom"),
+                        showChevron = false,
+                    )
                     MenuDivider()
                 }
-                MenuRow(Icons.Filled.CloudDownload, Color(0xFF0E7490), tr("POI этой области", "POI of this area"), onDownloadPoi)
+                MenuRow(
+                    Icons.Filled.Place, Color(0xFF0E7490), tr("POI этой области", "POI of this area"), onDownloadPoi,
+                    subtitle = tr("точки из OpenStreetMap", "points from OpenStreetMap"),
+                    showChevron = false,
+                )
             }
+            MenuSectionLabel(tr("Приложение", "Application"))
             MenuGroup {
                 MenuRow(Icons.Filled.Settings, Color(0xFF8E8E93), tr("Настройки", "Settings"), onSettings)
                 MenuDivider()
@@ -139,19 +189,55 @@ internal fun MenuDivider() {
 }
 
 @Composable
-internal fun MenuRow(icon: ImageVector, tile: Color, title: String, onClick: () -> Unit, value: String? = null) {
+internal fun MenuRow(
+    icon: ImageVector,
+    tile: Color,
+    title: String,
+    onClick: () -> Unit,
+    subtitle: String? = null,
+    value: String? = null,
+    badge: String? = null,
+    /** null = not a toggle; otherwise the switch state. */
+    checked: Boolean? = null,
+    showChevron: Boolean = true,
+) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)).background(tile),
+            Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(tile),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
         }
-        Text(title, Modifier.weight(1f).padding(start = 14.dp), color = RowText)
-        if (value != null) Text(value, color = Color(0xFF8E8E93), modifier = Modifier.padding(end = 6.dp))
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Chevron)
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(title, color = RowText)
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    color = SubText,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (badge != null) {
+            Text(
+                badge,
+                color = Color.White,
+                fontSize = 11.sp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0xFFDC2626))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+        }
+        if (value != null) Text(value, color = SubText, modifier = Modifier.padding(end = 6.dp))
+        when {
+            checked != null -> Switch(checked = checked, onCheckedChange = { onClick() })
+            showChevron -> Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Chevron)
+        }
     }
 }

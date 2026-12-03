@@ -1570,6 +1570,9 @@ fun MapScreen(
                     onDownloadPoi = { showMenu = false; downloadPoiHere() },
                     onDownloadArea = if (PlatformInfo.isDesktop) null else ({ showMenu = false; areaDownload++ }),
                     baseSet = settings.basePoint != null,
+                    baseDistanceText = currentGeo?.let { here ->
+                        settings.basePoint?.let { base -> formatDistance(distanceMeters(here, base)) }
+                    },
                     onSaveBase = {
                         showMenu = false
                         val fix = recorder.lastFix
@@ -1587,6 +1590,8 @@ fun MapScreen(
                         TrackRecorder.setSusanin(next)
                     },
                     onExitHere = if (settings.susaninEnabled) ({ showMenu = false; showExit = true }) else null,
+                    recording = recorder.recording,
+                    pointCount = recorder.points.size,
                 )
             }
         }
