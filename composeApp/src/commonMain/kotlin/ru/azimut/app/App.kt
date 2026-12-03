@@ -441,6 +441,28 @@ fun App() {
                         done += file
                     }
                 }
+                lower.endsWith(".wpt") -> {
+                    // OziExplorer: windows-1251 text, so parse from bytes, not the UTF-8 text.
+                    val bytes = readBytes(file)
+                    val parsed = bytes?.let {
+                        withContext(Dispatchers.Default) { ru.azimut.app.core.import.WptReader.parse(it) }
+                    }
+                    if (parsed.isNullOrEmpty()) {
+                        failed += file.name
+                    } else {
+                        val next = withContext(Dispatchers.Default) {
+                            val ids = parsed.map { it.id }.toSet()
+                            points.filterNot { it.id in ids } + parsed
+                        }
+                        if (savePoints(next)) {
+                            points = next
+                            waypoints += parsed.size
+                            done += file
+                        } else {
+                            failed += file.name
+                        }
+                    }
+                }
                 lower.endsWith(".mbtiles") -> {
                     if (!stage(file)) { failed += file.name; continue }
                     val imported = withContext(Dispatchers.Default) { AutoScan.importMap(file.name) }

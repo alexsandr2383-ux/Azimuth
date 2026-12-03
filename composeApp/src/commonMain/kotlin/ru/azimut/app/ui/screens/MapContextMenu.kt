@@ -55,13 +55,13 @@ internal fun MapContextMenu(
     onAddPoint: (GeoPoint) -> Unit,
 ) {
     if (menu == null) return
-    // A tap counts as a waypoint hit when it lands within 16 dp of a saved point,
-    // so the context menu can offer deleting exactly that point.
+    // A tap counts as a waypoint hit when it lands within 24 dp of a saved point
+    // (was 16 dp: aiming at an imported geocache dot opened "new point" instead).
     val densityPx = LocalDensity.current.density
     val metersPerPx = camera?.let {
         156543.03392 * cos(it.lat * PI / 180.0) / 2.0.pow(it.zoom)
     } ?: 10.0
-    val hitThresholdMeters = metersPerPx * 16f * densityPx
+    val hitThresholdMeters = metersPerPx * 24f * densityPx
     val hitPoint = points.minByOrNull { distanceMeters(GeoPoint(it.lat, it.lon), menu.point) }
         ?.takeIf { distanceMeters(GeoPoint(it.lat, it.lon), menu.point) <= hitThresholdMeters }
     // Same hit test against track lines: the active track plus the background ones.

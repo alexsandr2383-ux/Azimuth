@@ -110,17 +110,23 @@ object PointsIO {
      * Parses any supported format into waypoints. KMZ bytes are unzipped here.
      * Returns a GPX-style outcome so the UI stays uniform.
      */
-    fun import(fileName: String, content: String, bytes: ByteArray?): List<Waypoint> = when (formatOf(fileName)) {
-        Format.GPX -> GpxImporter.parse(fileName, content, "enduro").waypoints
-        Format.KML -> TrackImport.parse(fileName, content, "enduro").waypoints
-        Format.KMZ -> {
-            val kml = bytes?.let { ZipKml.extract(it) }
-            if (kml == null) emptyList()
-            else TrackImport.parse(fileName.substringBeforeLast('.') + ".kml", kml, "enduro").waypoints
+    fun import(fileName: String, content: String, bytes: ByteArray?): List<Waypoint> {
+        // OziExplorer .wpt is windows-1251, so it must be decoded from bytes, not text.
+        if (fileName.lowercase().substringAfterLast('.').substringAfterLast('/') == "wpt") {
+            return WptReader.parse(bytes ?: content.toByteArray(Charsets.UTF_8))
         }
-        Format.CSV -> parseCsv(content)
-        Format.GEOJSON -> parseGeoJsonPoints(content)
-        null -> emptyList()
+        return when (formatOf(fileName)) {
+            Format.GPX -> GpxImporter.parse(fileName, content, "enduro").waypoints
+            Format.KML -> TrackImport.parse(fileName, content, "enduro").waypoints
+            Format.KMZ -> {
+                val kml = bytes?.let { ZipKml.extract(it) }
+                if (kml == null) emptyList()
+                else TrackImport.parse(fileName.substringBeforeLast('.') + ".kml", kml, "enduro").waypoints
+            }
+            Format.CSV -> parseCsv(content)
+            Format.GEOJSON -> parseGeoJsonPoints(content)
+            null -> emptyList()
+        }
     }
 
     fun parseCsv(content: String): List<Waypoint> {

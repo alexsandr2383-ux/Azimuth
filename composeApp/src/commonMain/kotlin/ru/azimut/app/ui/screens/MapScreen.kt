@@ -1035,8 +1035,12 @@ fun MapScreen(
                 val target = pickTarget
                 if (target == null) {
                     selectedWaypoint = null
-                    // Desktop: a plain click is just a click; "Add waypoint" is in the right-click menu.
-                    if (!PlatformInfo.isDesktop) picked = point
+                    // A plain tap opens the place card instead of instantly creating a
+                    // point: with thousands of imported points a tap next to a marker
+                    // used to add a stray waypoint. Creation lives in the card.
+                    if (!PlatformInfo.isDesktop) {
+                        secondaryMenu = SecondaryMenu(point, androidx.compose.ui.geometry.Offset.Zero)
+                    }
                 } else {
                     when (target) {
                         RouteTarget.FROM -> routeFrom = point

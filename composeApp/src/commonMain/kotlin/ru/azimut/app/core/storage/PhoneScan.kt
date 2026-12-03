@@ -13,7 +13,7 @@ import ru.azimut.app.core.platform.PlatformFiles
 object PhoneScan {
     private const val STATE_PATH = "phone-scan.json"
 
-    private val EXTS = setOf("gpx", "kml", "kmz", "tcx", "geojson", "json", "mbtiles", "sqlitedb", "gpkg", "hgt", "tif", "tiff")
+    private val EXTS = setOf("gpx", "kml", "kmz", "tcx", "geojson", "json", "wpt", "mbtiles", "sqlitedb", "gpkg", "hgt", "tif", "tiff")
 
     data class Found(val name: String, val path: String, val fingerprint: String)
 

@@ -20,7 +20,7 @@ private val json = Json {
     encodeDefaults = true
 }
 
-private val TRACK_EXTS = listOf("gpx", "kml", "kmz", "tcx", "geojson", "json")
+private val TRACK_EXTS = listOf("gpx", "kml", "kmz", "tcx", "geojson", "json", "wpt")
 private val MAP_EXTS = listOf("mbtiles", "sqlitedb", "gpkg")
 private val DEM_EXTS = listOf("hgt", "tif", "tiff")
 
