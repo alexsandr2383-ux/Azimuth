@@ -39,6 +39,8 @@ object SyncEngine {
         path == MANIFEST -> true
         path.startsWith("backups/") -> true
         path.endsWith(".tmp", ignoreCase = true) -> true
+        // Recording autosave chunks are device-local state, not content.
+        path.startsWith("tracks/autosave-") || path == "tracks/autosave.gpx" -> true
         path.startsWith("import/") -> false // import/ is synced so both devices pick it up
         else -> false
     }

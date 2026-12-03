@@ -7,6 +7,7 @@ import kotlinx.serialization.json.Json
 import ru.azimut.app.core.gpx.Gpx
 import ru.azimut.app.core.model.AppSettings
 import ru.azimut.app.core.model.Track
+import ru.azimut.app.core.model.TrackPoint
 import ru.azimut.app.core.model.KIND_ROUTE
 import ru.azimut.app.core.model.KIND_TRACK
 import ru.azimut.app.core.model.TrackSummary
@@ -97,7 +98,7 @@ class TrackStore {
 
     /**
      * Splash-safe listing: the stored index, or file-name placeholders when it is
-     * missing/broken — parsing a multi-megabyte GPX on ART takes a minute, so the
+     * missing/broken вЂ” parsing a multi-megabyte GPX on ART takes a minute, so the
      * real rebuild happens in the background via [rebuildIfStale].
      */
     fun listQuick(): List<TrackSummary> {
@@ -201,22 +202,119 @@ class TrackStore {
         TrashPolicy.expired(listTrash(), now).forEach { purge(it.summary.id) }
     }
 
-    /** Cheap crash-safe autosave of the current recording. */
+    /**
+     * Crash-safe autosave as append-only chunks instead of rewriting the whole track.
+     * A 10-hour recording used to rewrite its entire GPX (~5 MB) every few points вЂ”
+     * O(N^2) writes, flash wear and visible stalls. Now every flush rewrites at most
+     * the open chunk of [AUTOSAVE_CHUNK] points.
+     */
     fun autosave(track: Track) {
         PlatformFiles.ensureDirs()
-        runCatching { PlatformFiles.writeText("tracks/autosave.gpx", Gpx.writeTrack(track)) }
+        runCatching {
+            if (autosaveTrackId != track.id) {
+                clearAutosave()
+                autosaveTrackId = track.id
+                autosaveFlushed = 0
+            }
+            while (track.points.size - autosaveFlushed >= AUTOSAVE_CHUNK) {
+                writeAutosaveChunk(autosaveFlushed / AUTOSAVE_CHUNK, track, autosaveFlushed, AUTOSAVE_CHUNK)
+                autosaveFlushed += AUTOSAVE_CHUNK
+            }
+            writeAutosaveChunk(
+                autosaveFlushed / AUTOSAVE_CHUNK,
+                track,
+                autosaveFlushed,
+                track.points.size - autosaveFlushed,
+            )
+        }
+    }
+
+    private fun writeAutosaveChunk(index: Int, track: Track, from: Int, count: Int) {
+        val sb = StringBuilder()
+        if (index == 0) {
+            sb.append(autosaveJson.encodeToString(AutosaveHeader.from(track))).append('\n')
+        }
+        for (i in from until from + count) {
+            sb.append(autosaveJson.encodeToString(track.points[i])).append('\n')
+        }
+        PlatformFiles.writeText("tracks/$AUTOSAVE_PREFIX$index.jsonl", sb.toString())
     }
 
     fun loadAutosave(): Track? {
+        val chunks = PlatformFiles.listFiles("tracks")
+            .filter { it.startsWith(AUTOSAVE_PREFIX) && it.endsWith(".jsonl") }
+            .sortedBy { it.removePrefix(AUTOSAVE_PREFIX).removeSuffix(".jsonl").toIntOrNull() ?: Int.MAX_VALUE }
+        if (chunks.isNotEmpty()) {
+            var header: AutosaveHeader? = null
+            val points = mutableListOf<TrackPoint>()
+            for (name in chunks) {
+                val text = PlatformFiles.readText("tracks/$name") ?: continue
+                for (line in text.lineSequence()) {
+                    if (line.isBlank()) continue
+                    if (header == null) {
+                        val parsed = runCatching { autosaveJson.decodeFromString<AutosaveHeader>(line) }.getOrNull()
+                        if (parsed != null) {
+                            header = parsed
+                            continue
+                        }
+                    }
+                    runCatching { autosaveJson.decodeFromString<TrackPoint>(line) }.getOrNull()?.let { points.add(it) }
+                }
+            }
+            val meta = header
+            if (meta != null && points.isNotEmpty()) {
+                return Track(
+                    id = meta.id,
+                    name = meta.name,
+                    profile = meta.profile,
+                    startedAt = meta.startedAt,
+                    points = points,
+                    susanin = meta.susanin,
+                    kind = meta.kind,
+                )
+            }
+        }
+        // Autosave written by an older version: one full GPX file.
         val text = PlatformFiles.readText("tracks/autosave.gpx") ?: return null
         return runCatching { Gpx.parseImport(text).tracks.firstOrNull() }.getOrNull()
     }
 
     fun clearAutosave() {
-        runCatching { PlatformFiles.delete("tracks/autosave.gpx") }
+        runCatching {
+            PlatformFiles.listFiles("tracks")
+                .filter { (it.startsWith(AUTOSAVE_PREFIX) && it.endsWith(".jsonl")) || it == "autosave.gpx" }
+                .forEach { PlatformFiles.delete("tracks/$it") }
+        }
+        autosaveTrackId = null
+        autosaveFlushed = 0
     }
+
+    /** Track metadata for the chunked autosave; points are stored one JSON per line. */
+    @Serializable
+    private data class AutosaveHeader(
+        val id: String,
+        val name: String,
+        val profile: String,
+        val startedAt: Long,
+        val susanin: Boolean = false,
+        val kind: String = KIND_TRACK,
+    ) {
+        companion object {
+            fun from(track: Track) = AutosaveHeader(
+                track.id, track.name, track.profile, track.startedAt, track.susanin, track.kind,
+            )
+        }
+    }
+
+    private var autosaveTrackId: String? = null
+    private var autosaveFlushed = 0
+
+    /** Compact JSON: one point per line, so chunks can be parsed line by line. */
+    private val autosaveJson = Json { ignoreUnknownKeys = true }
 
     private companion object {
         const val TRASH_INDEX = "tracks/trash/index.json"
+        const val AUTOSAVE_PREFIX = "autosave-"
+        const val AUTOSAVE_CHUNK = 200
     }
 }
