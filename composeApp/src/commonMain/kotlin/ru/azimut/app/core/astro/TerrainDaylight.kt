@@ -116,6 +116,9 @@ object TerrainSunTimes {
 
     private const val SEARCH_WINDOW_MIN = 120
 
+    /** Apparent solar centre altitude at the moment the upper limb touches the horizon. */
+    private const val HORIZON_OFFSET_DEG = -0.833
+
     fun forDate(
         date: kotlinx.datetime.LocalDate,
         lat: Double,
@@ -163,17 +166,18 @@ object TerrainSunTimes {
         // sector would leave the window edges with a -90 threshold and "always visible".
         val profile = buildHorizon(dem, lat, lon, null) ?: return null
 
-        // Self-calibration: at the nominal event the sun sits exactly on the nominal
-        // horizon (refraction + half-disc included). The offset pins that definition,
-        // so flat terrain reproduces the nominal time and ridges only move it earlier
-        // (sunset) or later (sunrise) — never the opposite.
-        val nominalPos = SolarPosition.at(nominalMillis, lat, lon)
-        val offset = nominalPos?.let { it.elevationDeg - profile.angleAt(it.azimuthDeg) } ?: 0.0
+        // Self-calibration: the sun is visibly up when its *centre* is 0.833 deg below
+        // the horizontal (refraction 0.567 + semidiameter 0.267), which is exactly the
+        // zenith SunTimes uses for the nominal event. So a flat horizon (0 deg) must
+        // reproduce the nominal time, and the only constant needed is that 0.833.
+        // Earlier code subtracted the horizon at the nominal azimuth as well, which
+        // cancelled the ridge the correction was meant to account for: a 5-degree wall
+        // in the sunrise azimuth moved sunrise by nothing at all.
         val visibility = ArrayList<Pair<Long, Boolean>>()
         for (delta in -SEARCH_WINDOW_MIN..SEARCH_WINDOW_MIN) {
             val t = nominalMillis + delta * 60_000L
             val pos = SolarPosition.at(t, lat, lon) ?: continue
-            val visible = pos.elevationDeg > profile.angleAt(pos.azimuthDeg) + offset
+            val visible = pos.elevationDeg > profile.angleAt(pos.azimuthDeg) + HORIZON_OFFSET_DEG
             visibility.add(t to visible)
         }
         if (visibility.isEmpty()) return null

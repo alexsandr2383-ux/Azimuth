@@ -106,7 +106,7 @@ object GeoTiffReader {
                 val block = decodeBlock(bytes, tileOffsets[t], tileCounts[t], compression)
                 val expected = tileWidth.toLong() * tileHeight.toLong() * bytesPerSample
                 val blockBytes = if (block.size.toLong() >= expected) block else throw BadFormat("tile ${t} is shorter than expected")
-                undoPredictor(blockBytes, tileWidth, tileHeight, bytesPerSample, predictor)
+                undoPredictor(blockBytes, tileWidth, tileHeight, bytesPerSample, predictor, le)
                 var pos = 0
                 for (r in 0 until tileHeight) {
                     val row = baseRow + r
@@ -126,7 +126,7 @@ object GeoTiffReader {
                 val block = decodeBlock(bytes, stripOffsets[s], stripCounts[s], compression)
                 val expected = width.toLong() * stripRows.toLong() * bytesPerSample
                 if (block.size.toLong() < expected) throw BadFormat("strip ${s} is shorter than expected")
-                undoPredictor(block, width, stripRows, bytesPerSample, predictor)
+                undoPredictor(block, width, stripRows, bytesPerSample, predictor, le)
                 var pos = 0
                 for (r in 0 until stripRows) {
                     val dstRow = row + r
@@ -143,8 +143,15 @@ object GeoTiffReader {
             throw BadFormat("no strip or tile offsets")
         }
 
-        // nodata tag (42113) when present, else classic -32767/-32768 handled by DemTile.valid().
-        val nodataValue = tags[42113]?.firstDouble(bytes, le) ?: -32768.0
+        // nodata (42113): GDAL writes it as ASCII ("-32767"), rarely as SHORT/DOUBLE.
+        // Reading it only as DOUBLE kept every Copernicus/GDAL tile on the -32768 default,
+        // so void cells stored as -32767 came back as a real height of -32767 m.
+        val nodataTag = tags[42113]
+        val nodataValue = nodataTag?.let { tag ->
+            tag.firstAscii(bytes, le)?.toDoubleOrNull()
+                ?: tag.firstDouble(bytes, le)
+                ?: tag.firstInt(bytes, le)?.toDouble()
+        } ?: DemTile.DEFAULT_NODATA
 
         return DemTile(
             latTop = latTop,
@@ -210,14 +217,31 @@ object GeoTiffReader {
     }
 
     /** Undo TIFF predictors (2: horizontal differencing, 3: floating-point predictor). */
-    private fun undoPredictor(buf: ByteArray, width: Int, height: Int, bps: Int, predictor: Int) {
+    private fun undoPredictor(buf: ByteArray, width: Int, height: Int, bps: Int, predictor: Int, le: Boolean) {
         if (predictor == 1) return
         val rowBytes = width * bps
         if (predictor == 2) {
-            for (y in 0 until height) {
-                val base = y * rowBytes
-                for (i in bps until rowBytes) {
-                    buf[base + i] = ((buf[base + i].toInt() and 0xFF) + (buf[base + i - bps].toInt() and 0xFF)).toByte()
+            if (bps == 1) {
+                for (y in 0 until height) {
+                    val base = y * rowBytes
+                    for (i in 1 until rowBytes) {
+                        buf[base + i] = ((buf[base + i].toInt() and 0xFF) + (buf[base + i - 1].toInt() and 0xFF)).toByte()
+                    }
+                }
+            } else {
+                // 16/32-bit samples: differencing is per sample, so the carry has to
+                // propagate inside the sample word. Byte-wise addition (the previous
+                // code) produced a ~256 m step at every low-byte wrap.
+                val mask = if (bps == 2) 0xFFFFL else 0xFFFFFFFFL
+                for (y in 0 until height) {
+                    val base = y * rowBytes
+                    var prev = readWord(buf, base, bps, le)
+                    for (i in 1 until width) {
+                        val p = base + i * bps
+                        val v = (readWord(buf, p, bps, le) + prev) and mask
+                        writeWord(buf, p, bps, le, v)
+                        prev = v
+                    }
                 }
             }
             return
@@ -299,6 +323,17 @@ object GeoTiffReader {
 
         fun firstDouble(bytes: ByteArray, le: Boolean): Double? = allDoubles(bytes, le)?.firstOrNull()
 
+        /** ASCII values (type 2) such as GDAL_NODATA "-32767", trimmed of NULs/spaces. */
+        fun firstAscii(bytes: ByteArray, le: Boolean): String? {
+            if (type != 2 || count <= 0) return null
+            val pos = position(bytes, le, count)
+            if (pos < 0 || pos >= bytes.size) return null
+            val end = minOf(bytes.size.toLong(), pos + count).toInt()
+            if (end <= pos) return null
+            return bytes.copyOfRange(pos, end).toString(Charsets.UTF_8)
+                .trim('\u0000', ' ', '\n', '\r', '\t')
+        }
+
         fun allDoubles(bytes: ByteArray, le: Boolean): DoubleArray? {
             val size = when (type) {
                 12 -> 8L // DOUBLE
@@ -308,6 +343,29 @@ object GeoTiffReader {
             val out = DoubleArray(count.toInt())
             for (i in out.indices) out[i] = doubleAt(bytes, pos + i * 8, le)
             return out
+        }
+    }
+
+    /** Reads one sample word as an unsigned value, honouring the file byte order. */
+    private fun readWord(buf: ByteArray, pos: Int, bps: Int, le: Boolean): Long =
+        if (bps == 2) shortAt(buf, pos, le).toLong() and 0xFFFFL
+        else intAt(buf, pos, le).toLong() and 0xFFFFFFFFL
+
+    private fun writeWord(buf: ByteArray, pos: Int, bps: Int, le: Boolean, value: Long) {
+        val v = value.toInt()
+        if (bps == 2) {
+            if (le) {
+                buf[pos] = (v and 0xFF).toByte()
+                buf[pos + 1] = ((v ushr 8) and 0xFF).toByte()
+            } else {
+                buf[pos] = ((v ushr 8) and 0xFF).toByte()
+                buf[pos + 1] = (v and 0xFF).toByte()
+            }
+            return
+        }
+        for (i in 0 until 4) {
+            val shift = if (le) i * 8 else (3 - i) * 8
+            buf[pos + i] = ((v ushr shift) and 0xFF).toByte()
         }
     }
 

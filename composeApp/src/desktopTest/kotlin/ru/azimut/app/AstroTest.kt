@@ -51,20 +51,21 @@ class AstroTest {
         assertEquals(SunState.POLAR_DAY, polarDay?.state)
     }
 
-    /** 3x3-cell DEM grid: +300 m ridge north of the observer, flat elsewhere. */
+    /** 3x3-cell DEM grid: +300 m ridge 2.2 km north of the observer, flat elsewhere. */
     private fun ridgeDem(): DemStore {
-        // 1801x1801 cells at 1/1800 deg (~60 m) around N55E37 with a wall north of 55.01.
+        // 1801x1801 cells at 1/1800 deg (~60 m) around N55E37 with a wall north of 55.02.
         val rows = 1801
         val cols = 1801
         val data = ShortArray(rows * cols)
         val step = 1.0 / 1800.0
+        val latTop = 55.1
         for (r in 0 until rows) {
-            val lat = 55.0 - r * step
+            val lat = latTop - r * step
             val h = if (lat > 55.02) 300.0 else 0.0
             for (c in 0 until cols) data[r * cols + c] = h.toInt().toShort()
         }
         val tile = DemTile(
-            latTop = 55.0, lonLeft = 37.0, stepDeg = step, rows = rows, cols = cols,
+            latTop = latTop, lonLeft = 37.0, stepDeg = step, rows = rows, cols = cols,
             nodata = -32768.0, data = data,
         )
         return object : DemStore() {
@@ -81,9 +82,32 @@ class AstroTest {
         assertNotNull(nominal)
         val terrain = TerrainSunTimes.forDate(date, 55.0, 37.0, tz, dem)
         assertNotNull(terrain)
-        // With a 300 m ridge to the north, some correction (rise or set) must happen
-        // or at least the report must be honestly marked.
-        assertNotNull(terrain.nominal)
+        // A 300 m wall 2.2 km north blocks the north-east sunrise of June 21:
+        // the correction must fire, not just be reported as available.
+        assertTrue(terrain.terrainAdjusted, "ridge did not change any event")
+    }
+
+    @Test
+    fun ridgeInSunriseAzimuthDelaysSunrise() {
+        // 100 m ridge 1.3-1.9 km east of the observer: ~4.5 deg of horizon exactly in
+        // the equinox sunrise azimuth. This is the case the old self-calibration
+        // cancelled out, so the shift here guards the P1 fix.
+        val dem = object : DemStore() {
+            override fun heightAt(lat: Double, lon: Double): Double? {
+                val dLon = lon - 38.5
+                val dLat = lat - 55.0
+                return if (dLon in 0.02..0.03 && kotlin.math.abs(dLat) < 0.02) 100.0 else 0.0
+            }
+        }
+        val tz = TimeZone.of("Europe/Moscow")
+        val date = LocalDate(2025, 3, 20)
+        val nominal = SunTimes.forDate(date, 55.0, 38.5, tz)
+        assertNotNull(nominal)
+        val terrain = TerrainSunTimes.forDate(date, 55.0, 38.5, tz, dem)
+        assertNotNull(terrain)
+        assertTrue(terrain.terrainAdjusted, "ridge in the sunrise azimuth was ignored")
+        val shiftMin = (terrain.sunrise!!.toSecondOfDay() - nominal.sunrise!!.toSecondOfDay()) / 60
+        assertTrue(shiftMin >= 10, "sunrise shifted only $shiftMin min behind a 4.5 deg ridge")
     }
 
     @Test

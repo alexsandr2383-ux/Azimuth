@@ -17,9 +17,22 @@ data class DemTile(
     val stepDeg: Double,
     val rows: Int,
     val cols: Int,
-    val nodata: Double = -32767.0,
+    val nodata: Double = DEFAULT_NODATA,
     val data: ShortArray,
 ) {
+    companion object {
+        /** SRTM/hgt convention; Copernicus/GDAL tiles carry -32767 and declare it in the file. */
+        const val DEFAULT_NODATA = -32767.0
+
+        // Land never reaches these heights, so they can only be void markers
+        // (-32768 hgt, -32767 Copernicus, 32767 "no data" in unsigned exports).
+        private const val VOID_LOW = -32000.0
+        private const val VOID_HIGH = 32000.0
+
+        fun isVoid(value: Double): Boolean =
+            value.isNaN() || value <= VOID_LOW || value >= VOID_HIGH
+    }
+
     val latBottom: Double get() = latTop - (rows - 1) * stepDeg
     val lonRight: Double get() = lonLeft + (cols - 1) * stepDeg
 
@@ -38,9 +51,11 @@ data class DemTile(
 
     fun valid(row: Int, col: Int): Boolean {
         if (row !in 0 until rows || col !in 0 until cols) return false
-        // Exact nodata compare: the > nodata/2 heuristic misfires for positive nodata
-        // (9999 would void everything below 4999 m) and for nodata=0.
-        return data[row * cols + col].toDouble() != nodata
+        // Exact compare with the declared nodata plus the impossible-height window:
+        // a tile that declares -32768 while storing -32767 void cells (or the other
+        // way round) must not report those as a real height either.
+        val value = data[row * cols + col].toDouble()
+        return value != nodata && !isVoid(value)
     }
 
     /**
