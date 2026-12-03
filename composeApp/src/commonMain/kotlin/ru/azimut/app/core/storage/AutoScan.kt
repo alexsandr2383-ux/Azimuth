@@ -20,9 +20,9 @@ private val json = Json {
     encodeDefaults = true
 }
 
-private val TRACK_EXTS = listOf("gpx", "kml", "kmz", "tcx", "geojson", "json", "wpt")
-private val MAP_EXTS = listOf("mbtiles", "sqlitedb", "gpkg")
-private val DEM_EXTS = listOf("hgt", "tif", "tiff")
+private val TRACK_EXTS = ru.azimut.app.core.import.ImportExts.TRACK
+private val MAP_EXTS = ru.azimut.app.core.import.ImportExts.MAP
+private val DEM_EXTS = ru.azimut.app.core.import.ImportExts.DEM
 
 /**
  * Imports new track/map/DEM files dropped into NavData/import/ and remembers

@@ -82,7 +82,7 @@ actual object PlatformFiles {
 
     // --- Phone-wide scan (requires «All files access» on Android 11+) ---
 
-    private val SCAN_EXTS = setOf("gpx", "kml", "kmz", "tcx", "geojson", "json", "mbtiles", "sqlitedb", "gpkg", "hgt", "tif", "tiff")
+    private val SCAN_EXTS = ru.azimut.app.core.import.ImportExts.ALL
     private val SKIP_DIRS = setOf("Android", "DCIM", ".android", "data", "obb", "lost+found")
 
     actual fun scanExternalFiles(): List<String> {
