@@ -2,6 +2,7 @@ package ru.azimut.app.ui.screens
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,12 +20,15 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -44,6 +48,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -268,12 +273,19 @@ fun PointsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(point.name, style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        point.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                     if (point.description.isNotBlank()) {
                                         Text(
                                             point.description,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                     Spacer(Modifier.height(2.dp))
@@ -304,11 +316,6 @@ fun PointsScreen(
                                         )
                                     }
                                 }
-                                capture.takePhoto?.let { take ->
-                                    IconButton(onClick = { photoTargetId = point.id; take() }) {
-                                        Icon(Icons.Filled.PhotoCamera, contentDescription = tr("Снять фото", "Take photo"))
-                                    }
-                                }
                                 IconButton(onClick = { onUpdatePoint(point.copy(favorite = !point.favorite)) }) {
                                     Icon(
                                         if (point.favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
@@ -317,34 +324,70 @@ fun PointsScreen(
                                         else MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                IconButton(onClick = { photoTargetId = point.id; capture.pick() }) {
-                                    Icon(Icons.Filled.AddPhotoAlternate, contentDescription = tr("Добавить фото", "Add photo"))
-                                }
-                                if (voiceEnabled) {
-                                    val recordingThis = voice.recording && voiceTargetId == point.id
-                                    IconButton(
-                                        enabled = recordingThis || !voice.recording,
-                                        onClick = {
-                                            if (recordingThis) {
-                                                voice.stop()
-                                            } else {
-                                                voiceTargetId = point.id
-                                                voice.start()
-                                            }
-                                        },
-                                    ) {
-                                        Icon(
-                                            if (recordingThis) Icons.Filled.Stop else Icons.Filled.Mic,
-                                            contentDescription = if (recordingThis) {
-                                                tr("Остановить запись", "Stop recording")
-                                            } else {
-                                                tr("Голосовая заметка", "Voice note")
+                                // One ⋮ menu instead of five icons: they squeezed the title
+                                // into a column one word wide for imported geocache names.
+                                var actionsOpen by remember(point.id) { mutableStateOf(false) }
+                                Box {
+                                    IconButton(onClick = { actionsOpen = true }) {
+                                        Icon(Icons.Filled.MoreVert, contentDescription = tr("Действия", "Actions"))
+                                    }
+                                    DropdownMenu(expanded = actionsOpen, onDismissRequest = { actionsOpen = false }) {
+                                        capture.takePhoto?.let { take ->
+                                            DropdownMenuItem(
+                                                text = { Text(tr("Снять фото", "Take photo")) },
+                                                onClick = {
+                                                    actionsOpen = false
+                                                    photoTargetId = point.id
+                                                    take()
+                                                },
+                                                leadingIcon = { Icon(Icons.Filled.PhotoCamera, contentDescription = null) },
+                                            )
+                                        }
+                                        DropdownMenuItem(
+                                            text = { Text(tr("Добавить фото", "Add photo")) },
+                                            onClick = {
+                                                actionsOpen = false
+                                                photoTargetId = point.id
+                                                capture.pick()
                                             },
+                                            leadingIcon = { Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null) },
+                                        )
+                                        if (voiceEnabled) {
+                                            val recordingThis = voice.recording && voiceTargetId == point.id
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        if (recordingThis) tr("Остановить запись", "Stop recording")
+                                                        else tr("Голосовая заметка", "Voice note"),
+                                                    )
+                                                },
+                                                enabled = recordingThis || !voice.recording,
+                                                onClick = {
+                                                    actionsOpen = false
+                                                    if (recordingThis) {
+                                                        voice.stop()
+                                                    } else {
+                                                        voiceTargetId = point.id
+                                                        voice.start()
+                                                    }
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        if (recordingThis) Icons.Filled.Stop else Icons.Filled.Mic,
+                                                        contentDescription = null,
+                                                    )
+                                                },
+                                            )
+                                        }
+                                        DropdownMenuItem(
+                                            text = { Text(tr("Удалить", "Delete")) },
+                                            onClick = {
+                                                actionsOpen = false
+                                                onDeletePoint(point)
+                                            },
+                                            leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
                                         )
                                     }
-                                }
-                                IconButton(onClick = { onDeletePoint(point) }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = tr("Удалить", "Delete"))
                                 }
                             }
                         }
