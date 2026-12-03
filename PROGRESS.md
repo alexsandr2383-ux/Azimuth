@@ -92,3 +92,11 @@ CI: workflow не запускался на теги (`branches:` без `tags:`
 
 **Следующее:** старт FGS из виджета на Android 12+, `MANAGE_EXTERNAL_STORAGE` перед Play, cleartext-политика WebDAV, эндуро-профиль (footway/pedestrian), затем рефакторинг MapScreen/SettingsScreen и Android-тесты.
 
+## Чистка рабочей папки (2026-12-04)
+
+Неиспользуемое снесено в `хлам/` (1.4 GB, в `.gitignore`, опись — `хлам/README.md`): результаты сборки `build/` и `composeApp/build/`, кэши `.gradle/`, `.gradle-tmp/`, `.kotlin/`, `.tmp/` со скриншотами, `tools/dem_out/` (24.7 MB `.hgt`), `tools/poi_out/`, `tools/__pycache__/`, генераты документации (`INSTRUKCIYA.pdf/.docx`, `AZIMUT_BOT.*`, `_bot.html`, `_check.txt`) и устаревший `prompt_azimuth_audit.json`.
+
+**Правило: папку `хлам/` не читать и не сканировать без явной ссылки на конкретный файл.**
+
+Осталось на месте: `composeApp/src`, gradle-обвязка, `keystore.properties`/`local.properties`, `tools/azimut_bot.py` + `run_*.cmd` + `AZIMUT_BOT.md` + `azimut_area_tool.html`, документация `*.md`, `промт_Азимут.txt`, `.gradle-home/` (кэш на ASCII-пути — нужен для тестового воркера).
+Проверено после переноса: `assembleDebug` + `desktopTest` — BUILD SUCCESSFUL, 116 тестов, 0 падений.

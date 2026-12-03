@@ -51,3 +51,6 @@ keystore.properties
 *.jks
 *.keystore
 *.b64
+
+# Архив неиспользуемых файлов (см. хлам/README.md); не индексируется
+/хлам/
