@@ -129,6 +129,12 @@ fun App() {
         // the (potentially minute-long) rebuild runs in the background after the map is up.
         summaries = withContext(Dispatchers.Default) { trackStore.listQuick() }
         mark("tracks ${summaries.size}")
+        // Restore the tracks the user had on the map; ids may point at deleted files.
+        if (settings.shownTrackIds.isNotEmpty()) {
+            backgroundTracks = withContext(Dispatchers.Default) {
+                settings.shownTrackIds.mapNotNull { id -> runCatching { trackStore.load(id) }.getOrNull() }
+            }
+        }
         trash = withContext(Dispatchers.Default) { runCatching { trackStore.purgeExpired() }; trackStore.listTrash() }
         mark("trash")
         // The autosave belongs to the live recording if the service is still running.
@@ -228,14 +234,21 @@ fun App() {
         screen = backStack.removeLastOrNull() ?: Screen.Map
     }
 
+    /** Shown tracks are persisted: without this a restart silently hid everything. */
+    fun showTracks(tracks: List<Track>) {
+        backgroundTracks = tracks
+        updateSettings(settings.copy(shownTrackIds = tracks.map { it.id }.toSet()))
+    }
+
     fun toggleTrackShown(track: Track) {
         if (shownTrack?.id == track.id) {
             shownTrack = null
             following = false
+            updateSettings(settings.copy(shownTrackIds = backgroundTracks.map { it.id }.toSet()))
         } else if (backgroundTracks.any { it.id == track.id }) {
-            backgroundTracks = backgroundTracks.filterNot { it.id == track.id }
+            showTracks(backgroundTracks.filterNot { it.id == track.id })
         } else {
-            backgroundTracks = backgroundTracks + track
+            showTracks(backgroundTracks + track)
         }
     }
 
@@ -357,6 +370,7 @@ fun App() {
         if (items.isEmpty() && !noAccess) return@LaunchedEffect
         var tracks = 0
         var waypoints = 0
+        val importedTracks = mutableListOf<Track>()
         var maps = 0
         var zones = 0
         val done = mutableListOf<ScanItem>()
@@ -392,12 +406,13 @@ fun App() {
                         if (parsed.outcome.failed || parsed.outcome.empty) {
                             failed += file.name
                         } else {
-                            val saved = withContext(Dispatchers.Default) {
+                            val savedTracks = withContext(Dispatchers.Default) {
                                 parsed.tracks.mapNotNull { track ->
-                                    runCatching { trackStore.save(track) }.getOrNull()
-                                }.size
+                                    runCatching { trackStore.save(track); track }.getOrNull()
+                                }
                             }
-                            tracks += saved
+                            tracks += savedTracks.size
+                            importedTracks += savedTracks
                             if (parsed.waypoints.isNotEmpty()) {
                                 val next = withContext(Dispatchers.Default) {
                                     val ids = parsed.waypoints.map { it.id }.toSet()
@@ -425,12 +440,13 @@ fun App() {
                     if (parsed == null || parsed.outcome.empty || parsed.outcome.failed) {
                         failed += file.name
                     } else {
-                        val saved = withContext(Dispatchers.Default) {
+                        val savedTracks = withContext(Dispatchers.Default) {
                             parsed.tracks.mapNotNull { track ->
-                                runCatching { trackStore.save(track) }.getOrNull()
-                            }.size
+                                runCatching { trackStore.save(track); track }.getOrNull()
+                            }
                         }
-                        tracks += saved
+                        tracks += savedTracks.size
+                        importedTracks += savedTracks
                         if (parsed.waypoints.isNotEmpty()) {
                             val next = points + parsed.waypoints
                             if (savePoints(next)) {
@@ -474,12 +490,13 @@ fun App() {
                     if (parsed == null || (parsed.tracks.isEmpty() && parsed.waypoints.isEmpty())) {
                         failed += file.name
                     } else {
-                        val saved = withContext(Dispatchers.Default) {
+                        val savedTracks = withContext(Dispatchers.Default) {
                             parsed.tracks.mapNotNull { track ->
-                                runCatching { trackStore.save(track) }.getOrNull()
-                            }.size
+                                runCatching { trackStore.save(track); track }.getOrNull()
+                            }
                         }
-                        tracks += saved
+                        tracks += savedTracks.size
+                        importedTracks += savedTracks
                         if (parsed.waypoints.isNotEmpty()) {
                             val next = withContext(Dispatchers.Default) {
                                 val ids = parsed.waypoints.map { it.id }.toSet()
@@ -535,6 +552,22 @@ fun App() {
             AutoScan.mark(done.mapNotNull { s -> s.navKey?.let { AutoScan.Pending(it, s.fingerprint) } })
             PhoneScan.mark(done.mapNotNull { s -> s.absPath?.let { PhoneScan.Found(s.name, it, s.fingerprint) } })
         }
+        if (importedTracks.isNotEmpty() || (waypoints > 0 && !settings.showPois)) {
+            // Show what was just imported: an empty map after a successful import reads
+            // as "nothing happened" and hides the whole mechanism from the user.
+            val nextShown = if (importedTracks.isNotEmpty()) {
+                (backgroundTracks + importedTracks).distinctBy { it.id }.takeLast(12)
+            } else {
+                backgroundTracks
+            }
+            backgroundTracks = nextShown
+            updateSettings(
+                settings.copy(
+                    shownTrackIds = nextShown.map { it.id }.toSet(),
+                    showPois = if (waypoints > 0) true else settings.showPois,
+                ),
+            )
+        }
         if (maps > 0) UserMaps.refresh()
         if (done.isNotEmpty()) dataVersion++
         val en = settings.language == "en"
@@ -588,6 +621,17 @@ fun App() {
                     onDeletePoint = deletePoint,
                     onOpenPoints = { navigate(Screen.Points) },
                     onOpenJournal = { navigate(Screen.Journal) },
+                    onShowAllTracks = {
+                        scope.launch {
+                            val all = withContext(Dispatchers.IO) {
+                                summaries.mapNotNull { s ->
+                                    runCatching { trackStore.load(s.id) }.getOrNull()
+                                }
+                            }
+                            showTracks(all)
+                        }
+                    },
+                    onHideAllTracks = { showTracks(emptyList()) },
                     onOpenRoutes = { navigate(Screen.Routes) },
                     trackSummaries = summaries,
                     onShowSaved = { summary, follow ->

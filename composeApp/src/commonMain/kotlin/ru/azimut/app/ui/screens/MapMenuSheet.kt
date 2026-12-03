@@ -76,6 +76,10 @@ internal fun MapMenuSheet(
     onExitHere: (() -> Unit)?,
     recording: Boolean = false,
     pointCount: Int = 0,
+    poisShown: Boolean = true,
+    onTogglePois: () -> Unit = {},
+    tracksShown: Boolean = false,
+    onToggleTracks: () -> Unit = {},
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -90,6 +94,24 @@ internal fun MapMenuSheet(
                 .padding(horizontal = 12.dp).padding(bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            MenuSectionLabel(tr("На карте", "On the map"))
+            MenuGroup {
+                MenuRow(
+                    Icons.Filled.Place, Color(0xFF0E7490), tr("Точки POI", "POI points"), onTogglePois,
+                    subtitle = if (poisShown) tr("показаны", "shown") else tr("скрыты", "hidden"),
+                    checked = poisShown,
+                )
+                MenuDivider()
+                MenuRow(
+                    Icons.Filled.Route, Color(0xFF7C3AED), tr("Треки", "Tracks"), onToggleTracks,
+                    subtitle = if (tracksShown) {
+                        tr("показаны все, кого включили", "shown: everything you enabled")
+                    } else {
+                        tr("скрыты — включите журнал", "hidden — enable in the journal")
+                    },
+                    checked = tracksShown,
+                )
+            }
             MenuSectionLabel(tr("Мои данные", "My data"))
             MenuGroup {
                 MenuRow(

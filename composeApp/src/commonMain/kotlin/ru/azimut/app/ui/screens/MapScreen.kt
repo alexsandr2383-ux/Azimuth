@@ -169,6 +169,9 @@ fun MapScreen(
     onDeletePoint: (Waypoint) -> Unit = {},
     onOpenPoints: () -> Unit,
     onOpenJournal: () -> Unit,
+    /** Show/hide every saved track at once from the map menu. */
+    onShowAllTracks: () -> Unit = {},
+    onHideAllTracks: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onOpenHelp: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -1599,6 +1602,12 @@ fun MapScreen(
                     onExitHere = if (settings.susaninEnabled) ({ showMenu = false; showExit = true }) else null,
                     recording = recorder.recording,
                     pointCount = recorder.points.size,
+                    poisShown = settings.showPois,
+                    onTogglePois = { onSettingsChange(settings.copy(showPois = !settings.showPois)) },
+                    tracksShown = backgroundTracks.isNotEmpty(),
+                    onToggleTracks = {
+                        if (backgroundTracks.isEmpty()) onShowAllTracks() else onHideAllTracks()
+                    },
                 )
             }
         }
