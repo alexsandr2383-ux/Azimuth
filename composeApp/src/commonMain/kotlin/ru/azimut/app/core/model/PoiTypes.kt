@@ -9,11 +9,13 @@ object PoiTypes {
     const val MEDICAL = "medical"
     const val SIGHT = "sight"
     const val CACHE = "cache"
+    /** Competition checkpoint (флажок КП) — its own type so it is not mixed with sights. */
+    const val COMPETITION = "competition"
     const val TRANSPORT = "transport"
     const val OTHER = "other"
     const val OWN = "own"
 
-    val ALL = listOf(WATER, SHELTER, CAMP, FOOD, FUEL, MEDICAL, SIGHT, CACHE, TRANSPORT, OTHER, OWN)
+    val ALL = listOf(WATER, SHELTER, CAMP, FOOD, FUEL, MEDICAL, SIGHT, CACHE, COMPETITION, TRANSPORT, OTHER, OWN)
     val defaults: Set<String> = ALL.toSet()
 
     fun fromGpx(sym: String?, type: String?, name: String): String {
@@ -22,6 +24,7 @@ object PoiTypes {
         val text = listOfNotNull(sym, type, name).joinToString(" ").lowercase()
         // Geocaches come from geocaching.su or GPX <sym>Geocache</sym>: they get a chest icon.
         if (any(text, "geocache", "cache")) return CACHE
+        if (any(text, "checkpoint", "competition", "соревнован", "кп ")) return COMPETITION
         return when {
             word(text, "own", "my point") || any(text, "мои точки") -> OWN
             any(text, "водопад", "смотров", "музе", "достопримечатель", "памятник",

@@ -940,6 +940,19 @@ internal fun poiIconBitmap(type: String): android.graphics.Bitmap {
             }
             c.drawPath(flag, p)
         }
+        ru.azimut.app.core.model.PoiTypes.COMPETITION -> {
+            // Checkpoint flag on a pole: competition points must not look like sights.
+            p.style = android.graphics.Paint.Style.FILL
+            p.color = android.graphics.Color.WHITE
+            c.drawRect(cx - s * 0.55f, cy - s, cx - s * 0.28f, cy + s, p)
+            val pennant = android.graphics.Path().apply {
+                moveTo(cx - s * 0.28f, cy - s)
+                lineTo(cx + s * 0.9f, cy - s * 0.4f)
+                lineTo(cx - s * 0.28f, cy + s * 0.15f)
+                close()
+            }
+            c.drawPath(pennant, p)
+        }
         ru.azimut.app.core.model.PoiTypes.OWN -> {
             c.drawLine(cx - s * 0.55f, cy - s, cx - s * 0.55f, cy + s, p)
             val d = android.graphics.Path(); d.moveTo(cx - s * 0.55f, cy - s * 0.85f); d.lineTo(cx + s * 0.75f, cy - s * 0.25f); d.lineTo(cx - s * 0.55f, cy + s * 0.25f); d.close()

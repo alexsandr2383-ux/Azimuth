@@ -40,15 +40,22 @@ private inline fun <reified T> loadOrPreserve(path: String): T? {
 class SettingsStore {
     fun load(): AppSettings {
         val stored = loadOrPreserve<AppSettings>("settings.json") ?: return AppSettings()
-        // v1: "cache" appeared after geocache import; existing installs keep a saved
-        // poiTypes set, so without this the new category stayed invisible.
-        if (stored.poiTypesVersion < 1) {
-            return stored.copy(
-                poiTypes = if (stored.poiTypes.isEmpty()) PoiTypes.defaults else stored.poiTypes + PoiTypes.CACHE,
+        // v1: "cache" appeared after geocache import; v2: "competition" for checkpoints.
+        // Existing installs keep a saved poiTypes set, so new types stay invisible without this.
+        var next = stored
+        if (next.poiTypesVersion < 1) {
+            next = next.copy(
+                poiTypes = if (next.poiTypes.isEmpty()) PoiTypes.defaults else next.poiTypes + PoiTypes.CACHE,
                 poiTypesVersion = 1,
             )
         }
-        return stored
+        if (next.poiTypesVersion < 2) {
+            next = next.copy(
+                poiTypes = if (next.poiTypes.isEmpty()) PoiTypes.defaults else next.poiTypes + PoiTypes.COMPETITION,
+                poiTypesVersion = 2,
+            )
+        }
+        return next
     }
 
     fun save(settings: AppSettings) {
