@@ -3,6 +3,7 @@
 #
 # Close to "shortest by distance": tracks and minor roads are preferred,
 # foot/bridle paths are allowed with a moderate penalty (the app marks them
+# as "TRAIL (not a road)"). Sidewalks and cycleways are effectively forbidden
 # as "TRAIL (not a road)"), steps and alpine trails are excluded.
 # Explicit legal bans for motor vehicles are penalised, not forbidden:
 # the app warns about them instead.
@@ -66,6 +67,8 @@ assign roadfactor =
   switch highway=unclassified|road 1.05
   switch highway=residential|living_street|service 1.2
   switch highway=track 1.0
+  switch highway=footway|pedestrian 10000
+  switch highway=cycleway 4.0
   switch istrail ( if sac_scale=mountain_hiking then 3 else 1.6 )
   switch route=ferry 5.67
   10000
