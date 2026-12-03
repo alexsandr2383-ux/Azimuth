@@ -1,4 +1,4 @@
-﻿package ru.azimut.app.ui.screens
+package ru.azimut.app.ui.screens
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -43,6 +43,31 @@ fun HelpScreen(onBack: () -> Unit) {
                 ),
             )
             HelpSection(
+                tr("Перенос точек и треков из OsmAnd", "Moving points and tracks from OsmAnd"),
+                tr(
+                    "OsmAnd хранит избранное и треки в своей внутренней базе, а не файлами в общей " +
+                        "папке, поэтому скопировать их нельзя — только экспортировать.\n" +
+                        "Способ 1 (по одному): OsmAnd → «Мои места» → «Треки» или «Избранное» → ⋮ → " +
+                        "«Поделиться» → выбрать «Азимут». Приложение откроется и импортирует файл само.\n" +
+                        "Способ 2 (всё сразу): там же ⋮ → «Выбрать» → отметить всё → ⋮ → «Поделиться» → " +
+                        "«Азимут». Придёт архив .osf, из него читаются и точки, и треки.\n" +
+                        "Способ 3: сохранить .gpx/.kml/.wpt в «Загрузки» или «Документы» — приложение " +
+                        "найдёт файл при следующем запуске.\n" +
+                        "Имя файла становится набором: оно видно в карточке точки, а в «Коллекциях → Точки» " +
+                        "по набору можно отфильтровать чужие точки.",
+                    "OsmAnd keeps favourites and tracks in its private database rather than as files in " +
+                        "shared storage, so they can only be exported.\n" +
+                        "Option 1 (one by one): OsmAnd → My places → Tracks or Favourites → ⋮ → Share → " +
+                        "choose Azimuth. The app opens and imports the file.\n" +
+                        "Option 2 (everything): the same ⋮ → Select → select all → ⋮ → Share → Azimuth. " +
+                        "An .osf archive arrives and both points and tracks are read from it.\n" +
+                        "Option 3: save .gpx/.kml/.wpt into Downloads or Documents — the app finds it on the " +
+                        "next launch.\n" +
+                        "The file name becomes the import set: it is shown on the point card and can be used " +
+                        "as a filter in Collections → Waypoints.",
+                ),
+            )
+            HelpSection(
                 tr("Карта и управление", "Map and controls"),
                 tr(
                     "Правая колонка: запись, к текущей позиции, точка, маршрут, слои, база, " +
@@ -50,7 +75,8 @@ fun HelpScreen(onBack: () -> Unit) {
                         "Windows: карту двигают левой кнопкой, масштаб — колесом или двойным кликом, " +
                         "правая кнопка открывает меню, слева есть кнопки «+» и «−».\n" +
                         "Android: карту двигают пальцем, масштаб — щипком, поворот — двумя пальцами. " +
-                        "Одиночный тап добавляет точку, долгое нажатие открывает меню. " +
+                        "Одиночный тап открывает карточку места (создание точки — из неё), долгое нажатие " +
+                        "открывает меню. " +
                         "Кнопка ориентации переключает «север / по курсу».\n" +
                         "Нижняя панель показывает координаты, скорость и точность; нажмите на неё, " +
                         "чтобы увидеть пробег, число точек и расстояния до базы и точки сбора.",
@@ -59,7 +85,7 @@ fun HelpScreen(onBack: () -> Unit) {
                         "Windows: drag with the left button, zoom with the wheel or double click, " +
                         "right-click opens the menu, and +/− buttons are on the left.\n" +
                         "Android: drag with a finger, pinch to zoom, rotate with two fingers. " +
-                        "A single tap adds a waypoint, a long press opens the menu. " +
+                        "A single tap opens the place card (create a point from it), a long press opens the menu. " +
                         "The orientation button switches north up / course up.\n" +
                         "The bottom panel shows coordinates, speed and accuracy; tap it to see distance, " +
                         "point count and the distance to base and rally point.",
