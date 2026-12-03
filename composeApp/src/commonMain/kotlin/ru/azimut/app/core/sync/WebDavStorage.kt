@@ -53,12 +53,38 @@ class WebDavStorage(
         return resp.body
     }
 
+    /** Collections already created during this session (MKCOL is idempotent but chatty). */
+    private val ensuredDirs = mutableSetOf<String>()
+
     override suspend fun write(relativePath: String, bytes: ByteArray): Boolean {
+        val dir = relativePath.substringBeforeLast('/', "")
+        if (dir.isNotEmpty() && !ensureCollections(dir)) return false
         val headers = mutableMapOf<String, String>()
         authHeader()?.let { headers["Authorization"] = it }
         headers["Content-Type"] = "application/octet-stream"
         val put = PlatformHttp.request("PUT", url(relativePath), headers, bytes)
         return put != null && put.status in 200..299
+    }
+
+    /**
+     * Creates every missing parent collection. Without this a PUT into tracks/… on a
+     * fresh WebDAV root answers 409 and the whole sync silently uploads nothing.
+     */
+    private suspend fun ensureCollections(dir: String): Boolean {
+        var prefix = ""
+        for (segment in dir.split('/').filter { it.isNotEmpty() }) {
+            prefix = if (prefix.isEmpty()) segment else "$prefix/$segment"
+            if (!ensuredDirs.add(prefix + "/")) continue
+            val headers = mutableMapOf<String, String>()
+            authHeader()?.let { headers["Authorization"] = it }
+            val resp = PlatformHttp.request("MKCOL", "$root/${url(prefix)}/", headers)
+            // 405 = already exists (some servers answer that instead of 201).
+            if (resp == null || (resp.status !in 200..299 && resp.status != 405)) {
+                ensuredDirs.remove(prefix + "/")
+                return false
+            }
+        }
+        return true
     }
 
     override suspend fun delete(relativePath: String): Boolean {
@@ -82,24 +108,26 @@ class WebDavStorage(
             body.toByteArray(Charsets.UTF_8),
         ) ?: return emptyList()
         if (resp.status !in 200..299) return emptyList()
+        // Namespace prefix is server-chosen ("D:", "d:", "lp1:"): strip prefixes once
+        // instead of hard-coding "D:", which made every listing on such servers empty.
         val xml = resp.body.toString(Charsets.UTF_8)
+            .replace(Regex("<(/?)[A-Za-z0-9._-]+:"), "<$1")
         val entries = mutableListOf<SyncEntry>()
-        for (response in Regex("<D:response[\\s\\S]*?</D:response>", RegexOption.IGNORE_CASE)
+        for (response in Regex("<response[\\s\\S]*?</response>", RegexOption.IGNORE_CASE)
             .findAll(xml)
             .map { it.value }
             .drop(1) // first response is the root collection itself
         ) {
-            val href = Regex("<D:href>(.*?)</D:href>", RegexOption.IGNORE_CASE)
+            val href = Regex("<href>(.*?)</href>", RegexOption.IGNORE_CASE)
                 .find(response)?.groupValues?.get(1) ?: continue
-            val isCollection = response.contains("<D:collection", ignoreCase = true) ||
-                response.contains("<d:collection", ignoreCase = true)
+            val isCollection = response.contains("<collection", ignoreCase = true)
             if (isCollection) continue
             val path = decodeHref(href, root)
             if (path.isBlank() || SyncEngine.MANIFEST == path) continue
-            val size = Regex("<D:getcontentlength>(\\d+)</D:getcontentlength>", RegexOption.IGNORE_CASE)
+            val size = Regex("<getcontentlength>(\\d+)</getcontentlength>", RegexOption.IGNORE_CASE)
                 .find(response)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
             val mtime = parseWebDavDate(
-                Regex("<D:getlastmodified>(.*?)</D:getlastmodified>", RegexOption.IGNORE_CASE)
+                Regex("<getlastmodified>(.*?)</getlastmodified>", RegexOption.IGNORE_CASE)
                     .find(response)?.groupValues?.get(1),
             )
             entries.add(SyncEntry(path, size, mtime))

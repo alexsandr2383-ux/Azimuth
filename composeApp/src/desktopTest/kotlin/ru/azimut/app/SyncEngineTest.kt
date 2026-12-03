@@ -175,4 +175,53 @@ class SyncEngineTest {
         val decoded = java.net.URLDecoder.decode(encoded, "UTF-8")
         assertEquals(path, decoded)
     }
+
+    @Test
+    fun equalSizeWithoutHashIsVerifiedNotSkipped() {
+        // Big files carry no hash; equal size + close mtimes used to fall through and
+        // the file was never synced again. Such pairs must be byte-compared.
+        val local = SyncManifest(listOf(SyncEntry("maps/a.mbtiles", 4096, 1_000, "")))
+        val remote = listOf(SyncEntry("maps/a.mbtiles", 4096, 1_200, ""))
+        val plan = SyncEngine.plan(local, remote, null)
+        assertEquals(listOf("maps/a.mbtiles"), plan.verify)
+        assertTrue(plan.upload.isEmpty() && plan.download.isEmpty() && plan.conflicts.isEmpty())
+    }
+
+    @Test
+    fun equalSizeWithDifferentHashIsConflict() {
+        val local = SyncManifest(listOf(SyncEntry("tracks/a.gpx", 100, 1_000, "111")))
+        val remote = listOf(SyncEntry("tracks/a.gpx", 100, 1_000, "222"))
+        val plan = SyncEngine.plan(local, remote, null)
+        assertEquals(1, plan.conflicts.size)
+        assertTrue(plan.verify.isEmpty())
+    }
+
+    @Test
+    fun runResolvesEqualSizeNoHashByContent() {
+        val oldHome = System.getProperty("user.home")
+        val temp = Files.createTempDirectory("azimuth-sync-test").toFile()
+        System.setProperty("user.home", temp.absolutePath)
+        try {
+            val localBytes = ByteArray(600 * 1024) { 7 }
+            ru.azimut.app.core.platform.PlatformFiles.writeBytes("maps/big.mbtiles", localBytes)
+            val mtime = ru.azimut.app.core.platform.PlatformFiles.lastModified("maps/big.mbtiles")
+            val storage = FakeStorage(mutableMapOf("maps/big.mbtiles" to (localBytes.copyOf() to mtime)))
+
+            // Identical bytes: nothing to transfer, no conflict copies.
+            val same = runBlocking { SyncEngine.run(storage) }
+            assertTrue(same is SyncEngine.Result.Done)
+            assertEquals(0, (same as SyncEngine.Result.Done).conflictCopies)
+            assertEquals(0, same.uploaded + same.downloaded)
+
+            // Same size, one byte differs: must surface as a conflict, not silence.
+            storage.files["maps/big.mbtiles"] = localBytes.copyOf().also { it[0] = 9 } to mtime
+            SyncEngine.saveManifest(SyncManifest())
+            val differing = runBlocking { SyncEngine.run(storage) }
+            assertTrue(differing is SyncEngine.Result.Done)
+            assertEquals(1, (differing as SyncEngine.Result.Done).conflictCopies)
+        } finally {
+            System.setProperty("user.home", oldHome)
+            temp.deleteRecursively()
+        }
+    }
 }
