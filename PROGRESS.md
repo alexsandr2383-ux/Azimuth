@@ -100,3 +100,15 @@ CI: workflow не запускался на теги (`branches:` без `tags:`
 
 Осталось на месте: `composeApp/src`, gradle-обвязка, `keystore.properties`/`local.properties`, `tools/azimut_bot.py` + `run_*.cmd` + `AZIMUT_BOT.md` + `azimut_area_tool.html`, документация `*.md`, `промт_Азимут.txt`, `.gradle-home/` (кэш на ASCII-пути — нужен для тестового воркера).
 Проверено после переноса: `assembleDebug` + `desktopTest` — BUILD SUCCESSFUL, 116 тестов, 0 падений.
+## Дешёвый агент opencode (2026-12-04)
+
+Мелкие и неответственные задачи можно отдавать бесплатному агенту opencode вместо основного:
+`C:\Users\Александр\.config\opencode\agent\handyman.md` (модель `opencode/deepseek-v4.1-flash-free`,
+альтернативы `opencode/beam-free`, `opencode/flint-40b-free`).
+
+Запуск из папки проекта: `tools\eco.cmd "задание"`. Описание и правила — `tools/ECO-AGENT.md`.
+
+Ему: тексты справки/документации, поиск по коду, «где лежит/кто вызывает», запуск `desktopTest`,
+опечатки, мелкие правки по образцу соседней строки.
+Не ему: DEM, световой день, синхронизация, роутинг, запись/автосейв трека, релиз и подпись,
+рефакторинг, зависимости, `хлам/`. После его работы — `git diff` и тесты.
