@@ -2,6 +2,9 @@ name: CI
 on:
   push:
     branches: [main]
+    # Без этого фильтра workflow не запускается на теги, и release-джоба мертва:
+    # при `branches:` GitHub игнорирует push тегов.
+    tags: ['v*']
   pull_request:
 
 jobs:
