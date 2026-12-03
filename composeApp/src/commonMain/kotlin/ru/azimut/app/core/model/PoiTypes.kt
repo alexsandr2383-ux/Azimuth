@@ -8,17 +8,20 @@ object PoiTypes {
     const val FUEL = "fuel"
     const val MEDICAL = "medical"
     const val SIGHT = "sight"
+    const val CACHE = "cache"
     const val TRANSPORT = "transport"
     const val OTHER = "other"
     const val OWN = "own"
 
-    val ALL = listOf(WATER, SHELTER, CAMP, FOOD, FUEL, MEDICAL, SIGHT, TRANSPORT, OTHER, OWN)
+    val ALL = listOf(WATER, SHELTER, CAMP, FOOD, FUEL, MEDICAL, SIGHT, CACHE, TRANSPORT, OTHER, OWN)
     val defaults: Set<String> = ALL.toSet()
 
     fun fromGpx(sym: String?, type: String?, name: String): String {
         // Our own exports write the exact category in <type>; trust it over the heuristic.
         type?.let { if (it in ALL) return it }
         val text = listOfNotNull(sym, type, name).joinToString(" ").lowercase()
+        // Geocaches come from geocaching.su or GPX <sym>Geocache</sym>: they get a chest icon.
+        if (any(text, "geocache", "cache")) return CACHE
         return when {
             word(text, "own", "my point") || any(text, "мои точки") -> OWN
             any(text, "водопад", "смотров", "музе", "достопримечатель", "памятник",

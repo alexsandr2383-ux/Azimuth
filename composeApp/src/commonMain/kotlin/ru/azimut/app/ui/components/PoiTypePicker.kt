@@ -27,6 +27,7 @@ fun poiTypeLabel(type: String): String = when (type) {
     PoiTypes.FUEL -> tr("Топливо", "Fuel")
     PoiTypes.MEDICAL -> tr("Медицина", "Medical")
     PoiTypes.SIGHT -> tr("Достопримечательность", "Sight")
+    PoiTypes.CACHE -> tr("Тайник", "Geocache")
     PoiTypes.TRANSPORT -> tr("Транспорт", "Transport")
     PoiTypes.OWN -> tr("Мои точки", "My points")
     else -> tr("Прочее", "Other")
@@ -42,6 +43,7 @@ fun poiTypeShortLabel(type: String, lang: String): String {
         PoiTypes.FUEL -> if (ru) "Топливо" else "Fuel"
         PoiTypes.MEDICAL -> if (ru) "Мед" else "Med"
         PoiTypes.SIGHT -> if (ru) "Место" else "Sight"
+        PoiTypes.CACHE -> if (ru) "Тайник" else "Cache"
         PoiTypes.TRANSPORT -> if (ru) "Транс" else "Trans"
         PoiTypes.OWN -> if (ru) "Моя" else "My"
         else -> if (ru) "Точка" else "Point"
@@ -56,6 +58,7 @@ fun poiTypeColorHex(type: String): String = when (type) {
     PoiTypes.FUEL -> "#FDD835"
     PoiTypes.MEDICAL -> "#E53935"
     PoiTypes.SIGHT -> "#8E24AA"
+    PoiTypes.CACHE -> "#B45309"
     PoiTypes.TRANSPORT -> "#546E7A"
     PoiTypes.OWN -> "#2E7D32"
     else -> "#00897B"
@@ -69,6 +72,7 @@ fun poiTypeGlyph(type: String): String = when (type) {
     PoiTypes.FUEL -> "G"
     PoiTypes.MEDICAL -> "+"
     PoiTypes.SIGHT -> "S"
+    PoiTypes.CACHE -> "K"
     PoiTypes.TRANSPORT -> "T"
     PoiTypes.OWN -> "*"
     else -> "P"

@@ -122,6 +122,8 @@ data class AppSettings(
     val cacheOnly: Boolean = false,
     val showPois: Boolean = true,
     val poiTypes: Set<String> = PoiTypes.defaults,
+    /** Bumped when a new POI type must be switched on for existing installs (see SettingsStore). */
+    val poiTypesVersion: Int = 0,
     /** Last map viewport, restored on launch (mobile; desktop uses MapViewStore). */
     val mapCenterLat: Double? = null,
     val mapCenterLon: Double? = null,

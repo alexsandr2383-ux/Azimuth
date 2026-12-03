@@ -31,6 +31,9 @@ object WptReader {
             val description = descriptionOf(parts)
             val altitude = parts.getOrNull(14)?.trim()?.toDoubleOrNull()
                 ?.takeIf { it > NO_ALTITUDE && it in -500.0..9000.0 }
+            // geocaching.su writes Ozi symbols 117 (available) and 118 (found) for caches.
+            val symbol = parts.getOrNull(5)?.trim()
+            val category = if (symbol == "117" || symbol == "118") PoiTypes.CACHE else PoiTypes.OTHER
             result.add(
                 Waypoint(
                     // Stable id: re-importing the same file must not duplicate points.
@@ -42,7 +45,7 @@ object WptReader {
                     altitude = altitude,
                     createdAt = now,
                     kind = "imported",
-                    category = PoiTypes.OTHER,
+                    category = category,
                     isPoi = true,
                 ),
             )

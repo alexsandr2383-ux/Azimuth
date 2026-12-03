@@ -6,6 +6,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import ru.azimut.app.core.gpx.Gpx
 import ru.azimut.app.core.model.AppSettings
+import ru.azimut.app.core.model.PoiTypes
 import ru.azimut.app.core.model.Track
 import ru.azimut.app.core.model.TrackPoint
 import ru.azimut.app.core.model.KIND_ROUTE
@@ -37,7 +38,18 @@ private inline fun <reified T> loadOrPreserve(path: String): T? {
 }
 
 class SettingsStore {
-    fun load(): AppSettings = loadOrPreserve<AppSettings>("settings.json") ?: AppSettings()
+    fun load(): AppSettings {
+        val stored = loadOrPreserve<AppSettings>("settings.json") ?: return AppSettings()
+        // v1: "cache" appeared after geocache import; existing installs keep a saved
+        // poiTypes set, so without this the new category stayed invisible.
+        if (stored.poiTypesVersion < 1) {
+            return stored.copy(
+                poiTypes = if (stored.poiTypes.isEmpty()) PoiTypes.defaults else stored.poiTypes + PoiTypes.CACHE,
+                poiTypesVersion = 1,
+            )
+        }
+        return stored
+    }
 
     fun save(settings: AppSettings) {
         PlatformFiles.ensureDirs()
