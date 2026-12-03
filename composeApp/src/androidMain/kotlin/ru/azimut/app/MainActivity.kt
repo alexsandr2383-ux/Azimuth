@@ -73,7 +73,39 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(AppCommands.EXTRA_WHERE_AM_I, false) == true) {
             AppCommands.requestWhereAmI()
         }
+        // "Share" from OsmAnd/Guru/etc: the file is copied into NavData/import and the
+        // activity restarts, so the normal startup scan imports it.
+        val uri = when (intent?.action) {
+            Intent.ACTION_SEND -> @Suppress("DEPRECATION") intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM)
+            Intent.ACTION_VIEW -> intent.data
+            else -> null
+        }
+        if (uri != null && importShared(uri, intent?.type)) {
+            setIntent(Intent(Intent.ACTION_MAIN))
+            runCatching { recreate() }
+        }
     }
+
+    /** Copies a shared/opened file into NavData/import; true when something was written. */
+    private fun importShared(uri: android.net.Uri, mime: String?): Boolean = runCatching {
+        val dir = java.io.File(getExternalFilesDir(null), "NavData/import").apply { mkdirs() }
+        var name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
+            ?.takeIf { it.isNotBlank() } ?: "shared"
+        if (!name.contains('.')) {
+            name += when {
+                mime?.contains("gpx") == true -> ".gpx"
+                mime?.contains("kml") == true -> ".kml"
+                mime?.contains("kmz") == true -> ".kmz"
+                mime?.contains("zip") == true -> ".osf"
+                else -> ".gpx"
+            }
+        }
+        val target = java.io.File(dir, name)
+        contentResolver.openInputStream(uri)?.use { input ->
+            target.outputStream().use { output -> input.copyTo(output) }
+        } ?: return false
+        target.length() > 0
+    }.getOrDefault(false)
 
     override fun onStart() {
         super.onStart()
