@@ -463,6 +463,36 @@ fun App() {
                         }
                     }
                 }
+                lower.endsWith(".osf") -> {
+                    // OsmAnd profile export: a zip with favorites.gpx and track files.
+                    val bytes = readBytes(file)
+                    val parsed = bytes?.let {
+                        withContext(Dispatchers.Default) {
+                            ru.azimut.app.core.import.OsmandExport.parse(it, settings.transportProfile)
+                        }
+                    }
+                    if (parsed == null || (parsed.tracks.isEmpty() && parsed.waypoints.isEmpty())) {
+                        failed += file.name
+                    } else {
+                        val saved = withContext(Dispatchers.Default) {
+                            parsed.tracks.mapNotNull { track ->
+                                runCatching { trackStore.save(track) }.getOrNull()
+                            }.size
+                        }
+                        tracks += saved
+                        if (parsed.waypoints.isNotEmpty()) {
+                            val next = withContext(Dispatchers.Default) {
+                                val ids = parsed.waypoints.map { it.id }.toSet()
+                                points.filterNot { it.id in ids } + parsed.waypoints
+                            }
+                            if (savePoints(next)) {
+                                points = next
+                                waypoints += parsed.waypoints.size
+                            }
+                        }
+                        done += file
+                    }
+                }
                 lower.endsWith(".mbtiles") -> {
                     if (!stage(file)) { failed += file.name; continue }
                     val imported = withContext(Dispatchers.Default) { AutoScan.importMap(file.name) }

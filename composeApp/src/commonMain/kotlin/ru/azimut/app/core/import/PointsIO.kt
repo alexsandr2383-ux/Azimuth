@@ -115,6 +115,11 @@ object PointsIO {
         if (fileName.lowercase().substringAfterLast('.').substringAfterLast('/') == "wpt") {
             return WptReader.parse(bytes ?: content.toByteArray(Charsets.UTF_8))
         }
+        // OsmAnd profile export: points live in favorites.gpx inside the archive.
+        if (fileName.lowercase().substringAfterLast('.').substringAfterLast('/') == "osf") {
+            val data = bytes ?: return emptyList()
+            return OsmandExport.parse(data, "enduro").waypoints
+        }
         return when (formatOf(fileName)) {
             Format.GPX -> GpxImporter.parse(fileName, content, "enduro").waypoints
             Format.KML -> TrackImport.parse(fileName, content, "enduro").waypoints

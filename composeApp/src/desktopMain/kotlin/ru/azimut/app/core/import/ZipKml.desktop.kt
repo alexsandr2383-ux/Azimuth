@@ -37,4 +37,22 @@ actual object ZipKml {
         }
         return out.toByteArray()
     }
+
+    actual fun entries(bytes: ByteArray, maxTotalBytes: Long): Map<String, ByteArray> = runCatching {
+        val out = LinkedHashMap<String, ByteArray>()
+        var total = 0L
+        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                if (!entry.isDirectory) {
+                    val data = readCapped(zip) ?: return emptyMap()
+                    total += data.size
+                    if (total > maxTotalBytes) return emptyMap()
+                    out[entry.name] = data
+                }
+                zip.closeEntry()
+            }
+        }
+        out
+    }.getOrDefault(emptyMap())
 }

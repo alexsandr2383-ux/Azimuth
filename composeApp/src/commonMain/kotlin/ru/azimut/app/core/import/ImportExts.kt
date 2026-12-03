@@ -6,7 +6,7 @@ package ru.azimut.app.core.import
  * was added to two of them and the phone scan silently ignored those files.
  */
 object ImportExts {
-    val TRACK = setOf("gpx", "kml", "kmz", "tcx", "geojson", "json", "wpt")
+    val TRACK = setOf("gpx", "kml", "kmz", "tcx", "geojson", "json", "wpt", "osf")
     val MAP = setOf("mbtiles", "sqlitedb", "gpkg")
     val DEM = setOf("hgt", "tif", "tiff")
     val ALL: Set<String> = TRACK + MAP + DEM
