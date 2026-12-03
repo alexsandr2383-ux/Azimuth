@@ -837,7 +837,8 @@ private fun ensureSources(style: Style) {
 private fun ensurePoiIcons(style: Style) {
     for (type in ru.azimut.app.core.model.PoiTypes.ALL) {
         val id = "poi-$type"
-        if (style.getImage(id) == null) style.addImage(id, poiIconBitmap(type))
+        // A broken glyph must not take the whole waypoint layer down with it.
+        runCatching { if (style.getImage(id) == null) style.addImage(id, poiIconBitmap(type)) }
     }
 }
 
@@ -911,6 +912,33 @@ internal fun poiIconBitmap(type: String): android.graphics.Bitmap {
             c.drawLine(cx - s * 0.7f, cy - s * 0.1f, cx - s * 0.35f, cy - s * 0.8f, p)
             c.drawLine(cx + s * 0.7f, cy - s * 0.1f, cx + s * 0.35f, cy - s * 0.8f, p)
             c.drawLine(cx - s * 0.35f, cy - s * 0.8f, cx + s * 0.35f, cy - s * 0.8f, p)
+        }
+        ru.azimut.app.core.model.PoiTypes.CACHE -> {
+            // geocaching.su mark: four-colour ring, orange disc, dark flag.
+            val ringColors = intArrayOf(
+                android.graphics.Color.parseColor("#FFD400"),
+                android.graphics.Color.parseColor("#00A651"),
+                android.graphics.Color.parseColor("#0072BC"),
+                android.graphics.Color.parseColor("#F7931E"),
+            )
+            p.style = android.graphics.Paint.Style.FILL
+            val outer = r + 5f
+            for (i in 0 until 4) {
+                p.color = ringColors[i]
+                c.drawArc(cx - outer, cy - outer, cx + outer, cy + outer, i * 90f - 90f, 90f, true, p)
+            }
+            p.color = android.graphics.Color.parseColor("#E97B2F")
+            c.drawCircle(cx, cy, r - 1f, p)
+            // Pole with a pennant, the recognisable part of the mark at 24 dp.
+            p.color = android.graphics.Color.parseColor("#231F20")
+            c.drawRect(cx - 7f, cy - 12f, cx - 4f, cy + 12f, p)
+            val flag = android.graphics.Path().apply {
+                moveTo(cx - 4f, cy - 12f)
+                lineTo(cx + 12f, cy - 7f)
+                lineTo(cx - 4f, cy - 1f)
+                close()
+            }
+            c.drawPath(flag, p)
         }
         ru.azimut.app.core.model.PoiTypes.OWN -> {
             c.drawLine(cx - s * 0.55f, cy - s, cx - s * 0.55f, cy + s, p)

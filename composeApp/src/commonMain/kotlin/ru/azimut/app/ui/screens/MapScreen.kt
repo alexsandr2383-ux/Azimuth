@@ -39,6 +39,8 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -1360,8 +1362,9 @@ fun MapScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             MapControl(
-                Icons.Filled.Place,
-                tr("Точки POI", "POI points"),
+                // Eye, not a pin: a pin reads as "my location" and hid the on/off state.
+                if (settings.showPois) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                tr("Точки POI: вкл/выкл", "POI points: on/off"),
                 settings.showPois,
                 size = controlSize,
             ) {
