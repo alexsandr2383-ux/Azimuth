@@ -62,9 +62,16 @@ class SettingsStore {
                 poiTypes = if (next.poiTypes.isEmpty()) {
                     PoiTypes.defaults
                 } else {
-                    next.poiTypes + listOf(PoiTypes.FOOD, PoiTypes.FUEL, PoiTypes.TRANSPORT)
+                    next.poiTypes + listOf(PoiTypes.FOOD, PoiTypes.SHOP, PoiTypes.FUEL, PoiTypes.TRANSPORT)
                 },
                 poiTypesVersion = 3,
+            )
+        }
+        // v4: shops got their own type (a bag instead of the food cup).
+        if (next.poiTypesVersion < 4) {
+            next = next.copy(
+                poiTypes = if (next.poiTypes.isEmpty()) PoiTypes.defaults else next.poiTypes + PoiTypes.SHOP,
+                poiTypesVersion = 4,
             )
         }
         return next

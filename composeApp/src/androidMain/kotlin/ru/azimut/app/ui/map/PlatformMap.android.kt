@@ -934,21 +934,36 @@ private fun poiGlyph(
             )
         }
         ru.azimut.app.core.model.PoiTypes.FOOD -> {
-            // Fork.
-            shapes += rect(cx - s * 0.78f, cy - s, cx - s * 0.58f, cy + s)
-            shapes += rect(cx - s * 0.95f, cy - s, cx - s * 0.78f, cy - s * 0.15f)
-            shapes += rect(cx - s * 0.58f, cy - s, cx - s * 0.41f, cy - s * 0.15f)
-            // Knife.
+            // Cup with a saucer: reads as food/cafe at 24 dp far better than cutlery bars.
             shapes += poly(
-                cx + s * 0.32f, cy + s,
-                cx + s * 0.32f, cy - s * 0.35f,
-                cx + s * 0.62f, cy - s * 0.75f,
-                cx + s * 0.85f, cy - s * 0.2f,
-                cx + s * 0.62f, cy + s * 0.15f,
-                cx + s * 0.62f, cy + s,
+                cx - s * 0.58f, cy - s * 0.42f,
+                cx + s * 0.46f, cy - s * 0.42f,
+                cx + s * 0.30f, cy + s * 0.48f,
+                cx - s * 0.38f, cy + s * 0.48f,
             )
-        }
-        ru.azimut.app.core.model.PoiTypes.FUEL -> {
+            val ring = android.graphics.Path().apply {
+                fillType = android.graphics.Path.FillType.EVEN_ODD
+                addOval(android.graphics.RectF(cx + s * 0.30f, cy - s * 0.28f, cx + s * 0.86f, cy + s * 0.28f), android.graphics.Path.Direction.CW)
+                addOval(android.graphics.RectF(cx + s * 0.44f, cy - s * 0.14f, cx + s * 0.72f, cy + s * 0.14f), android.graphics.Path.Direction.CW)
+            }
+            shapes += ring
+            shapes += poly(
+                cx - s * 0.78f, cy + s * 0.56f,
+                cx + s * 0.62f, cy + s * 0.56f,
+                cx + s * 0.58f, cy + s * 0.72f,
+                cx - s * 0.72f, cy + s * 0.72f,
+            )
+        }        ru.azimut.app.core.model.PoiTypes.SHOP -> {
+            // Shopping bag: shops must not look like cafes.
+            shapes += rect(cx - s * 0.62f, cy - s * 0.08f, cx + s * 0.62f, cy + s * 0.86f)
+            val handle = android.graphics.Path().apply {
+                fillType = android.graphics.Path.FillType.EVEN_ODD
+                addOval(android.graphics.RectF(cx - s * 0.3f, cy - s * 0.66f, cx + s * 0.3f, cy + s * 0.06f), android.graphics.Path.Direction.CW)
+                addOval(android.graphics.RectF(cx - s * 0.17f, cy - s * 0.52f, cx + s * 0.17f, cy - s * 0.08f), android.graphics.Path.Direction.CW)
+            }
+            shapes += handle
+            accents += rect(cx - s * 0.62f, cy - s * 0.08f, cx + s * 0.62f, cy + s * 0.06f)
+        }        ru.azimut.app.core.model.PoiTypes.FUEL -> {
             shapes += poly(
                 cx - s * 0.72f, cy - s,
                 cx + s * 0.18f, cy - s,

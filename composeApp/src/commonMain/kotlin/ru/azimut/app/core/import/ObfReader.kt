@@ -309,7 +309,7 @@ object ObfReader {
                 "shelter" -> PoiTypes.SHELTER
                 else -> PoiTypes.OTHER
             }
-            "shop" -> PoiTypes.FOOD
+            "shop" -> PoiTypes.SHOP
             "historic", "man_made" -> PoiTypes.SIGHT
             "highway" -> if (sub == "bus_stop" || sub == "rest_area" || sub == "services") {
                 PoiTypes.TRANSPORT

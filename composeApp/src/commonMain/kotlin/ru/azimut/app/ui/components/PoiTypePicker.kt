@@ -23,7 +23,8 @@ fun poiTypeLabel(type: String): String = when (type) {
     PoiTypes.WATER -> tr("Вода", "Water")
     PoiTypes.SHELTER -> tr("Жильё/приют", "Shelter")
     PoiTypes.CAMP -> tr("Кемпинг", "Camp")
-    PoiTypes.FOOD -> tr("Еда/магазин", "Food/shop")
+    PoiTypes.FOOD -> tr("Еда/кафе", "Food/cafe")
+    PoiTypes.SHOP -> tr("Магазин", "Shop")
     PoiTypes.FUEL -> tr("Топливо", "Fuel")
     PoiTypes.MEDICAL -> tr("Медицина", "Medical")
     PoiTypes.SIGHT -> tr("Достопримечательность", "Sight")
@@ -41,6 +42,7 @@ fun poiTypeShortLabel(type: String, lang: String): String {
         PoiTypes.SHELTER -> if (ru) "Приют" else "Shelter"
         PoiTypes.CAMP -> if (ru) "Кемпинг" else "Camp"
         PoiTypes.FOOD -> if (ru) "Еда" else "Food"
+        PoiTypes.SHOP -> if (ru) "Магазин" else "Shop"
         PoiTypes.FUEL -> if (ru) "Топливо" else "Fuel"
         PoiTypes.MEDICAL -> if (ru) "Мед" else "Med"
         PoiTypes.SIGHT -> if (ru) "Место" else "Sight"
@@ -57,6 +59,7 @@ fun poiTypeColorHex(type: String): String = when (type) {
     PoiTypes.SHELTER -> "#6D4C41"
     PoiTypes.CAMP -> "#43A047"
     PoiTypes.FOOD -> "#FB8C00"
+    PoiTypes.SHOP -> "#26A69A"
     PoiTypes.FUEL -> "#FDD835"
     PoiTypes.MEDICAL -> "#E53935"
     PoiTypes.SIGHT -> "#8E24AA"
@@ -72,6 +75,7 @@ fun poiTypeGlyph(type: String): String = when (type) {
     PoiTypes.SHELTER -> "H"
     PoiTypes.CAMP -> "C"
     PoiTypes.FOOD -> "F"
+    PoiTypes.SHOP -> "M"
     PoiTypes.FUEL -> "G"
     PoiTypes.MEDICAL -> "+"
     PoiTypes.SIGHT -> "S"

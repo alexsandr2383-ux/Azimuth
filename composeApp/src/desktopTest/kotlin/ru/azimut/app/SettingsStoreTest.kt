@@ -42,12 +42,13 @@ class SettingsStoreTest {
         val loaded = SettingsStore().load()
         assertTrue(PoiTypes.CACHE in loaded.poiTypes)
         assertTrue(PoiTypes.COMPETITION in loaded.poiTypes)
+        assertTrue(PoiTypes.SHOP in loaded.poiTypes)
         assertTrue(PoiTypes.WATER in loaded.poiTypes)
         // v3: these existed as types but were missing from saved sets, hiding imported POIs.
         assertTrue(PoiTypes.FOOD in loaded.poiTypes)
         assertTrue(PoiTypes.FUEL in loaded.poiTypes)
         assertTrue(PoiTypes.TRANSPORT in loaded.poiTypes)
-        assertEquals(3, loaded.poiTypesVersion)
+        assertEquals(4, loaded.poiTypesVersion)
     }
 
     @Test
@@ -60,7 +61,7 @@ class SettingsStoreTest {
         assertTrue(PoiTypes.COMPETITION in loaded.poiTypes)
         assertTrue(PoiTypes.CACHE in loaded.poiTypes)
         assertTrue(PoiTypes.FOOD in loaded.poiTypes)
-        assertEquals(3, loaded.poiTypesVersion)
+        assertEquals(4, loaded.poiTypesVersion)
     }
 
     @Test
@@ -71,22 +72,22 @@ class SettingsStoreTest {
         )
         val loaded = SettingsStore().load()
         assertEquals(
-            setOf("water", "shelter", PoiTypes.FOOD, PoiTypes.FUEL, PoiTypes.TRANSPORT),
+            setOf("water", "shelter", PoiTypes.FOOD, PoiTypes.SHOP, PoiTypes.FUEL, PoiTypes.TRANSPORT),
             loaded.poiTypes,
         )
-        assertEquals(3, loaded.poiTypesVersion)
+        assertEquals(4, loaded.poiTypesVersion)
     }
 
     @Test
     fun currentVersionIsNotChangedAndSurvivesRoundTrip() {
-        val raw = """{"language":"en","poiTypes":["water","shelter"],"poiTypesVersion":3}"""
+        val raw = """{"language":"en","poiTypes":["water","shelter"],"poiTypesVersion":4}"""
         PlatformFiles.writeText("settings.json", raw)
 
         val first = SettingsStore().load()
         val second = SettingsStore().load()
         assertEquals(first, second)
         assertEquals(setOf("water", "shelter"), first.poiTypes)
-        assertEquals(3, first.poiTypesVersion)
+        assertEquals(4, first.poiTypesVersion)
         // load() must not rewrite the file: no migration happened.
         assertEquals(raw, PlatformFiles.readText("settings.json"))
 
@@ -100,6 +101,6 @@ class SettingsStoreTest {
         PlatformFiles.writeText("settings.json", """{"poiTypes":[],"poiTypesVersion":0}""")
         val loaded = SettingsStore().load()
         assertEquals(PoiTypes.defaults, loaded.poiTypes)
-        assertEquals(3, loaded.poiTypesVersion)
+        assertEquals(4, loaded.poiTypesVersion)
     }
 }

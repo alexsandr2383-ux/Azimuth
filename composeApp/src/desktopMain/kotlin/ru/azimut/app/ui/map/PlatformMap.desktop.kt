@@ -1905,15 +1905,33 @@ private fun poiGlyphPaths(
             accents += poly(cx - s * 0.22f, cy + s * 0.8f, cx, cy + s * 0.05f, cx + s * 0.22f, cy + s * 0.8f)
         }
         ru.azimut.app.core.model.PoiTypes.FOOD -> {
-            paths += rect(cx - s * 0.78f, cy - s, cx - s * 0.58f, cy + s)
-            paths += rect(cx - s * 0.95f, cy - s, cx - s * 0.78f, cy - s * 0.15f)
-            paths += rect(cx - s * 0.58f, cy - s, cx - s * 0.41f, cy - s * 0.15f)
+            // Cup with a saucer: reads as food/cafe at small sizes.
             paths += poly(
-                cx + s * 0.32f, cy + s, cx + s * 0.32f, cy - s * 0.35f, cx + s * 0.62f, cy - s * 0.75f,
-                cx + s * 0.85f, cy - s * 0.2f, cx + s * 0.62f, cy + s * 0.15f, cx + s * 0.62f, cy + s,
+                cx - s * 0.58f, cy - s * 0.42f,
+                cx + s * 0.46f, cy - s * 0.42f,
+                cx + s * 0.30f, cy + s * 0.48f,
+                cx - s * 0.38f, cy + s * 0.48f,
             )
-        }
-        ru.azimut.app.core.model.PoiTypes.FUEL -> {
+            paths += Path().apply {
+                fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+                addOval(androidx.compose.ui.geometry.Rect(cx + s * 0.30f, cy - s * 0.28f, cx + s * 0.86f, cy + s * 0.28f))
+                addOval(androidx.compose.ui.geometry.Rect(cx + s * 0.44f, cy - s * 0.14f, cx + s * 0.72f, cy + s * 0.14f))
+            }
+            paths += poly(
+                cx - s * 0.78f, cy + s * 0.56f,
+                cx + s * 0.62f, cy + s * 0.56f,
+                cx + s * 0.58f, cy + s * 0.72f,
+                cx - s * 0.72f, cy + s * 0.72f,
+            )
+        }        ru.azimut.app.core.model.PoiTypes.SHOP -> {
+            paths += rect(cx - s * 0.62f, cy - s * 0.08f, cx + s * 0.62f, cy + s * 0.86f)
+            paths += Path().apply {
+                fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+                addOval(androidx.compose.ui.geometry.Rect(cx - s * 0.3f, cy - s * 0.66f, cx + s * 0.3f, cy + s * 0.06f))
+                addOval(androidx.compose.ui.geometry.Rect(cx - s * 0.17f, cy - s * 0.52f, cx + s * 0.17f, cy - s * 0.08f))
+            }
+            accents += rect(cx - s * 0.62f, cy - s * 0.08f, cx + s * 0.62f, cy + s * 0.06f)
+        }        ru.azimut.app.core.model.PoiTypes.FUEL -> {
             paths += poly(
                 cx - s * 0.72f, cy - s, cx + s * 0.18f, cy - s, cx + s * 0.18f, cy + s, cx - s * 0.72f, cy + s,
             )

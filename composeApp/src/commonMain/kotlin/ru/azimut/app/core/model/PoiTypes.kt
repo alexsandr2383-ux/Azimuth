@@ -5,6 +5,9 @@ object PoiTypes {
     const val SHELTER = "shelter"
     const val CAMP = "camp"
     const val FOOD = "food"
+
+    /** Shops and supermarkets: a bag, not a cup, so a supermarket is not read as a cafe. */
+    const val SHOP = "shop"
     const val FUEL = "fuel"
     const val MEDICAL = "medical"
     const val SIGHT = "sight"
@@ -15,7 +18,7 @@ object PoiTypes {
     const val OTHER = "other"
     const val OWN = "own"
 
-    val ALL = listOf(WATER, SHELTER, CAMP, FOOD, FUEL, MEDICAL, SIGHT, CACHE, COMPETITION, TRANSPORT, OTHER, OWN)
+    val ALL = listOf(WATER, SHELTER, CAMP, FOOD, SHOP, FUEL, MEDICAL, SIGHT, CACHE, COMPETITION, TRANSPORT, OTHER, OWN)
     val defaults: Set<String> = ALL.toSet()
 
     fun fromGpx(sym: String?, type: String?, name: String): String {
@@ -35,9 +38,11 @@ object PoiTypes {
                 word(text, "hut") -> SHELTER
             any(text, "кемпинг", "стоянка", "лагерь", "палатк", "camp", "camping") ||
                 word(text, "tent") -> CAMP
-            any(text, "магазин", "продукты", "еда", "кафе", "столовая", "ресторан",
-                "cafe", "restaurant", "market") ||
-                word(text, "food", "shop", "bar") -> FOOD
+            any(text, "магазин", "супермаркет", "продукты", "универсам",
+                "shop", "store", "supermarket", "market") ||
+                word(text, "shop") -> SHOP
+            any(text, "еда", "кафе", "столовая", "ресторан", "cafe", "restaurant") ||
+                word(text, "food", "bar") -> FOOD
             any(text, "азс", "заправка", "топливо", "бензин", "fuel", "petrol") ||
                 word(text, "gas") -> FUEL
             any(text, "больниц", "аптек", "фельдшер", "врач", "медицин",
