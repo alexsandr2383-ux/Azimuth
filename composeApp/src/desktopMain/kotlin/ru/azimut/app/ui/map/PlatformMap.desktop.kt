@@ -1843,54 +1843,144 @@ private fun parseHexColor(hex: String): Color {
 }
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPoiIcon(center: Offset, type: String, scale: Float) {
-    val r = 12.dp.toPx() * scale
+    val s = 18.dp.toPx() * scale
     val color = parseHexColor(ru.azimut.app.ui.components.poiTypeColorHex(type))
-    val white = Color.White
-    drawCircle(Color(0x22000000), radius = r + 1.dp.toPx(), center = center.copy(x = center.x + 1f, y = center.y + 1.5f))
-    drawCircle(white, radius = r + 2.dp.toPx() * scale, center = center)
-    drawCircle(color, radius = r, center = center)
-    val s = r * 0.46f
-    val st = Stroke(width = 2.dp.toPx() * scale, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    val (paths, accents, circles) = poiGlyphPaths(type, center, s)
+    fun paint(color: androidx.compose.ui.graphics.Color, width: Float) {
+        paths.forEach { path ->
+            drawPath(path, color)
+            drawPath(path, color, style = Stroke(width = width, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        }
+    }
+    // Shadow, then a white rim, then the coloured glyph — no circular badge.
+    paint(Color(0x50000000), 10.dp.toPx() * scale)
+    paint(Color.White, 7.dp.toPx() * scale)
+    paint(color, 1.8.dp.toPx() * scale)
+    accents.forEach { drawPath(it, Color.White) }
+    val circleColor = if (type == ru.azimut.app.core.model.PoiTypes.OTHER) color else Color.White
+    circles.forEach { drawCircle(circleColor, radius = it.third, center = Offset(it.first, it.second)) }
+}
+
+/** Glyph silhouettes, white accents and white dots for one POI type (desktop renderer). */
+private fun poiGlyphPaths(
+    type: String,
+    center: Offset,
+    s: Float,
+): Triple<List<Path>, List<Path>, List<Triple<Float, Float, Float>>> {
+    val cx = center.x
+    val cy = center.y
+    val paths = mutableListOf<Path>()
+    val accents = mutableListOf<Path>()
+    val circles = mutableListOf<Triple<Float, Float, Float>>()
+    fun poly(vararg pts: Float): Path {
+        val path = Path()
+        path.moveTo(pts[0], pts[1])
+        var i = 2
+        while (i < pts.size) {
+            path.lineTo(pts[i], pts[i + 1])
+            i += 2
+        }
+        path.close()
+        return path
+    }
+    fun rect(l: Float, t: Float, r: Float, b: Float) = poly(l, t, r, t, r, b, l, b)
     when (type) {
         ru.azimut.app.core.model.PoiTypes.WATER -> {
-            val d = Path().apply { moveTo(center.x, center.y - s); quadraticTo(center.x + s, center.y + s*0.35f, center.x, center.y + s); quadraticTo(center.x - s, center.y + s*0.35f, center.x, center.y - s) }
-            drawPath(d, white)
+            val d = Path()
+            d.moveTo(cx, cy - s)
+            d.cubicTo(cx + s * 0.95f, cy + s * 0.05f, cx + s * 0.62f, cy + s * 0.95f, cx, cy + s * 0.95f)
+            d.cubicTo(cx - s * 0.62f, cy + s * 0.95f, cx - s * 0.95f, cy + s * 0.05f, cx, cy - s)
+            d.close()
+            paths += d
         }
         ru.azimut.app.core.model.PoiTypes.SHELTER -> {
-            drawPath(Path().apply { moveTo(center.x - s, center.y); lineTo(center.x, center.y - s); lineTo(center.x + s, center.y) }, white, style = st)
-            drawRect(white, topLeft = Offset(center.x - s * 0.75f, center.y), size = androidx.compose.ui.geometry.Size(s * 1.5f, s * 0.85f))
+            paths += poly(
+                cx - s, cy + s * 0.85f, cx - s, cy - s * 0.05f, cx, cy - s,
+                cx + s, cy - s * 0.05f, cx + s, cy + s * 0.85f,
+            )
+            accents += rect(cx - s * 0.22f, cy + s * 0.2f, cx + s * 0.22f, cy + s * 0.85f)
         }
         ru.azimut.app.core.model.PoiTypes.CAMP -> {
-            drawPath(Path().apply { moveTo(center.x - s, center.y + s*0.8f); lineTo(center.x, center.y - s); lineTo(center.x + s, center.y + s*0.8f); close() }, white, style = st)
+            paths += poly(cx - s, cy + s * 0.8f, cx, cy - s, cx + s, cy + s * 0.8f)
+            accents += poly(cx - s * 0.22f, cy + s * 0.8f, cx, cy + s * 0.05f, cx + s * 0.22f, cy + s * 0.8f)
         }
         ru.azimut.app.core.model.PoiTypes.FOOD -> {
-            drawLine(white, Offset(center.x - s*0.45f, center.y - s), Offset(center.x - s*0.45f, center.y + s), strokeWidth = 2.dp.toPx()*scale)
-            drawOval(white, topLeft = Offset(center.x + s*0.15f, center.y - s), size = androidx.compose.ui.geometry.Size(s*0.65f, s*0.9f), style = st)
-            drawLine(white, Offset(center.x + s*0.47f, center.y - s*0.1f), Offset(center.x + s*0.47f, center.y + s), strokeWidth = 2.dp.toPx()*scale)
+            paths += rect(cx - s * 0.78f, cy - s, cx - s * 0.58f, cy + s)
+            paths += rect(cx - s * 0.95f, cy - s, cx - s * 0.78f, cy - s * 0.15f)
+            paths += rect(cx - s * 0.58f, cy - s, cx - s * 0.41f, cy - s * 0.15f)
+            paths += poly(
+                cx + s * 0.32f, cy + s, cx + s * 0.32f, cy - s * 0.35f, cx + s * 0.62f, cy - s * 0.75f,
+                cx + s * 0.85f, cy - s * 0.2f, cx + s * 0.62f, cy + s * 0.15f, cx + s * 0.62f, cy + s,
+            )
         }
         ru.azimut.app.core.model.PoiTypes.FUEL -> {
-            drawRoundRect(white, topLeft = Offset(center.x - s*0.7f, center.y - s), size = androidx.compose.ui.geometry.Size(s*0.95f, s*1.9f), cornerRadius = CornerRadius(2f,2f), style = st)
-            drawLine(white, Offset(center.x + s*0.25f, center.y - s*0.2f), Offset(center.x + s*0.7f, center.y + s*0.2f), strokeWidth = 2.dp.toPx()*scale)
+            paths += poly(
+                cx - s * 0.72f, cy - s, cx + s * 0.18f, cy - s, cx + s * 0.18f, cy + s, cx - s * 0.72f, cy + s,
+            )
+            paths += poly(
+                cx + s * 0.18f, cy - s * 0.45f, cx + s * 0.62f, cy - s * 0.05f, cx + s * 0.62f, cy + s * 0.7f,
+                cx + s * 0.25f, cy + s * 0.7f, cx + s * 0.25f, cy + s * 0.35f,
+            )
+            accents += rect(cx - s * 0.55f, cy - s * 0.75f, cx, cy - s * 0.3f)
         }
         ru.azimut.app.core.model.PoiTypes.MEDICAL -> {
-            drawRect(white, topLeft = Offset(center.x - s*0.25f, center.y - s), size = androidx.compose.ui.geometry.Size(s*0.5f, s*2f))
-            drawRect(white, topLeft = Offset(center.x - s, center.y - s*0.25f), size = androidx.compose.ui.geometry.Size(s*2f, s*0.5f))
+            paths += poly(
+                cx - s * 0.3f, cy - s, cx + s * 0.3f, cy - s, cx + s * 0.3f, cy - s * 0.3f,
+                cx + s, cy - s * 0.3f, cx + s, cy + s * 0.3f, cx + s * 0.3f, cy + s * 0.3f,
+                cx + s * 0.3f, cy + s, cx - s * 0.3f, cy + s, cx - s * 0.3f, cy + s * 0.3f,
+                cx - s, cy + s * 0.3f, cx - s, cy - s * 0.3f, cx - s * 0.3f, cy - s * 0.3f,
+            )
         }
         ru.azimut.app.core.model.PoiTypes.SIGHT -> {
-            val d = Path(); for (i in 0 until 10) { val a = Math.toRadians((i * 36 - 90).toDouble()); val rad = if (i % 2 == 0) s else s*0.42f; val x = center.x + (rad * kotlin.math.cos(a)).toFloat(); val y = center.y + (rad * kotlin.math.sin(a)).toFloat(); if (i==0) d.moveTo(x,y) else d.lineTo(x,y) }; d.close(); drawPath(d, white)
+            val d = Path()
+            for (i in 0 until 10) {
+                val a = Math.toRadians((i * 36 - 90).toDouble())
+                val rad = if (i % 2 == 0) s else s * 0.44f
+                val x = cx + (rad * kotlin.math.cos(a)).toFloat()
+                val y = cy + (rad * kotlin.math.sin(a)).toFloat()
+                if (i == 0) d.moveTo(x, y) else d.lineTo(x, y)
+            }
+            d.close()
+            paths += d
         }
         ru.azimut.app.core.model.PoiTypes.TRANSPORT -> {
-            drawRoundRect(white, topLeft = Offset(center.x - s, center.y - s*0.1f), size = androidx.compose.ui.geometry.Size(s*2f, s*1.0f), cornerRadius = CornerRadius(2f,2f), style = st)
-            drawLine(white, Offset(center.x - s*0.65f, center.y - s*0.1f), Offset(center.x - s*0.35f, center.y - s*0.75f), strokeWidth = 2.dp.toPx()*scale)
-            drawLine(white, Offset(center.x + s*0.65f, center.y - s*0.1f), Offset(center.x + s*0.35f, center.y - s*0.75f), strokeWidth = 2.dp.toPx()*scale)
-            drawLine(white, Offset(center.x - s*0.35f, center.y - s*0.75f), Offset(center.x + s*0.35f, center.y - s*0.75f), strokeWidth = 2.dp.toPx()*scale)
+            paths += poly(
+                cx - s, cy - s * 0.55f, cx + s, cy - s * 0.55f, cx + s, cy + s * 0.55f, cx - s, cy + s * 0.55f,
+            )
+            circles += Triple(cx - s * 0.55f, cy + s * 0.75f, s * 0.24f)
+            circles += Triple(cx + s * 0.55f, cy + s * 0.75f, s * 0.24f)
+            accents += rect(cx - s * 0.7f, cy - s * 0.35f, cx - s * 0.1f, cy + s * 0.05f)
+            accents += rect(cx + s * 0.1f, cy - s * 0.35f, cx + s * 0.7f, cy + s * 0.05f)
+        }
+        ru.azimut.app.core.model.PoiTypes.CACHE -> {
+            paths += poly(
+                cx - s, cy - s * 0.25f, cx + s, cy - s * 0.25f, cx + s, cy + s * 0.9f, cx - s, cy + s * 0.9f,
+            )
+            paths += poly(
+                cx - s, cy - s * 0.3f, cx - s * 0.82f, cy - s * 0.85f, cx, cy - s,
+                cx + s * 0.82f, cy - s * 0.85f, cx + s, cy - s * 0.3f,
+            )
+            accents += rect(cx - s, cy - s * 0.32f, cx + s, cy - s * 0.14f)
+            circles += Triple(cx, cy + s * 0.3f, s * 0.22f)
+        }
+        ru.azimut.app.core.model.PoiTypes.COMPETITION -> {
+            paths += rect(cx - s * 0.62f, cy - s, cx - s * 0.38f, cy + s)
+            paths += poly(
+                cx - s * 0.38f, cy - s, cx + s * 0.95f, cy - s * 0.55f, cx - s * 0.38f, cy - s * 0.05f,
+            )
         }
         ru.azimut.app.core.model.PoiTypes.OWN -> {
-            drawLine(white, Offset(center.x - s*0.55f, center.y - s), Offset(center.x - s*0.55f, center.y + s), strokeWidth = 2.dp.toPx()*scale)
-            drawPath(Path().apply { moveTo(center.x - s*0.55f, center.y - s*0.85f); lineTo(center.x + s*0.75f, center.y - s*0.25f); lineTo(center.x - s*0.55f, center.y + s*0.25f); close() }, white)
+            val d = Path()
+            d.moveTo(cx, cy + s)
+            d.cubicTo(cx - s * 0.95f, cy + s * 0.1f, cx - s * 0.9f, cy - s, cx, cy - s)
+            d.cubicTo(cx + s * 0.9f, cy - s, cx + s * 0.95f, cy + s * 0.1f, cx, cy + s)
+            d.close()
+            paths += d
+            circles += Triple(cx, cy - s * 0.32f, s * 0.3f)
         }
-        else -> drawCircle(white, radius = s * 0.45f, center = center)
+        else -> circles += Triple(cx, cy, s * 0.45f)
     }
+    return Triple(paths, accents, circles)
 }
 
 private fun findWaypointAtScreen(

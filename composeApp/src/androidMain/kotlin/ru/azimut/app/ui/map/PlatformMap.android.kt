@@ -839,128 +839,209 @@ private fun ensurePoiIcons(style: Style) {
         val id = "poi-$type"
         // A broken glyph must not take the whole waypoint layer down with it.
         runCatching { if (style.getImage(id) == null) style.addImage(id, poiIconBitmap(type)) }
+            .onFailure { android.util.Log.e("AzimutPoiIcon", "icon $type failed: ${it.javaClass.simpleName}: ${it.message}") }
     }
 }
 
 internal fun poiIconBitmap(type: String): android.graphics.Bitmap {
-    val size = 72
+    val size = 96
     val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
     val c = android.graphics.Canvas(bmp)
-    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     val cx = size / 2f
     val cy = size / 2f
-    val r = 26f
+    val s = 26f
     val color = android.graphics.Color.parseColor(ru.azimut.app.ui.components.poiTypeColorHex(type))
-    // flat OsmAnd-like circle, but colored by type
-    p.style = android.graphics.Paint.Style.FILL
-    p.color = android.graphics.Color.argb(45, 0, 0, 0); c.drawCircle(cx + 1.5f, cy + 2f, r + 2f, p)
-    p.color = android.graphics.Color.WHITE; c.drawCircle(cx, cy, r + 3f, p)
-    p.color = color; c.drawCircle(cx, cy, r, p)
+    val (shapes, accents) = poiGlyph(type, cx, cy, s)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        strokeJoin = android.graphics.Paint.Join.ROUND
+        strokeCap = android.graphics.Paint.Cap.ROUND
+        style = android.graphics.Paint.Style.FILL_AND_STROKE
+    }
+    // A soft shadow separates the glyph from light and dark map tiles alike.
+    c.save()
+    c.translate(1.5f, 2f)
+    paint.color = android.graphics.Color.argb(60, 0, 0, 0)
+    paint.strokeWidth = 12f
+    shapes.forEach { c.drawPath(it, paint) }
+    c.restore()
+    // White rim: the marker stays readable on satellite imagery and on the light base map.
+    paint.color = android.graphics.Color.WHITE
+    paint.strokeWidth = 9f
+    shapes.forEach { c.drawPath(it, paint) }
+    // Coloured glyph, no circular badge — like OsmAnd's pictograms but drawn from scratch.
+    paint.color = color
+    paint.strokeWidth = 2.2f
+    shapes.forEach { c.drawPath(it, paint) }
+    paint.color = android.graphics.Color.WHITE
+    accents.forEach { c.drawPath(it, paint) }
+    return bmp
+}
 
-    p.color = android.graphics.Color.WHITE
-    p.style = android.graphics.Paint.Style.STROKE
-    p.strokeWidth = 4.2f
-    p.strokeCap = android.graphics.Paint.Cap.ROUND
-    p.strokeJoin = android.graphics.Paint.Join.ROUND
-    val s = 10f
+/** Glyph silhouettes plus white accents (keyhole, pin hole) for one POI type. */
+private fun poiGlyph(
+    type: String,
+    cx: Float,
+    cy: Float,
+    s: Float,
+): Pair<List<android.graphics.Path>, List<android.graphics.Path>> {
+    val shapes = mutableListOf<android.graphics.Path>()
+    val accents = mutableListOf<android.graphics.Path>()
+    fun poly(vararg pts: Float): android.graphics.Path {
+        val path = android.graphics.Path()
+        path.moveTo(pts[0], pts[1])
+        var i = 2
+        while (i < pts.size) {
+            path.lineTo(pts[i], pts[i + 1])
+            i += 2
+        }
+        path.close()
+        return path
+    }
+    fun rect(l: Float, t: Float, r: Float, b: Float) = poly(l, t, r, t, r, b, l, b)
+    fun oval(x: Float, y: Float, r: Float): android.graphics.Path = android.graphics.Path().apply {
+        addOval(android.graphics.RectF(x - r, y - r, x + r, y + r), android.graphics.Path.Direction.CW)
+    }
     when (type) {
         ru.azimut.app.core.model.PoiTypes.WATER -> {
+            // Teardrop: rounded bottom, narrow top.
             val d = android.graphics.Path()
-            d.moveTo(cx, cy - s); d.quadTo(cx + s, cy + s * 0.35f, cx, cy + s); d.quadTo(cx - s, cy + s * 0.35f, cx, cy - s)
-            p.style = android.graphics.Paint.Style.FILL; c.drawPath(d, p)
+            d.moveTo(cx, cy - s)
+            d.cubicTo(cx + s * 0.95f, cy + s * 0.05f, cx + s * 0.62f, cy + s * 0.95f, cx, cy + s * 0.95f)
+            d.cubicTo(cx - s * 0.62f, cy + s * 0.95f, cx - s * 0.95f, cy + s * 0.05f, cx, cy - s)
+            d.close()
+            shapes += d
         }
         ru.azimut.app.core.model.PoiTypes.SHELTER -> {
-            c.drawPath(android.graphics.Path().apply { moveTo(cx - s, cy); lineTo(cx, cy - s); lineTo(cx + s, cy) }, p)
-            p.style = android.graphics.Paint.Style.FILL; c.drawRect(cx - s * 0.75f, cy, cx + s * 0.75f, cy + s * 0.85f, p)
-            p.color = color; c.drawRect(cx - s * 0.22f, cy + s * 0.25f, cx + s * 0.22f, cy + s * 0.85f, p)
+            shapes += poly(
+                cx - s, cy + s * 0.85f,
+                cx - s, cy - s * 0.05f,
+                cx, cy - s,
+                cx + s, cy - s * 0.05f,
+                cx + s, cy + s * 0.85f,
+            )
+            accents += rect(cx - s * 0.22f, cy + s * 0.2f, cx + s * 0.22f, cy + s * 0.85f)
         }
         ru.azimut.app.core.model.PoiTypes.CAMP -> {
-            c.drawPath(android.graphics.Path().apply { moveTo(cx - s, cy + s * 0.8f); lineTo(cx, cy - s); lineTo(cx + s, cy + s * 0.8f); close() }, p)
-            c.drawLine(cx, cy - s, cx, cy + s * 0.8f, p)
+            shapes += poly(
+                cx - s, cy + s * 0.8f,
+                cx, cy - s,
+                cx + s, cy + s * 0.8f,
+            )
+            accents += poly(
+                cx - s * 0.22f, cy + s * 0.8f,
+                cx, cy + s * 0.05f,
+                cx + s * 0.22f, cy + s * 0.8f,
+            )
         }
         ru.azimut.app.core.model.PoiTypes.FOOD -> {
-            c.drawLine(cx - s * 0.45f, cy - s, cx - s * 0.45f, cy + s, p)
-            c.drawLine(cx - s * 0.75f, cy - s, cx - s * 0.75f, cy - s * 0.1f, p)
-            c.drawLine(cx - s * 0.15f, cy - s, cx - s * 0.15f, cy - s * 0.1f, p)
-            c.drawArc(cx - s * 0.75f, cy - s * 0.45f, cx - s * 0.15f, cy + s * 0.15f, 0f, 180f, false, p)
-            c.drawLine(cx + s * 0.55f, cy - s, cx + s * 0.55f, cy + s, p)
-            c.drawOval(cx + s * 0.25f, cy - s, cx + s * 0.85f, cy - s * 0.1f, p)
+            // Fork.
+            shapes += rect(cx - s * 0.78f, cy - s, cx - s * 0.58f, cy + s)
+            shapes += rect(cx - s * 0.95f, cy - s, cx - s * 0.78f, cy - s * 0.15f)
+            shapes += rect(cx - s * 0.58f, cy - s, cx - s * 0.41f, cy - s * 0.15f)
+            // Knife.
+            shapes += poly(
+                cx + s * 0.32f, cy + s,
+                cx + s * 0.32f, cy - s * 0.35f,
+                cx + s * 0.62f, cy - s * 0.75f,
+                cx + s * 0.85f, cy - s * 0.2f,
+                cx + s * 0.62f, cy + s * 0.15f,
+                cx + s * 0.62f, cy + s,
+            )
         }
         ru.azimut.app.core.model.PoiTypes.FUEL -> {
-            c.drawRoundRect(cx - s * 0.7f, cy - s, cx + s * 0.2f, cy + s, 2.5f, 2.5f, p)
-            c.drawLine(cx + s * 0.2f, cy - s * 0.3f, cx + s * 0.7f, cy + s * 0.15f, p)
-            c.drawLine(cx + s * 0.7f, cy + s * 0.15f, cx + s * 0.7f, cy + s * 0.85f, p)
+            shapes += poly(
+                cx - s * 0.72f, cy - s,
+                cx + s * 0.18f, cy - s,
+                cx + s * 0.18f, cy + s,
+                cx - s * 0.72f, cy + s,
+            )
+            shapes += poly(
+                cx + s * 0.18f, cy - s * 0.45f,
+                cx + s * 0.62f, cy - s * 0.05f,
+                cx + s * 0.62f, cy + s * 0.7f,
+                cx + s * 0.25f, cy + s * 0.7f,
+                cx + s * 0.25f, cy + s * 0.35f,
+            )
+            accents += rect(cx - s * 0.55f, cy - s * 0.75f, cx - s * 0.0f, cy - s * 0.3f)
         }
         ru.azimut.app.core.model.PoiTypes.MEDICAL -> {
-            p.style = android.graphics.Paint.Style.FILL
-            c.drawRect(cx - s * 0.28f, cy - s, cx + s * 0.28f, cy + s, p)
-            c.drawRect(cx - s, cy - s * 0.28f, cx + s, cy + s * 0.28f, p)
+            shapes += poly(
+                cx - s * 0.3f, cy - s,
+                cx + s * 0.3f, cy - s,
+                cx + s * 0.3f, cy - s * 0.3f,
+                cx + s, cy - s * 0.3f,
+                cx + s, cy + s * 0.3f,
+                cx + s * 0.3f, cy + s * 0.3f,
+                cx + s * 0.3f, cy + s,
+                cx - s * 0.3f, cy + s,
+                cx - s * 0.3f, cy + s * 0.3f,
+                cx - s, cy + s * 0.3f,
+                cx - s, cy - s * 0.3f,
+                cx - s * 0.3f, cy - s * 0.3f,
+            )
         }
         ru.azimut.app.core.model.PoiTypes.SIGHT -> {
             val d = android.graphics.Path()
             for (i in 0 until 10) {
                 val a = Math.toRadians((i * 36 - 90).toDouble())
-                val rad = if (i % 2 == 0) s else s * 0.42f
+                val rad = if (i % 2 == 0) s else s * 0.44f
                 val x = cx + (rad * kotlin.math.cos(a)).toFloat()
                 val y = cy + (rad * kotlin.math.sin(a)).toFloat()
                 if (i == 0) d.moveTo(x, y) else d.lineTo(x, y)
             }
-            d.close(); p.style = android.graphics.Paint.Style.FILL; c.drawPath(d, p)
+            d.close()
+            shapes += d
         }
         ru.azimut.app.core.model.PoiTypes.TRANSPORT -> {
-            c.drawRoundRect(cx - s, cy - s * 0.1f, cx + s, cy + s * 0.8f, 3f, 3f, p)
-            c.drawLine(cx - s * 0.7f, cy - s * 0.1f, cx - s * 0.35f, cy - s * 0.8f, p)
-            c.drawLine(cx + s * 0.7f, cy - s * 0.1f, cx + s * 0.35f, cy - s * 0.8f, p)
-            c.drawLine(cx - s * 0.35f, cy - s * 0.8f, cx + s * 0.35f, cy - s * 0.8f, p)
+            shapes += poly(
+                cx - s, cy - s * 0.55f,
+                cx + s, cy - s * 0.55f,
+                cx + s, cy + s * 0.55f,
+                cx - s, cy + s * 0.55f,
+            )
+            shapes += oval(cx - s * 0.55f, cy + s * 0.75f, s * 0.24f)
+            shapes += oval(cx + s * 0.55f, cy + s * 0.75f, s * 0.24f)
+            accents += rect(cx - s * 0.7f, cy - s * 0.35f, cx - s * 0.1f, cy + s * 0.05f)
+            accents += rect(cx + s * 0.1f, cy - s * 0.35f, cx + s * 0.7f, cy + s * 0.05f)
         }
         ru.azimut.app.core.model.PoiTypes.CACHE -> {
-            // geocaching.su mark: four-colour ring, orange disc, dark flag.
-            val ringColors = intArrayOf(
-                android.graphics.Color.parseColor("#FFD400"),
-                android.graphics.Color.parseColor("#00A651"),
-                android.graphics.Color.parseColor("#0072BC"),
-                android.graphics.Color.parseColor("#F7931E"),
+            // Treasure chest: the locally recognisable geocache symbol.
+            shapes += poly(
+                cx - s, cy - s * 0.25f,
+                cx + s, cy - s * 0.25f,
+                cx + s, cy + s * 0.9f,
+                cx - s, cy + s * 0.9f,
             )
-            p.style = android.graphics.Paint.Style.FILL
-            val outer = r + 5f
-            for (i in 0 until 4) {
-                p.color = ringColors[i]
-                c.drawArc(cx - outer, cy - outer, cx + outer, cy + outer, i * 90f - 90f, 90f, true, p)
-            }
-            p.color = android.graphics.Color.parseColor("#E97B2F")
-            c.drawCircle(cx, cy, r - 1f, p)
-            // Pole with a pennant, the recognisable part of the mark at 24 dp.
-            p.color = android.graphics.Color.parseColor("#231F20")
-            c.drawRect(cx - 7f, cy - 12f, cx - 4f, cy + 12f, p)
-            val flag = android.graphics.Path().apply {
-                moveTo(cx - 4f, cy - 12f)
-                lineTo(cx + 12f, cy - 7f)
-                lineTo(cx - 4f, cy - 1f)
-                close()
-            }
-            c.drawPath(flag, p)
+            shapes += poly(
+                cx - s, cy - s * 0.3f,
+                cx - s * 0.82f, cy - s * 0.85f,
+                cx, cy - s,
+                cx + s * 0.82f, cy - s * 0.85f,
+                cx + s, cy - s * 0.3f,
+            )
+            accents += rect(cx - s, cy - s * 0.32f, cx + s, cy - s * 0.14f)
+            accents += oval(cx, cy + s * 0.3f, s * 0.22f)
         }
         ru.azimut.app.core.model.PoiTypes.COMPETITION -> {
-            // Checkpoint flag on a pole: competition points must not look like sights.
-            p.style = android.graphics.Paint.Style.FILL
-            p.color = android.graphics.Color.WHITE
-            c.drawRect(cx - s * 0.55f, cy - s, cx - s * 0.28f, cy + s, p)
-            val pennant = android.graphics.Path().apply {
-                moveTo(cx - s * 0.28f, cy - s)
-                lineTo(cx + s * 0.9f, cy - s * 0.4f)
-                lineTo(cx - s * 0.28f, cy + s * 0.15f)
-                close()
-            }
-            c.drawPath(pennant, p)
+            shapes += rect(cx - s * 0.62f, cy - s, cx - s * 0.38f, cy + s)
+            shapes += poly(
+                cx - s * 0.38f, cy - s,
+                cx + s * 0.95f, cy - s * 0.55f,
+                cx - s * 0.38f, cy - s * 0.05f,
+            )
         }
         ru.azimut.app.core.model.PoiTypes.OWN -> {
-            c.drawLine(cx - s * 0.55f, cy - s, cx - s * 0.55f, cy + s, p)
-            val d = android.graphics.Path(); d.moveTo(cx - s * 0.55f, cy - s * 0.85f); d.lineTo(cx + s * 0.75f, cy - s * 0.25f); d.lineTo(cx - s * 0.55f, cy + s * 0.25f); d.close()
-            p.style = android.graphics.Paint.Style.FILL; c.drawPath(d, p)
+            val d = android.graphics.Path()
+            d.moveTo(cx, cy + s)
+            d.cubicTo(cx - s * 0.95f, cy + s * 0.1f, cx - s * 0.9f, cy - s, cx, cy - s)
+            d.cubicTo(cx + s * 0.9f, cy - s, cx + s * 0.95f, cy + s * 0.1f, cx, cy + s)
+            d.close()
+            shapes += d
+            accents += oval(cx, cy - s * 0.32f, s * 0.3f)
         }
-        else -> { p.style = android.graphics.Paint.Style.FILL; c.drawCircle(cx, cy, s * 0.45f, p) }
+        else -> shapes += oval(cx, cy, s * 0.45f)
     }
-    return bmp
+    return shapes to accents
 }
 
 internal fun locationArrowBitmap(): android.graphics.Bitmap {

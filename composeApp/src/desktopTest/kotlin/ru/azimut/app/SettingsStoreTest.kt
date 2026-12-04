@@ -12,8 +12,8 @@ import kotlin.test.assertTrue
 
 /**
  * Old settings.json files keep a saved poiTypes set, so new POI types stay invisible
- * after an update unless load() bumps the version. These tests pin both migrations
- * and their idempotency.
+ * after an update unless load() bumps the version. These tests pin the migrations
+ * (v1 cache, v2 competition, v3 food/fuel/transport) and their idempotency.
  */
 class SettingsStoreTest {
     private var oldHome: String? = null
@@ -34,7 +34,7 @@ class SettingsStoreTest {
     }
 
     @Test
-    fun versionZeroGetsCacheAndCompetition() {
+    fun versionZeroGetsCacheCompetitionAndCategoryTypes() {
         PlatformFiles.writeText(
             "settings.json",
             """{"language":"ru","poiTypes":["water","shelter"],"poiTypesVersion":0}""",
@@ -43,11 +43,15 @@ class SettingsStoreTest {
         assertTrue(PoiTypes.CACHE in loaded.poiTypes)
         assertTrue(PoiTypes.COMPETITION in loaded.poiTypes)
         assertTrue(PoiTypes.WATER in loaded.poiTypes)
-        assertEquals(2, loaded.poiTypesVersion)
+        // v3: these existed as types but were missing from saved sets, hiding imported POIs.
+        assertTrue(PoiTypes.FOOD in loaded.poiTypes)
+        assertTrue(PoiTypes.FUEL in loaded.poiTypes)
+        assertTrue(PoiTypes.TRANSPORT in loaded.poiTypes)
+        assertEquals(3, loaded.poiTypesVersion)
     }
 
     @Test
-    fun versionOneGetsOnlyCompetition() {
+    fun versionOneGetsCompetitionAndCategoryTypes() {
         PlatformFiles.writeText(
             "settings.json",
             """{"poiTypes":["water","${PoiTypes.CACHE}"],"poiTypesVersion":1}""",
@@ -55,19 +59,34 @@ class SettingsStoreTest {
         val loaded = SettingsStore().load()
         assertTrue(PoiTypes.COMPETITION in loaded.poiTypes)
         assertTrue(PoiTypes.CACHE in loaded.poiTypes)
-        assertEquals(2, loaded.poiTypesVersion)
+        assertTrue(PoiTypes.FOOD in loaded.poiTypes)
+        assertEquals(3, loaded.poiTypesVersion)
     }
 
     @Test
-    fun versionTwoIsNotChangedAndSurvivesRoundTrip() {
-        val raw = """{"language":"en","poiTypes":["water","shelter"],"poiTypesVersion":2}"""
+    fun versionTwoGetsOnlyTheV3Types() {
+        PlatformFiles.writeText(
+            "settings.json",
+            """{"language":"en","poiTypes":["water","shelter"],"poiTypesVersion":2}""",
+        )
+        val loaded = SettingsStore().load()
+        assertEquals(
+            setOf("water", "shelter", PoiTypes.FOOD, PoiTypes.FUEL, PoiTypes.TRANSPORT),
+            loaded.poiTypes,
+        )
+        assertEquals(3, loaded.poiTypesVersion)
+    }
+
+    @Test
+    fun currentVersionIsNotChangedAndSurvivesRoundTrip() {
+        val raw = """{"language":"en","poiTypes":["water","shelter"],"poiTypesVersion":3}"""
         PlatformFiles.writeText("settings.json", raw)
 
         val first = SettingsStore().load()
         val second = SettingsStore().load()
         assertEquals(first, second)
         assertEquals(setOf("water", "shelter"), first.poiTypes)
-        assertEquals(2, first.poiTypesVersion)
+        assertEquals(3, first.poiTypesVersion)
         // load() must not rewrite the file: no migration happened.
         assertEquals(raw, PlatformFiles.readText("settings.json"))
 
@@ -81,6 +100,6 @@ class SettingsStoreTest {
         PlatformFiles.writeText("settings.json", """{"poiTypes":[],"poiTypesVersion":0}""")
         val loaded = SettingsStore().load()
         assertEquals(PoiTypes.defaults, loaded.poiTypes)
-        assertEquals(2, loaded.poiTypesVersion)
+        assertEquals(3, loaded.poiTypesVersion)
     }
 }

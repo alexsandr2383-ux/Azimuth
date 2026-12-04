@@ -55,6 +55,18 @@ class SettingsStore {
                 poiTypesVersion = 2,
             )
         }
+        // v3: food, fuel and transport existed as types but were missing from the saved set,
+        // so hundreds of imported POIs of these kinds stayed invisible on the map.
+        if (next.poiTypesVersion < 3) {
+            next = next.copy(
+                poiTypes = if (next.poiTypes.isEmpty()) {
+                    PoiTypes.defaults
+                } else {
+                    next.poiTypes + listOf(PoiTypes.FOOD, PoiTypes.FUEL, PoiTypes.TRANSPORT)
+                },
+                poiTypesVersion = 3,
+            )
+        }
         return next
     }
 
