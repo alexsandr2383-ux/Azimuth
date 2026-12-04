@@ -34,7 +34,7 @@ actual fun rememberGpxSaver(
             runCatching {
                 context.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
                     ?: error("Cannot open $uri")
-            }.onSuccess { saved.value(uri.lastPathSegment ?: uri.toString()) }.onFailure { failed.value() }
+            }.onSuccess { saved.value(displayName(context, uri)) }.onFailure { failed.value() }
         }
     }
     return remember(launcher) {
@@ -43,4 +43,20 @@ actual fun rememberGpxSaver(
             runCatching { launcher.launch(suggestedName) }.onFailure { failed.value() }
         }
     }
+}
+
+/** SAF document id is unreadable ("primary:Download/…"); show the real file name. */
+private fun displayName(context: android.content.Context, uri: android.net.Uri): String {
+    val fromProvider = runCatching {
+        context.contentResolver.query(
+            uri,
+            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+    }.getOrNull()
+    return fromProvider
+        ?: uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
+        ?: uri.toString()
 }

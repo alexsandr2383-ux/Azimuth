@@ -15,6 +15,7 @@ import ru.azimut.app.core.platform.AndroidApp
 import ru.azimut.app.core.platform.AppCommands
 import ru.azimut.app.core.platform.PlatformLocation
 import ru.azimut.app.core.platform.SystemBars
+import ru.azimut.app.core.platform.applyBarIcons
 import ru.azimut.app.core.platform.applySystemBars
 
 class MainActivity : ComponentActivity() {
@@ -61,6 +62,7 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
         setContent { App() }
         applySystemBars(SystemBars.hide)
+        applyBarIcons(SystemBars.dark)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -182,6 +184,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         applySystemBars(SystemBars.hide)
+        applyBarIcons(SystemBars.dark)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

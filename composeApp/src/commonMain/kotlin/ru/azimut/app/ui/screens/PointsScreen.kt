@@ -1,5 +1,6 @@
 package ru.azimut.app.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,10 +10,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddPhotoAlternate
@@ -90,6 +93,7 @@ fun PointsScreen(
     onBack: () -> Unit,
 ) {
     var showAdd by remember { mutableStateOf(false) }
+    var detailPoint by remember { mutableStateOf<Waypoint?>(null) }
     var photoMessage by remember { mutableStateOf<String?>(null) }
     val photoErrorMessage = tr("Не удалось сохранить фото.", "Could not save the photo.")
     // One capture for the whole list: launchers inside lazy items would be recreated on scroll.
@@ -281,7 +285,12 @@ fun PointsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(filteredPoints) { point ->
-                        Card(Modifier.fillMaxWidth()) {
+                        Card(
+                            Modifier
+                                .fillMaxWidth()
+                                // The card shows two clamped lines; the dialog opens the whole record.
+                                .clickable { detailPoint = point },
+                        ) {
                             Row(
                                 modifier = Modifier.padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -470,6 +479,49 @@ fun PointsScreen(
         )
     }
 
+    detailPoint?.let { point ->
+        AlertDialog(
+            onDismissRequest = { detailPoint = null },
+            title = { Text(point.name) },
+            text = {
+                Column(
+                    Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(formatCoord(point.lat, point.lon), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        poiTypeLabel(point.poiType),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    if (point.source.isNotBlank()) {
+                        Text(
+                            tr("Набор", "Set") + ": " + point.source,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (point.description.isNotBlank()) {
+                        Text(point.description, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    if (point.photos.isNotEmpty()) {
+                        PhotoStrip(point.photos)
+                    }
+                    if (point.voiceNotes.isNotEmpty()) {
+                        Text(
+                            tr("Голосовых заметок", "Voice notes") + ": " + point.voiceNotes.size,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { detailPoint = null }) { Text(tr("Закрыть", "Close")) }
+            },
+        )
+    }
     if (showAdd) {
         var photos by remember { mutableStateOf(emptyList<String>()) }
         var voiceNotes by remember { mutableStateOf(emptyList<String>()) }

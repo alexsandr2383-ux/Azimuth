@@ -46,6 +46,7 @@ import ru.azimut.app.core.model.formatDistance
 import ru.azimut.app.core.platform.AppCommands
 import ru.azimut.app.core.platform.PlatformFiles
 import ru.azimut.app.core.platform.PlatformLocation
+import ru.azimut.app.core.platform.applyBarIcons
 import ru.azimut.app.core.platform.applySystemBars
 import ru.azimut.app.core.export.AutoExport
 import ru.azimut.app.core.storage.AutoScan
@@ -188,6 +189,7 @@ fun App() {
 
     LaunchedEffect(settings.hideSystemButtons) {
         applySystemBars(settings.hideSystemButtons)
+        applyBarIcons(dark = settings.theme != "light")
     }
 
     // The journal and the Explorer counter follow every saved track (map button or tray).

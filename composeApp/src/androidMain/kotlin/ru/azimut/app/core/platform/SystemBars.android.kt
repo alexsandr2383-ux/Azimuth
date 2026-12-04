@@ -8,6 +8,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 object SystemBars {
     var activity: Activity? = null
     var hide: Boolean = true
+    var dark: Boolean = true
 }
 
 actual fun applySystemBars(hide: Boolean) {
@@ -21,4 +22,13 @@ actual fun applySystemBars(hide: Boolean) {
     } else {
         controller.show(WindowInsetsCompat.Type.navigationBars())
     }
+}
+
+actual fun applyBarIcons(dark: Boolean) {
+    SystemBars.dark = dark
+    val activity = SystemBars.activity ?: return
+    val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+    // Dark app background needs light icons and vice versa.
+    controller.isAppearanceLightStatusBars = !dark
+    controller.isAppearanceLightNavigationBars = !dark
 }
