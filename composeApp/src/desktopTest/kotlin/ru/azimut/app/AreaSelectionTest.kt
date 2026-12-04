@@ -13,9 +13,13 @@ import kotlin.test.assertTrue
 
 class AreaSelectionTest {
     // Roughly 0.2° × 0.2° near Krasnodar.
-    private val rect = listOf(
-        GeoPoint(44.6, 38.4), GeoPoint(44.6, 38.6), GeoPoint(44.4, 38.6), GeoPoint(44.4, 38.4),
-    )
+    private val rect =
+        listOf(
+            GeoPoint(44.6, 38.4),
+            GeoPoint(44.6, 38.6),
+            GeoPoint(44.4, 38.6),
+            GeoPoint(44.4, 38.4),
+        )
     private val triangle = listOf(GeoPoint(44.6, 38.4), GeoPoint(44.6, 38.6), GeoPoint(44.4, 38.4))
 
     @Test

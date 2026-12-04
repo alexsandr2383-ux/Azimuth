@@ -34,6 +34,7 @@ class PdfWriter(
 
         // Objects 1..6: catalog, pages, page, image, content stream, font.
         val objects = mutableListOf<ByteArray>()
+
         fun obj(text: String): ByteArray = text.toByteArray(Charsets.ISO_8859_1)
 
         objects.add(obj("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"))
@@ -53,15 +54,16 @@ class PdfWriter(
             ) + imageBytes + obj("\nendstream\nendobj\n"),
         )
         val imageHeight = pageHeightPt - 70f
-        val content = buildString {
-            append("q $pageWidthPt 0 0 $imageHeight 0 ${(pageHeightPt - imageHeight).toInt()} cm /Im1 Do Q\n")
-            append("BT /F1 9 Tf 24 20 Td\n")
-            asciiLines.forEachIndexed { i, line ->
-                if (i > 0) append(" 0 -12 Td\n")
-                append("(${escapePdf(line)}) Tj\n")
+        val content =
+            buildString {
+                append("q $pageWidthPt 0 0 $imageHeight 0 ${(pageHeightPt - imageHeight).toInt()} cm /Im1 Do Q\n")
+                append("BT /F1 9 Tf 24 20 Td\n")
+                asciiLines.forEachIndexed { i, line ->
+                    if (i > 0) append(" 0 -12 Td\n")
+                    append("(${escapePdf(line)}) Tj\n")
+                }
+                append("ET\n")
             }
-            append("ET\n")
-        }
         objects.add(obj("5 0 obj\n<< /Length ${content.length} >>\nstream\n$content\nendstream\nendobj\n"))
         objects.add(obj("6 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>\nendobj\n"))
 
@@ -73,18 +75,20 @@ class PdfWriter(
             out.write(body)
         }
         val xrefStart = out.size()
-        val xref = buildString {
-            append("xref\n0 ${objects.size + 1}\n")
-            append("0000000000 65535 f \n")
-            offsets.forEach { append("%010d 00000 n \n".format(it)) }
-            append("trailer\n<< /Size ${objects.size + 1} /Root 1 0 R >>\nstartxref\n$xrefStart\n%%EOF\n")
-        }
+        val xref =
+            buildString {
+                append("xref\n0 ${objects.size + 1}\n")
+                append("0000000000 65535 f \n")
+                offsets.forEach { append("%010d 00000 n \n".format(it)) }
+                append("trailer\n<< /Size ${objects.size + 1} /Root 1 0 R >>\nstartxref\n$xrefStart\n%%EOF\n")
+            }
         out.write(xref.toByteArray(Charsets.ISO_8859_1))
         return out.toByteArray()
     }
 
-    private fun escapePdf(s: String): String = s
-        .replace("\\", "\\\\")
-        .replace("(", "\\(")
-        .replace(")", "\\)")
+    private fun escapePdf(s: String): String =
+        s
+            .replace("\\", "\\\\")
+            .replace("(", "\\(")
+            .replace(")", "\\)")
 }

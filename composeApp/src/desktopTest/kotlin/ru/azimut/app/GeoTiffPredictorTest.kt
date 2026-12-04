@@ -18,28 +18,36 @@ import kotlin.test.assertTrue
  *    16-bit sample and adds a ~256 m step at every low-byte wrap.
  */
 class GeoTiffPredictorTest {
-
-    private data class T(val tag: Int, val type: Int, val count: Int, val value: Int)
+    private data class T(
+        val tag: Int,
+        val type: Int,
+        val count: Int,
+        val value: Int,
+    )
 
     /** 16-bit little-endian GeoTIFF, one strip, predictor 2, optional ASCII nodata. */
-    private fun geoTiff(samples: Array<ShortArray>, nodata: String?): ByteArray {
+    private fun geoTiff(
+        samples: Array<ShortArray>,
+        nodata: String?,
+    ): ByteArray {
         val width = samples[0].size
         val height = samples.size
         val nodataBytes = nodata?.toByteArray(Charsets.UTF_8)?.plus(0) ?: ByteArray(0)
-        val tags = mutableListOf(
-            T(256, 3, 1, width),
-            T(257, 3, 1, height),
-            T(258, 3, 1, 16),
-            T(259, 3, 1, 1), // uncompressed
-            T(273, 4, 1, 0), // StripOffsets, patched
-            T(277, 3, 1, 1), // SamplesPerPixel
-            T(278, 3, 1, height), // RowsPerStrip
-            T(279, 4, 1, width * height * 2), // StripByteCounts
-            T(317, 3, 1, 2), // Predictor = horizontal differencing
-            T(339, 3, 1, 2), // SampleFormat = signed int
-            T(33550, 12, 3, 0), // ModelPixelScale
-            T(33922, 12, 6, 0), // ModelTiepoint
-        )
+        val tags =
+            mutableListOf(
+                T(256, 3, 1, width),
+                T(257, 3, 1, height),
+                T(258, 3, 1, 16),
+                T(259, 3, 1, 1), // uncompressed
+                T(273, 4, 1, 0), // StripOffsets, patched
+                T(277, 3, 1, 1), // SamplesPerPixel
+                T(278, 3, 1, height), // RowsPerStrip
+                T(279, 4, 1, width * height * 2), // StripByteCounts
+                T(317, 3, 1, 2), // Predictor = horizontal differencing
+                T(339, 3, 1, 2), // SampleFormat = signed int
+                T(33550, 12, 3, 0), // ModelPixelScale
+                T(33922, 12, 6, 0), // ModelTiepoint
+            )
         if (nodata != null) tags += T(42113, 2, nodata.length + 1, 0)
 
         val ifdStart = 8
@@ -50,14 +58,17 @@ class GeoTiffPredictorTest {
         val stripOffset = nodataOffset + nodataBytes.size
 
         val out = ByteArrayOutputStream()
+
         fun putShort(v: Int) {
             out.write(v and 0xFF)
             out.write((v shr 8) and 0xFF)
         }
+
         fun putInt(v: Int) {
             putShort(v and 0xFFFF)
             putShort((v shr 16) and 0xFFFF)
         }
+
         fun putDouble(v: Double) {
             val bits = java.lang.Double.doubleToLongBits(v)
             for (s in 0..7) out.write(((bits shr (8 * s)) and 0xFF).toInt())
@@ -85,8 +96,12 @@ class GeoTiffPredictorTest {
         putDouble(1.0 / 1200.0)
         putDouble(0.0)
         // Tiepoint: (0,0,0) -> lon 41, lat 47.
-        putDouble(0.0); putDouble(0.0); putDouble(0.0)
-        putDouble(41.0); putDouble(47.0); putDouble(0.0)
+        putDouble(0.0)
+        putDouble(0.0)
+        putDouble(0.0)
+        putDouble(41.0)
+        putDouble(47.0)
+        putDouble(0.0)
         for (b in nodataBytes) out.write(b.toInt())
 
         // Strip data, predictor 2: every sample is the difference to its left neighbour.
@@ -105,10 +120,11 @@ class GeoTiffPredictorTest {
 
     @Test
     fun predictor2RestoresSixteenBitSamples() {
-        val samples = arrayOf(
-            shortArrayOf(100, 300, 250, 1000),
-            shortArrayOf(5, 1200, 8, 900),
-        )
+        val samples =
+            arrayOf(
+                shortArrayOf(100, 300, 250, 1000),
+                shortArrayOf(5, 1200, 8, 900),
+            )
         val tile = GeoTiffReader.parse(geoTiff(samples, nodata = null))
         assertNotNull(tile)
         assertEquals(47.0, tile.latTop, 1e-9)
@@ -124,10 +140,11 @@ class GeoTiffPredictorTest {
 
     @Test
     fun asciiNodataTagVoidsCells() {
-        val samples = arrayOf(
-            shortArrayOf(100, 110, 120, 130),
-            shortArrayOf(-32767, -32767, 200, 210),
-        )
+        val samples =
+            arrayOf(
+                shortArrayOf(100, 110, 120, 130),
+                shortArrayOf(-32767, -32767, 200, 210),
+            )
         val tile = GeoTiffReader.parse(geoTiff(samples, nodata = "-32767"))
         assertNotNull(tile)
         assertEquals(-32767.0, tile.nodata, 1e-9)
@@ -144,10 +161,11 @@ class GeoTiffPredictorTest {
     @Test
     fun sentinelHeightsAreVoidEvenWhenTagSaysOtherwise() {
         // hgt-style -32768 inside a tile that declares -32767 must not become a height.
-        val samples = arrayOf(
-            shortArrayOf(50, 60, 70, 80),
-            shortArrayOf(-32768, 65, 75, 85),
-        )
+        val samples =
+            arrayOf(
+                shortArrayOf(50, 60, 70, 80),
+                shortArrayOf(-32768, 65, 75, 85),
+            )
         val tile = GeoTiffReader.parse(geoTiff(samples, nodata = "-32767"))
         assertNotNull(tile)
         assertFalse(tile.valid(1, 0))

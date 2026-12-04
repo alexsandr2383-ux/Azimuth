@@ -23,7 +23,10 @@ import ru.azimut.app.ui.tr
 
 /** Tab strip shared by the two collection screens: tracks (journal) and points. */
 @Composable
-fun CollectionsTabs(current: Screen, onSwitch: (Screen) -> Unit) {
+fun CollectionsTabs(
+    current: Screen,
+    onSwitch: (Screen) -> Unit,
+) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth()) {
             listOf(

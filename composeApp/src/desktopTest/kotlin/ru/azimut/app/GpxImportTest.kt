@@ -17,7 +17,8 @@ import ru.azimut.app.core.storage.SettingsStore
 import ru.azimut.app.core.storage.TrackStore
 
 class GpxImportTest {
-    private val sample = """
+    private val sample =
+        """
         <?xml version="1.0" encoding="UTF-8"?>
         <gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1">
           <wpt lat="44.70000" lon="38.70000"><name>Test point</name></wpt>
@@ -30,7 +31,7 @@ class GpxImportTest {
             </trkseg>
           </trk>
         </gpx>
-    """.trimIndent()
+        """.trimIndent()
 
     @Test
     fun importsTrackAndWaypointWithStableIds() {
@@ -64,27 +65,33 @@ class GpxImportTest {
     fun rejectsNonGpxAndReportsEmptyDocument() {
         assertTrue(GpxImporter.parse("bad.gpx", "hello", "enduro").outcome.failed)
         assertTrue(
-            GpxImporter.parse("empty.gpx", "<gpx version=\"1.1\"></gpx>", "enduro")
-                .outcome.empty
+            GpxImporter
+                .parse("empty.gpx", "<gpx version=\"1.1\"></gpx>", "enduro")
+                .outcome.empty,
         )
     }
 
     @Test
     fun importsTenThousandWaypointsQuickly() {
-        val xml = buildString {
-            append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
-            append("<gpx version=\"1.1\" creator=\"test\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
-            for (i in 0 until 10_000) {
-                val lat = 43.0 + (i % 100) * 0.01
-                val lon = 37.0 + (i / 100) * 0.01
-                append("  <wpt lat=\"").append(lat).append("\" lon=\"").append(lon).append("\">")
-                append("<name>POI ").append(i).append("</name>")
-                append("<desc>natural=spring</desc>")
-                append("<ele>").append(100 + i % 50).append("</ele>")
-                append("</wpt>\n")
+        val xml =
+            buildString {
+                append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+                append("<gpx version=\"1.1\" creator=\"test\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
+                for (i in 0 until 10_000) {
+                    val lat = 43.0 + (i % 100) * 0.01
+                    val lon = 37.0 + (i / 100) * 0.01
+                    append("  <wpt lat=\"")
+                        .append(lat)
+                        .append("\" lon=\"")
+                        .append(lon)
+                        .append("\">")
+                    append("<name>POI ").append(i).append("</name>")
+                    append("<desc>natural=spring</desc>")
+                    append("<ele>").append(100 + i % 50).append("</ele>")
+                    append("</wpt>\n")
+                }
+                append("</gpx>\n")
             }
-            append("</gpx>\n")
-        }
 
         val started = System.currentTimeMillis()
         val result = GpxImporter.parse("poi.gpx", xml, "foot")
@@ -95,7 +102,13 @@ class GpxImportTest {
         assertEquals(10_000, result.waypoints.size)
         assertEquals("POI 0", result.waypoints.first().name)
         assertEquals("natural=spring", result.waypoints.first().description)
-        assertEquals(10_000, result.waypoints.map { it.id }.toSet().size)
+        assertEquals(
+            10_000,
+            result.waypoints
+                .map { it.id }
+                .toSet()
+                .size,
+        )
         assertTrue(elapsed < 5_000, "Importing 10k waypoints took $elapsed ms")
     }
 
@@ -106,16 +119,18 @@ class GpxImportTest {
         System.setProperty("user.home", temp.absolutePath)
         try {
             val store = TrackStore()
-            val track = Track(
-                id = "track-1",
-                name = "Saved ride",
-                profile = "enduro",
-                startedAt = 1_000L,
-                points = listOf(
-                    TrackPoint(lat = 44.7, lon = 38.7, timeMillis = 1_000L),
-                    TrackPoint(lat = 44.71, lon = 38.71, timeMillis = 2_000L),
-                ),
-            )
+            val track =
+                Track(
+                    id = "track-1",
+                    name = "Saved ride",
+                    profile = "enduro",
+                    startedAt = 1_000L,
+                    points =
+                        listOf(
+                            TrackPoint(lat = 44.7, lon = 38.7, timeMillis = 1_000L),
+                            TrackPoint(lat = 44.71, lon = 38.71, timeMillis = 2_000L),
+                        ),
+                )
             store.save(track)
 
             PlatformFiles.writeText("tracks/index.json", "[{\"id\":\"trunc")
@@ -140,16 +155,18 @@ class GpxImportTest {
         val temp = Files.createTempDirectory("azimuth-test").toFile()
         System.setProperty("user.home", temp.absolutePath)
         try {
-            val track = Track(
-                id = "autosave-test",
-                name = "Crash track",
-                profile = "enduro",
-                startedAt = 1_000L,
-                points = listOf(
-                    TrackPoint(lat = 44.7, lon = 38.7, timeMillis = 1_000L),
-                    TrackPoint(lat = 44.71, lon = 38.71, timeMillis = 2_000L),
-                ),
-            )
+            val track =
+                Track(
+                    id = "autosave-test",
+                    name = "Crash track",
+                    profile = "enduro",
+                    startedAt = 1_000L,
+                    points =
+                        listOf(
+                            TrackPoint(lat = 44.7, lon = 38.7, timeMillis = 1_000L),
+                            TrackPoint(lat = 44.71, lon = 38.71, timeMillis = 2_000L),
+                        ),
+                )
             val store = TrackStore()
             store.autosave(track)
             val loaded = store.loadAutosave()

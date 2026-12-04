@@ -29,9 +29,10 @@ class RouteFollower(
 ) {
     private val offRouteM = offRouteMeters
     private val backOnRouteM = offRouteMeters * BACK_ON_RATIO
-    private val cumulative = DoubleArray(line.size).also { acc ->
-        for (i in 1 until line.size) acc[i] = acc[i - 1] + distanceMeters(line[i - 1], line[i])
-    }
+    private val cumulative =
+        DoubleArray(line.size).also { acc ->
+            for (i in 1 until line.size) acc[i] = acc[i - 1] + distanceMeters(line[i - 1], line[i])
+        }
     val totalMeters: Double get() = cumulative.lastOrNull() ?: 0.0
 
     private var doneMeters = 0.0
@@ -50,11 +51,12 @@ class RouteFollower(
             }
         }
         val progress = progress(position)
-        offRoute = when {
-            progress.offRouteMeters > offRouteM -> true
-            progress.offRouteMeters < backOnRouteM -> false
-            else -> offRoute
-        }
+        offRoute =
+            when {
+                progress.offRouteMeters > offRouteM -> true
+                progress.offRouteMeters < backOnRouteM -> false
+                else -> offRoute
+            }
         return progress
     }
 
@@ -98,7 +100,9 @@ class RouteFollower(
         // Local equirectangular projection around the position: accurate enough for metres-scale checks.
         val metersPerDegLat = PI / 180.0 * 6_371_000.0
         val metersPerDegLon = metersPerDegLat * cos(position.lat * PI / 180.0)
+
         fun x(p: GeoPoint) = (p.lon - position.lon) * metersPerDegLon
+
         fun y(p: GeoPoint) = (p.lat - position.lat) * metersPerDegLat
 
         var best = Double.MAX_VALUE
@@ -119,13 +123,14 @@ class RouteFollower(
             val py = ay + t * dy
             val d = sqrt(px * px + py * py)
             val along = cumulative[i - 1] + t * (cumulative[i] - cumulative[i - 1])
-            val better = when {
-                d < best - 0.01 -> true
-                d > best + 0.01 -> false
-                abs(along - preferredAlong) < abs(bestAlong - preferredAlong) - 0.01 -> true
-                abs(along - preferredAlong) > abs(bestAlong - preferredAlong) + 0.01 -> false
-                else -> along > bestAlong
-            }
+            val better =
+                when {
+                    d < best - 0.01 -> true
+                    d > best + 0.01 -> false
+                    abs(along - preferredAlong) < abs(bestAlong - preferredAlong) - 0.01 -> true
+                    abs(along - preferredAlong) > abs(bestAlong - preferredAlong) + 0.01 -> false
+                    else -> along > bestAlong
+                }
             if (better) {
                 best = d
                 bestAlong = along
@@ -136,6 +141,7 @@ class RouteFollower(
 
     companion object {
         const val OFF_ROUTE_M = 50.0
+
         /** Back-on-route hysteresis as a share of the off-route threshold. */
         const val BACK_ON_RATIO = 0.6
         const val FINISH_M = 30.0

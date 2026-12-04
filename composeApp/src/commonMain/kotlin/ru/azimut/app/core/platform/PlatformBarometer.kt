@@ -11,8 +11,11 @@ import kotlinx.coroutines.flow.StateFlow
 expect object PlatformBarometer {
     /** False when the device has no pressure sensor (then altitude stays GPS-only). */
     val available: Boolean
+
     /** Calibrated altitude in metres; null while the sensor is absent or stopped. */
     val altitudeMeters: StateFlow<Double?>
+
     fun start()
+
     fun stop()
 }

@@ -14,7 +14,10 @@ import androidx.compose.ui.unit.sp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-actual fun HoverTooltip(text: String, content: @Composable () -> Unit) {
+actual fun HoverTooltip(
+    text: String,
+    content: @Composable () -> Unit,
+) {
     TooltipArea(
         tooltip = {
             Surface(

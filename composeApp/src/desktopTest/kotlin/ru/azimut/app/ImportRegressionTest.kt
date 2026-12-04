@@ -7,8 +7,8 @@ import ru.azimut.app.core.import.TrackImport
 
 /** gx:Track (Google Earth recordings) must import, and plain Track must keep working. */
 class ImportRegressionTest {
-
-    private val gxKml = """
+    private val gxKml =
+        """
         <?xml version="1.0" encoding="UTF-8"?>
         <kml xmlns="http://www.opengis.net/kml/2.2">
           <Document>
@@ -23,9 +23,10 @@ class ImportRegressionTest {
             </Placemark>
           </Document>
         </kml>
-    """.trimIndent()
+        """.trimIndent()
 
-    private val plainKml = """
+    private val plainKml =
+        """
         <?xml version="1.0" encoding="UTF-8"?>
         <kml xmlns="http://www.opengis.net/kml/2.2">
           <Document>
@@ -35,7 +36,7 @@ class ImportRegressionTest {
             </Placemark>
           </Document>
         </kml>
-    """.trimIndent()
+        """.trimIndent()
 
     @Test
     fun gxTrackImportsWithLonLatOrder() {
@@ -54,6 +55,11 @@ class ImportRegressionTest {
     fun plainLineStringStillImports() {
         val parsed = TrackImport.parse("ride.kml", plainKml, "enduro")
         assertEquals(1, parsed.tracks.size)
-        assertEquals(2, parsed.tracks.single().points.size)
+        assertEquals(
+            2,
+            parsed.tracks
+                .single()
+                .points.size,
+        )
     }
 }

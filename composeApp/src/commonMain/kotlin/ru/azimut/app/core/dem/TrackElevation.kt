@@ -74,7 +74,10 @@ object TrackElevation {
      * Samples heights for every point: prefers the recorded GPS altitude? No — the DEM
      * is the reference here; the recorded altitude is used as fallback when DEM has no tile.
      */
-    fun analyze(points: List<TrackPoint>, dem: DemStore): ElevationProfile {
+    fun analyze(
+        points: List<TrackPoint>,
+        dem: DemStore,
+    ): ElevationProfile {
         // Single-point GPS altitude spikes are the norm, not the exception: smooth the
         // derived series before min/max, ascend/descend and the elevation chart.
         val heights = medianFilter(points.map { point -> dem.heightAt(point.lat, point.lon) ?: point.altitude })
@@ -111,10 +114,11 @@ object TrackElevation {
             if (heights[i] == null) continue
             // A recording gap is not a slope: skip the bridge between segments.
             if (lastKnown >= 0 && !points[i].segStart) {
-                val dx = distanceMeters(
-                    GeoPoint(points[lastKnown].lat, points[lastKnown].lon),
-                    GeoPoint(points[i].lat, points[i].lon),
-                )
+                val dx =
+                    distanceMeters(
+                        GeoPoint(points[lastKnown].lat, points[lastKnown].lon),
+                        GeoPoint(points[i].lat, points[i].lon),
+                    )
                 if (dx >= MIN_SECTION_M) {
                     val dh = heights[i]!! - heights[lastKnown]!!
                     val grade = abs(dh) / dx * 100.0
@@ -141,5 +145,8 @@ object TrackElevation {
         )
     }
 
-    fun analyze(track: Track, dem: DemStore): ElevationProfile = analyze(track.points, dem)
+    fun analyze(
+        track: Track,
+        dem: DemStore,
+    ): ElevationProfile = analyze(track.points, dem)
 }

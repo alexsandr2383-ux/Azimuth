@@ -10,7 +10,12 @@ import kotlin.test.assertTrue
 
 class NmeaTest {
     private fun withChecksum(body: String): String =
-        "$" + body + "*" + body.fold(0) { acc, c -> acc xor c.code }.toString(16).uppercase().padStart(2, '0')
+        "$" + body + "*" +
+            body
+                .fold(0) { acc, c -> acc xor c.code }
+                .toString(16)
+                .uppercase()
+                .padStart(2, '0')
 
     @Test
     fun parsesRmcWithGgaAltitudeAndHdop() {

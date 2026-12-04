@@ -1,0 +1,50 @@
+build:
+  maxIssues: 0
+
+# The codebase predates static analysis: start with rules that catch real defects and skip the
+# size/complexity family until MapScreen.kt is split into smaller files (see NEXT-SESSION.md).
+complexity:
+  active: false
+
+naming:
+  active: true
+  FunctionNaming:
+    active: false
+  TopLevelPropertyNaming:
+    active: false
+  MatchingDeclarationName:
+    active: false
+
+style:
+  active: true
+  MaxLineLength:
+    # Line length is not enforced: the codebase has long literals and Compose calls that are
+    # clearer on one line. ktlint handles wrapping of parameters and operators instead.
+    active: false
+  MagicNumber:
+    active: false
+  UnusedPrivateMember:
+    active: true
+  ReturnCount:
+    active: false
+  ThrowsCount:
+    active: false
+  LoopWithTooManyJumpStatements:
+    active: false
+  ForbiddenComment:
+    active: false
+  WildcardImport:
+    active: true
+
+exceptions:
+  active: true
+  TooGenericExceptionCaught:
+    active: false
+  SwallowedException:
+    active: false
+
+performance:
+  active: true
+
+potential-bugs:
+  active: true

@@ -7,7 +7,10 @@ import ru.azimut.app.core.storage.SettingsStore
 
 /** Start/stop recording from any entry point (map button, tray, hotkey). */
 object RecordingControl {
-    fun start(settings: AppSettings, continueFrom: Track? = null) {
+    fun start(
+        settings: AppSettings,
+        continueFrom: Track? = null,
+    ) {
         TrackRecorder.configure(settings.recordingIntervalSec, settings.batterySaver, settings.skipStops)
         PlatformLocation.applySettings(
             settings.recordingIntervalSec,

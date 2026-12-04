@@ -7,22 +7,23 @@ actual object ZipKml {
     /** A KMZ is untrusted input: cap the uncompressed KML so a zip bomb cannot OOM the app. */
     private const val MAX_KML_BYTES = 64L * 1024 * 1024
 
-    actual fun extract(bytes: ByteArray): String? = runCatching {
-        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
-            var fallback: String? = null
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                val name = entry.name.lowercase()
-                if (!entry.isDirectory && name.endsWith(".kml")) {
-                    val text = readCapped(zip)?.toString(Charsets.UTF_8) ?: return null
-                    if (name.endsWith("doc.kml")) return text
-                    if (fallback == null) fallback = text
+    actual fun extract(bytes: ByteArray): String? =
+        runCatching {
+            ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+                var fallback: String? = null
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    val name = entry.name.lowercase()
+                    if (!entry.isDirectory && name.endsWith(".kml")) {
+                        val text = readCapped(zip)?.toString(Charsets.UTF_8) ?: return null
+                        if (name.endsWith("doc.kml")) return text
+                        if (fallback == null) fallback = text
+                    }
+                    zip.closeEntry()
                 }
-                zip.closeEntry()
+                fallback
             }
-            fallback
-        }
-    }.getOrNull()
+        }.getOrNull()
 
     private fun readCapped(zip: ZipInputStream): ByteArray? {
         val out = java.io.ByteArrayOutputStream()
@@ -38,23 +39,31 @@ actual object ZipKml {
         return out.toByteArray()
     }
 
-    actual fun entries(bytes: ByteArray, maxTotalBytes: Long, onlyExtensions: Set<String>): Map<String, ByteArray> = runCatching {
-        val out = LinkedHashMap<String, ByteArray>()
-        var total = 0L
-        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                if (!entry.isDirectory) {
-                    val wanted = onlyExtensions.isEmpty() || onlyExtensions.any { entry.name.lowercase().endsWith(".$it") }
-                    if (!wanted) { zip.closeEntry(); continue }
-                    val data = readCapped(zip) ?: return emptyMap()
-                    total += data.size
-                    if (total > maxTotalBytes) return emptyMap()
-                    out[entry.name] = data
+    actual fun entries(
+        bytes: ByteArray,
+        maxTotalBytes: Long,
+        onlyExtensions: Set<String>,
+    ): Map<String, ByteArray> =
+        runCatching {
+            val out = LinkedHashMap<String, ByteArray>()
+            var total = 0L
+            ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    if (!entry.isDirectory) {
+                        val wanted = onlyExtensions.isEmpty() || onlyExtensions.any { entry.name.lowercase().endsWith(".$it") }
+                        if (!wanted) {
+                            zip.closeEntry()
+                            continue
+                        }
+                        val data = readCapped(zip) ?: return emptyMap()
+                        total += data.size
+                        if (total > maxTotalBytes) return emptyMap()
+                        out[entry.name] = data
+                    }
+                    zip.closeEntry()
                 }
-                zip.closeEntry()
             }
-        }
-        out
-    }.getOrDefault(emptyMap())
+            out
+        }.getOrDefault(emptyMap())
 }

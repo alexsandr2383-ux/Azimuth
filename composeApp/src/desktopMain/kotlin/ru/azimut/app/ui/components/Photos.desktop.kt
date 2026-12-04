@@ -24,10 +24,14 @@ import kotlin.math.roundToInt
 
 private fun photoFile(fileName: String) = File(PlatformFiles.navDataRoot(), "$PHOTOS_DIR/$fileName")
 
-actual fun loadPhoto(fileName: String, maxSize: Int): ImageBitmap? = runCatching {
-    val image = ImageIO.read(photoFile(fileName)) ?: return null
-    scaled(image, maxSize).toComposeImageBitmap()
-}.getOrNull()
+actual fun loadPhoto(
+    fileName: String,
+    maxSize: Int,
+): ImageBitmap? =
+    runCatching {
+        val image = ImageIO.read(photoFile(fileName)) ?: return null
+        scaled(image, maxSize).toComposeImageBitmap()
+    }.getOrNull()
 
 @Composable
 actual fun rememberPhotoCapture(
@@ -42,11 +46,12 @@ actual fun rememberPhotoCapture(
     return remember {
         PhotoCapture(
             pick = {
-                val chooser = JFileChooser().apply {
-                    dialogTitle = "Фото / Photo"
-                    isMultiSelectionEnabled = true
-                    fileFilter = FileNameExtensionFilter("Images (jpg, png)", "jpg", "jpeg", "png", "bmp", "gif")
-                }
+                val chooser =
+                    JFileChooser().apply {
+                        dialogTitle = "Фото / Photo"
+                        isMultiSelectionEnabled = true
+                        fileFilter = FileNameExtensionFilter("Images (jpg, png)", "jpg", "jpeg", "png", "bmp", "gif")
+                    }
                 if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
                     val files = chooser.selectedFiles.toList()
                     scope.launch {
@@ -64,20 +69,26 @@ actual fun rememberPhotoCapture(
 }
 
 /** Returns the stored name plus the EXIF GPS of the original (rescaling drops it). */
-private fun savePhoto(source: File, quality: String): Pair<String, Pair<Double, Double>?> {
+private fun savePhoto(
+    source: File,
+    quality: String,
+): Pair<String, Pair<Double, Double>?> {
     val (maxSide, jpegQuality) = photoLimits(quality)
     val image = ImageIO.read(source) ?: error("Not an image: $source")
-    val geo = ru.azimut.app.core.model.extractExifGeo(source.readBytes())
+    val geo =
+        ru.azimut.app.core.model
+            .extractExifGeo(source.readBytes())
     val name = newPhotoFileName()
     val target = photoFile(name).apply { parentFile.mkdirs() }
     val writer = ImageIO.getImageWritersByFormatName("jpg").next()
     try {
         ImageIO.createImageOutputStream(target).use { output ->
             writer.output = output
-            val params = writer.defaultWriteParam.apply {
-                compressionMode = ImageWriteParam.MODE_EXPLICIT
-                compressionQuality = jpegQuality / 100f
-            }
+            val params =
+                writer.defaultWriteParam.apply {
+                    compressionMode = ImageWriteParam.MODE_EXPLICIT
+                    compressionQuality = jpegQuality / 100f
+                }
             writer.write(null, IIOImage(scaled(image, maxSide), null, null), params)
         }
     } finally {
@@ -87,7 +98,10 @@ private fun savePhoto(source: File, quality: String): Pair<String, Pair<Double, 
 }
 
 /** Fits into [maxSide] and flattens to RGB on white (JPEG has no alpha). */
-private fun scaled(image: BufferedImage, maxSide: Int): BufferedImage {
+private fun scaled(
+    image: BufferedImage,
+    maxSide: Int,
+): BufferedImage {
     val longest = max(image.width, image.height)
     val factor = if (longest > maxSide) maxSide.toDouble() / longest else 1.0
     val width = (image.width * factor).roundToInt().coerceAtLeast(1)

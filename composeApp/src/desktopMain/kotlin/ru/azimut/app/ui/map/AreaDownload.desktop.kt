@@ -47,23 +47,34 @@ internal enum class SelectionShape { RECT, LASSO }
 internal sealed class DownloadShape {
     abstract val outline: List<GeoPoint>
 
-    data class Polygon(val points: List<GeoPoint>) : DownloadShape() {
+    data class Polygon(
+        val points: List<GeoPoint>,
+    ) : DownloadShape() {
         override val outline get() = points
     }
 
-    data class Corridor(val line: List<GeoPoint>, val radiusMeters: Double, val name: String) : DownloadShape() {
+    data class Corridor(
+        val line: List<GeoPoint>,
+        val radiusMeters: Double,
+        val name: String,
+    ) : DownloadShape() {
         override val outline get() = line
     }
 
-    fun tiles(z: Int, limit: Long): Set<Long>? = when (this) {
-        is Polygon -> tilesInPolygon(points, z, limit)
-        is Corridor -> tilesAlongLine(line, radiusMeters, z, limit)
-    }
+    fun tiles(
+        z: Int,
+        limit: Long,
+    ): Set<Long>? =
+        when (this) {
+            is Polygon -> tilesInPolygon(points, z, limit)
+            is Corridor -> tilesAlongLine(line, radiusMeters, z, limit)
+        }
 
-    fun areaKm2(): Double = when (this) {
-        is Polygon -> polygonAreaKm2(points)
-        is Corridor -> lineLengthMeters(line) * 2 * radiusMeters / 1e6
-    }
+    fun areaKm2(): Double =
+        when (this) {
+            is Polygon -> polygonAreaKm2(points)
+            is Corridor -> lineLengthMeters(line) * 2 * radiusMeters / 1e6
+        }
 }
 
 /** Lowest zoom fetched for an area: a cheap overview so the offline map can be zoomed out. */
@@ -90,17 +101,26 @@ internal data class AreaPlan(
  * Tiles of zoom [z] that touch [polygon]: tiles whose centre lies inside (scanline)
  * plus every tile crossed by the outline. Returns null once more than [limit] tiles are found.
  */
-internal fun tilesInPolygon(polygon: List<GeoPoint>, z: Int, limit: Long): Set<Long>? {
+internal fun tilesInPolygon(
+    polygon: List<GeoPoint>,
+    z: Int,
+    limit: Long,
+): Set<Long>? {
     if (polygon.size < 3) return emptySet()
     val n = 2.0.pow(z)
     val maxIndex = (1 shl z) - 1
     val xs = polygon.map { (it.lon + 180.0) / 360.0 * n }
-    val ys = polygon.map {
-        val lat = it.lat.coerceIn(-85.05112878, 85.05112878) * PI / 180.0
-        (1.0 - ln(tan(lat) + 1.0 / cos(lat)) / PI) / 2.0 * n
-    }
+    val ys =
+        polygon.map {
+            val lat = it.lat.coerceIn(-85.05112878, 85.05112878) * PI / 180.0
+            (1.0 - ln(tan(lat) + 1.0 / cos(lat)) / PI) / 2.0 * n
+        }
     val result = HashSet<Long>()
-    fun add(x: Int, y: Int): Boolean {
+
+    fun add(
+        x: Int,
+        y: Int,
+    ): Boolean {
         if (x !in 0..maxIndex || y !in 0..maxIndex) return true
         result += x.toLong() shl 32 or y.toLong()
         return result.size <= limit
@@ -143,17 +163,29 @@ internal fun tilesInPolygon(polygon: List<GeoPoint>, z: Int, limit: Long): Set<L
  * Tiles of zoom [z] within about [radiusMeters] of the polyline [line]
  * (square stamps along the densified line). Null once more than [limit] tiles are found.
  */
-internal fun tilesAlongLine(line: List<GeoPoint>, radiusMeters: Double, z: Int, limit: Long): Set<Long>? {
+internal fun tilesAlongLine(
+    line: List<GeoPoint>,
+    radiusMeters: Double,
+    z: Int,
+    limit: Long,
+): Set<Long>? {
     if (line.isEmpty()) return emptySet()
     val n = 2.0.pow(z)
     val maxIndex = (1 shl z) - 1
+
     fun tx(p: GeoPoint) = (p.lon + 180.0) / 360.0 * n
+
     fun ty(p: GeoPoint): Double {
         val lat = p.lat.coerceIn(-85.05112878, 85.05112878) * PI / 180.0
         return (1.0 - ln(tan(lat) + 1.0 / cos(lat)) / PI) / 2.0 * n
     }
     val result = HashSet<Long>()
-    fun stamp(x: Double, y: Double, lat: Double): Boolean {
+
+    fun stamp(
+        x: Double,
+        y: Double,
+        lat: Double,
+    ): Boolean {
         val tileMeters = 40_075_016.686 * cos(lat * PI / 180.0) / n
         val r = radiusMeters / tileMeters
         for (col in floor(x - r).toInt()..floor(x + r).toInt()) {
@@ -185,17 +217,26 @@ internal fun tilesAlongLine(line: List<GeoPoint>, radiusMeters: Double, z: Int, 
 }
 
 internal fun lineLengthMeters(line: List<GeoPoint>): Double =
-    line.zipWithNext { a, b -> ru.azimut.app.core.model.distanceMeters(a, b) }.sum()
+    line
+        .zipWithNext { a, b ->
+            ru.azimut.app.core.model
+                .distanceMeters(a, b)
+        }.sum()
 
-internal fun planArea(shape: DownloadShape, options: AreaOptions, baseLayer: String): AreaPlan {
-    val specs = buildList {
-        if (options.map) for (z in AREA_MIN_ZOOM..options.mapMaxZoom) add(baseLayer to z)
-        if (options.satellite) {
-            for (z in AREA_MIN_ZOOM..options.satelliteMaxZoom) add("satellite_hd" to z)
-            // Place names drawn over the satellite layer exist up to z16.
-            for (z in AREA_MIN_ZOOM..min(16, options.satelliteMaxZoom)) add("places" to z)
+internal fun planArea(
+    shape: DownloadShape,
+    options: AreaOptions,
+    baseLayer: String,
+): AreaPlan {
+    val specs =
+        buildList {
+            if (options.map) for (z in AREA_MIN_ZOOM..options.mapMaxZoom) add(baseLayer to z)
+            if (options.satellite) {
+                for (z in AREA_MIN_ZOOM..options.satelliteMaxZoom) add("satellite_hd" to z)
+                // Place names drawn over the satellite layer exist up to z16.
+                for (z in AREA_MIN_ZOOM..min(16, options.satelliteMaxZoom)) add("places" to z)
+            }
         }
-    }
     val jobs = ArrayList<Pair<String, TileKey>>()
     var total = 0L
     var tooLarge = false
@@ -236,17 +277,22 @@ internal fun segmentFile(name: String) = File(PlatformFiles.navDataRoot(), "${Ro
  * Downloads one BRouter segment from brouter.de into NavData/routing/segments4.
  * [progress] gets 0..1; returns false on failure or when [cancelled].
  */
-internal fun downloadSegment(name: String, progress: (Float) -> Unit, cancelled: () -> Boolean): Boolean {
+internal fun downloadSegment(
+    name: String,
+    progress: (Float) -> Unit,
+    cancelled: () -> Boolean,
+): Boolean {
     val target = segmentFile(name)
     val tmp = File(target.parentFile, "$name.part")
     target.parentFile.mkdirs()
     var connection: HttpURLConnection? = null
     return try {
-        connection = (URI("https://brouter.de/brouter/segments4/$name").toURL().openConnection() as HttpURLConnection).apply {
-            connectTimeout = 20_000
-            readTimeout = 60_000
-            setRequestProperty("User-Agent", "Azimuth/0.1 (personal offline navigation)")
-        }
+        connection =
+            (URI("https://brouter.de/brouter/segments4/$name").toURL().openConnection() as HttpURLConnection).apply {
+                connectTimeout = 20_000
+                readTimeout = 60_000
+                setRequestProperty("User-Agent", "Azimuth/0.1 (personal offline navigation)")
+            }
         if (connection.responseCode !in 200..299) return false
         val total = connection.contentLengthLong
         var done = 0L
@@ -263,7 +309,8 @@ internal fun downloadSegment(name: String, progress: (Float) -> Unit, cancelled:
                 }
             }
         }
-        java.nio.file.Files.move(tmp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        java.nio.file.Files
+            .move(tmp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
         true
     } catch (_: Exception) {
         false
@@ -317,8 +364,11 @@ internal fun AreaDownloadDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                if (corridor) tr("Карты вдоль маршрута", "Maps along the route")
-                else tr("Что загрузить для этого участка?", "What to download for this area?")
+                if (corridor) {
+                    tr("Карты вдоль маршрута", "Maps along the route")
+                } else {
+                    tr("Что загрузить для этого участка?", "What to download for this area?")
+                },
             )
         },
         text = {
@@ -384,10 +434,11 @@ internal fun AreaDownloadDialog(
                 Text(
                     when {
                         currentPlan == null -> tr("Подсчёт…", "Counting…")
-                        currentPlan.tooLarge -> tr(
-                            "Слишком много тайлов (> $MAX_AREA_DOWNLOAD_TILES). Уменьшите зум или участок.",
-                            "Too many tiles (> $MAX_AREA_DOWNLOAD_TILES). Lower the zoom or the area.",
-                        )
+                        currentPlan.tooLarge ->
+                            tr(
+                                "Слишком много тайлов (> $MAX_AREA_DOWNLOAD_TILES). Уменьшите зум или участок.",
+                                "Too many tiles (> $MAX_AREA_DOWNLOAD_TILES). Lower the zoom or the area.",
+                            )
                         else -> tr("Тайлов: ", "Tiles: ") + "${currentPlan.tileCount} (≈ ${formatDownloadSize(currentPlan.tileCount)})"
                     },
                     color = if (currentPlan?.tooLarge == true) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
@@ -398,8 +449,10 @@ internal fun AreaDownloadDialog(
         confirmButton = {
             val currentPlan = plan
             TextButton(
-                enabled = currentPlan != null && !currentPlan.tooLarge &&
-                    (currentPlan.jobs.isNotEmpty() || missing.isNotEmpty()),
+                enabled =
+                    currentPlan != null &&
+                        !currentPlan.tooLarge &&
+                        (currentPlan.jobs.isNotEmpty() || missing.isNotEmpty()),
                 onClick = { if (currentPlan != null) onStart(currentPlan.copy(segments = missing), options, shape) },
             ) { Text(tr("Загрузить", "Download")) }
         },
@@ -408,7 +461,12 @@ internal fun AreaDownloadDialog(
 }
 
 @Composable
-private fun CheckRow(checked: Boolean, enabled: Boolean, label: String, onChange: (Boolean) -> Unit) {
+private fun CheckRow(
+    checked: Boolean,
+    enabled: Boolean,
+    label: String,
+    onChange: (Boolean) -> Unit,
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = checked && enabled, onCheckedChange = onChange, enabled = enabled)
         Text(label)
@@ -416,7 +474,12 @@ private fun CheckRow(checked: Boolean, enabled: Boolean, label: String, onChange
 }
 
 @Composable
-private fun ZoomChips(label: String, zooms: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
+private fun ZoomChips(
+    label: String,
+    zooms: List<Int>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(64.dp))
         zooms.forEach { z ->

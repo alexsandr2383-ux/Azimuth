@@ -3,7 +3,6 @@ package ru.azimut.app.core.dem
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -36,7 +35,12 @@ object DemShade {
     private val cache = LinkedHashMap<String, HillshadeTile>()
 
     /** Shade for the tile covering [lat]/[lon]; null when the DEM has no tile there. */
-    fun tileFor(dem: DemStore, lat: Double, lon: Double, opacity: Float = 0.35f): HillshadeTile? {
+    fun tileFor(
+        dem: DemStore,
+        lat: Double,
+        lon: Double,
+        opacity: Float = 0.35f,
+    ): HillshadeTile? {
         val name = DemIndex.tileOf(lat, lon)
         cache[name]?.let { return it }
         val shaded = render(dem, name, opacity) ?: return null
@@ -52,7 +56,11 @@ object DemShade {
     }
 
     /** Renders one 1° tile by sampling the DEM store on a regular grid. */
-    fun render(dem: DemStore, tileName: String, opacity: Float): HillshadeTile? {
+    fun render(
+        dem: DemStore,
+        tileName: String,
+        opacity: Float,
+    ): HillshadeTile? {
         val bounds = DemIndex.tileBounds(tileName) ?: return null
         // SW-corner label: the rendered band spans [lat, lat+1), so the top edge is lat+1.
         val latTop = bounds.first.toDouble() + 1.0
@@ -94,25 +102,28 @@ object DemShade {
                 val west = row[(c - 1).coerceAtLeast(0)]
                 val east = row[(c + 1).coerceAtMost(GRID - 1)]
                 // Neighbour cells may be void (NaN): treat them as the current height (flat edge).
-                val dzDx = ((if (east.isNaN()) h else east) - (if (west.isNaN()) h else west)) /
-                    (2.0 * cellMeters)
+                val dzDx =
+                    ((if (east.isNaN()) h else east) - (if (west.isNaN()) h else west)) /
+                        (2.0 * cellMeters)
                 val hN = if (north[c].isNaN()) h else north[c]
                 val hS = if (south[c].isNaN()) h else south[c]
                 val dzDy = (hN - hS) / (2.0 * cellMeters) // north positive
                 val slope = atan2(sqrt(dzDx * dzDx + dzDy * dzDy), 1.0)
                 val aspect = atan2(dzDx, dzDy) // 0 = facing north
-                val shade = cos(zenith) * cos(slope) +
-                    sin(zenith) * sin(slope) * cos(sunAz - aspect)
+                val shade =
+                    cos(zenith) * cos(slope) +
+                        sin(zenith) * sin(slope) * cos(sunAz - aspect)
                 val normalized = shade.coerceIn(0.0, 2.0) / 2.0
                 val alpha = (opacity * 255).toInt()
                 val gray = (255 * normalized).toInt().coerceIn(0, 255)
                 // Lit slopes brighten (white overlay), shadows darken (black overlay).
-                pixels[r * GRID + c] = if (normalized >= 0.5) {
-                    (alpha shl 24) or (gray shl 16) or (gray shl 8) or gray
-                } else {
-                    val inv = 255 - gray
-                    (alpha shl 24) or (inv shl 16) or (inv shl 8) or inv
-                }
+                pixels[r * GRID + c] =
+                    if (normalized >= 0.5) {
+                        (alpha shl 24) or (gray shl 16) or (gray shl 8) or gray
+                    } else {
+                        val inv = 255 - gray
+                        (alpha shl 24) or (inv shl 16) or (inv shl 8) or inv
+                    }
             }
         }
         return HillshadeTile(

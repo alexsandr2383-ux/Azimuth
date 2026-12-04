@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.StateFlow
 expect object PlatformHeading {
     val available: Boolean
     val heading: StateFlow<Float?>
+
     fun start(smoothing: Boolean)
+
     fun stop()
 }

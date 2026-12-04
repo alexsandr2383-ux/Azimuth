@@ -415,10 +415,12 @@ fun HelpScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun HelpSection(title: String, body: String) {
+private fun HelpSection(
+    title: String,
+    body: String,
+) {
     Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
     Spacer(Modifier.height(6.dp))
     Text(body, style = MaterialTheme.typography.bodyMedium)
     Spacer(Modifier.height(18.dp))
 }
-

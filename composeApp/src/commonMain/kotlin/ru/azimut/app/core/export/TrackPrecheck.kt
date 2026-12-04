@@ -35,14 +35,16 @@ object TrackPrecheckEngine {
         val demAvailable = dem.hasAnyTiles()
         val watch = ProtectedWatch(zones)
         val sampleStep = (track.points.size / 400).coerceAtLeast(1)
-        val zoneHits = watch.onRoute(
-            track.points.map { GeoPoint(it.lat, it.lon) },
-            sampleEveryNth = sampleStep,
-        ).map { hit ->
-            val access = hit.polygon.access
-            val name = hit.polygon.name.ifBlank { "OOPT" }
-            if (access.isNotBlank()) "$name ($access)" else name
-        }.distinct()
+        val zoneHits =
+            watch
+                .onRoute(
+                    track.points.map { GeoPoint(it.lat, it.lon) },
+                    sampleEveryNth = sampleStep,
+                ).map { hit ->
+                    val access = hit.polygon.access
+                    val name = hit.polygon.name.ifBlank { "OOPT" }
+                    if (access.isNotBlank()) "$name ($access)" else name
+                }.distinct()
         // Fords come from the router's OSM edge tags: a planned route has that data
         // (possibly zero fords), while a recorded/imported track honestly has none.
         val fordDataAvailable = track.kind == KIND_ROUTE || track.fordCount > 0
@@ -58,6 +60,7 @@ object TrackPrecheckEngine {
     }
 }
 
-private fun DemStore.hasAnyTiles(): Boolean = PlatformFiles.listFiles("dem").any { f ->
-    f.endsWith(".hgt", true) || f.endsWith(".tif", true) || f.endsWith(".tiff", true)
-}
+private fun DemStore.hasAnyTiles(): Boolean =
+    PlatformFiles.listFiles("dem").any { f ->
+        f.endsWith(".hgt", true) || f.endsWith(".tif", true) || f.endsWith(".tiff", true)
+    }

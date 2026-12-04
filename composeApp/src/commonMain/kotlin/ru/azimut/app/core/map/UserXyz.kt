@@ -28,21 +28,29 @@ object UserXyz {
     const val DIR = "xyz"
     private const val STATE = "xyz/xyz.json"
     const val PREFIX = "xyz:"
-    private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
+    private val json =
+        Json {
+            ignoreUnknownKeys = true
+            prettyPrint = true
+        }
 
     private val _sources = MutableStateFlow<List<XyzSource>>(emptyList())
     val sourcesFlow: StateFlow<List<XyzSource>> get() = _sources
     var sources: List<XyzSource>
         get() = _sources.value
-        private set(v) { _sources.value = v }
+        private set(v) {
+            _sources.value = v
+        }
 
     fun refresh() {
-        val text = PlatformFiles.readText(STATE) ?: run {
-            sources = emptyList()
-            return
-        }
-        sources = runCatching { json.decodeFromString<List<XyzSource>>(text.removePrefix("\uFEFF")) }
-            .getOrDefault(emptyList())
+        val text =
+            PlatformFiles.readText(STATE) ?: run {
+                sources = emptyList()
+                return
+            }
+        sources =
+            runCatching { json.decodeFromString<List<XyzSource>>(text.removePrefix("\uFEFF")) }
+                .getOrDefault(emptyList())
     }
 
     fun save(source: XyzSource) {
@@ -57,18 +65,19 @@ object UserXyz {
     }
 
     /** Exposed as extra base styles, so they appear in the layers menu. */
-    fun asStyles(): List<MapStyle> = sources.map { src ->
-        MapStyle(
-            id = PREFIX + src.id,
-            titleRu = src.name,
-            titleEn = src.name,
-            tileUrl = src.urlTemplate,
-            cacheLayer = "xyz_${src.id}",
-            maxZoom = src.maxZoom,
-            androidMaxZoom = src.maxZoom,
-            attribution = src.attribution.ifBlank { src.name },
-            minTileBytes = 1,
-            bulkDownload = false,
-        )
-    }
+    fun asStyles(): List<MapStyle> =
+        sources.map { src ->
+            MapStyle(
+                id = PREFIX + src.id,
+                titleRu = src.name,
+                titleEn = src.name,
+                tileUrl = src.urlTemplate,
+                cacheLayer = "xyz_${src.id}",
+                maxZoom = src.maxZoom,
+                androidMaxZoom = src.maxZoom,
+                attribution = src.attribution.ifBlank { src.name },
+                minTileBytes = 1,
+                bulkDownload = false,
+            )
+        }
 }

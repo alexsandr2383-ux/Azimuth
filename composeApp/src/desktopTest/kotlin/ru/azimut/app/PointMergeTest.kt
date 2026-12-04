@@ -11,9 +11,13 @@ import kotlin.test.assertTrue
  * every run: the desktop database once grew to 1.2 million records for this reason.
  */
 class PointMergeTest {
-
-    private fun point(id: String, name: String, lat: Double, lon: Double, category: String = "water") =
-        Waypoint(id = id, name = name, description = "", lat = lat, lon = lon, category = category)
+    private fun point(
+        id: String,
+        name: String,
+        lat: Double,
+        lon: Double,
+        category: String = "water",
+    ) = Waypoint(id = id, name = name, description = "", lat = lat, lon = lon, category = category)
 
     @Test
     fun sameContentWithDifferentIdsIsMerged() {
@@ -36,10 +40,11 @@ class PointMergeTest {
     @Test
     fun differentNameOrCategoryStaysSeparate() {
         val existing = listOf(point("a-1", "Родник", 44.1, 39.2))
-        val other = listOf(
-            point("b-1", "Родник 2", 44.1, 39.2),
-            point("c-1", "Родник", 44.1, 39.2, category = "sight"),
-        )
+        val other =
+            listOf(
+                point("b-1", "Родник 2", 44.1, 39.2),
+                point("c-1", "Родник", 44.1, 39.2, category = "sight"),
+            )
         assertEquals(3, PointMerge.merge(existing, other).size)
     }
 

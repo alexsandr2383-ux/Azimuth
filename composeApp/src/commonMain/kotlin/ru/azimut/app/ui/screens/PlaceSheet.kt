@@ -1,9 +1,7 @@
 package ru.azimut.app.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -64,7 +62,11 @@ internal fun PlaceSheet(
     onDeletePoint: (Waypoint) -> Unit,
     onAddPoint: (GeoPoint) -> Unit,
 ) {
-    fun act(block: () -> Unit): () -> Unit = { block(); onDismiss() }
+    fun act(block: () -> Unit): () -> Unit =
+        {
+            block()
+            onDismiss()
+        }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

@@ -13,10 +13,12 @@ import kotlin.test.assertTrue
  * spikes: a -84 m reading inside a 300 m profile used to add ~400 m both ways.
  */
 class ElevationSpikeTest {
-
     /** No DEM tile here, so the recorded GPS altitude is used as the fallback source. */
     private object NoDem : DemStore() {
-        override fun heightAt(lat: Double, lon: Double): Double? = null
+        override fun heightAt(
+            lat: Double,
+            lon: Double,
+        ): Double? = null
     }
 
     private fun track(altitudes: List<Double?>): List<TrackPoint> =
@@ -25,8 +27,11 @@ class ElevationSpikeTest {
         }
 
     /** Evenly spaced heights from [from] to [to]; a smooth, noise-free series. */
-    private fun ramp(from: Double, to: Double, points: Int): MutableList<Double> =
-        MutableList(points) { from + (to - from) * it / (points - 1) }
+    private fun ramp(
+        from: Double,
+        to: Double,
+        points: Int,
+    ): MutableList<Double> = MutableList(points) { from + (to - from) * it / (points - 1) }
 
     @Test
     fun singleSpikeIsNotSummedAsGainAndLoss() {

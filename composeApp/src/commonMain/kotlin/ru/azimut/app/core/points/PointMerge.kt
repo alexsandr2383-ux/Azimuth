@@ -11,8 +11,10 @@ import ru.azimut.app.core.model.Waypoint
  * older ones with the same id, so repeated imports refresh the data instead of cloning it.
  */
 object PointMerge {
-
-    fun merge(existing: List<Waypoint>, incoming: List<Waypoint>): List<Waypoint> {
+    fun merge(
+        existing: List<Waypoint>,
+        incoming: List<Waypoint>,
+    ): List<Waypoint> {
         if (incoming.isEmpty()) return existing
         val incomingIds = incoming.mapTo(HashSet()) { it.id }
         val incomingKeys = incoming.mapTo(HashSet()) { key(it) }

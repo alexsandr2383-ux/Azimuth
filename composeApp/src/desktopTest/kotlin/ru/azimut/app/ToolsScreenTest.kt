@@ -9,7 +9,6 @@ import kotlin.test.assertEquals
  * \ / : * ? " < > | in names, and two tracks may be called the same.
  */
 class ToolsScreenTest {
-
     @Test
     fun trackFileNameSanitizesWindowsForbiddenCharacters() {
         assertEquals("a_b_c.gpx", trackFileName("a/b:c"))

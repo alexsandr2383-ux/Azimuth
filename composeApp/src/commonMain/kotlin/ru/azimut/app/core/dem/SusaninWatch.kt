@@ -1,7 +1,6 @@
 package ru.azimut.app.core.dem
 
 import kotlinx.datetime.Clock
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import ru.azimut.app.core.astro.SunState
@@ -14,10 +13,16 @@ import ru.azimut.app.core.astro.TerrainSunTimes
  * height grids carry no water-crossing attribute, so there is nothing honest to add
  * on top of the router's fordCount, which is surfaced elsewhere.
  */
-class SusaninWatch(private val dem: DemStore) {
+class SusaninWatch(
+    private val dem: DemStore,
+) {
     enum class Kind { SUNSET_SOON, DEAD_END_VALLEY }
 
-    data class Warning(val kind: Kind, val messageRu: String, val messageEn: String)
+    data class Warning(
+        val kind: Kind,
+        val messageRu: String,
+        val messageEn: String,
+    )
 
     private val active = mutableSetOf<Kind>()
     var lastWarning: Warning? = null
@@ -48,19 +53,29 @@ class SusaninWatch(private val dem: DemStore) {
         }
     }
 
-    private fun checkSunset(lat: Double, lon: Double, timeZone: TimeZone, nowMillis: Long): Warning? {
-        val date = kotlinx.datetime.Instant.fromEpochMilliseconds(nowMillis)
-            .toLocalDateTime(timeZone).date
-        val daylight = runCatching {
-            TerrainSunTimes.forDate(date, lat, lon, timeZone, dem)
-        }.getOrNull() ?: return null
+    private fun checkSunset(
+        lat: Double,
+        lon: Double,
+        timeZone: TimeZone,
+        nowMillis: Long,
+    ): Warning? {
+        val date =
+            kotlinx.datetime.Instant
+                .fromEpochMilliseconds(nowMillis)
+                .toLocalDateTime(timeZone)
+                .date
+        val daylight =
+            runCatching {
+                TerrainSunTimes.forDate(date, lat, lon, timeZone, dem)
+            }.getOrNull() ?: return null
         if (daylight.nominal.state != SunState.NORMAL) return clear(Kind.SUNSET_SOON)
         val sunset = daylight.effective.sunset ?: return null
-        val sunsetMillis = ru.azimut.app.core.astro.TimeUtil.millis(
-            date,
-            kotlinx.datetime.LocalTime(sunset.hour, sunset.minute, 0),
-            timeZone,
-        ) ?: return null
+        val sunsetMillis =
+            ru.azimut.app.core.astro.TimeUtil.millis(
+                date,
+                kotlinx.datetime.LocalTime(sunset.hour, sunset.minute, 0),
+                timeZone,
+            ) ?: return null
         val remainingMin = (sunsetMillis - nowMillis) / 60_000.0
         if (remainingMin in 0.0..SUNSET_WARN_MIN) {
             if (Kind.SUNSET_SOON in active) return null
@@ -81,7 +96,11 @@ class SusaninWatch(private val dem: DemStore) {
      * Dead-end valley: the terrain ahead rises steeply in every direction of the
      * movement sector (±40°) and never comes back down within the look range.
      */
-    private fun checkDeadEnd(lat: Double, lon: Double, courseDeg: Double): Warning? {
+    private fun checkDeadEnd(
+        lat: Double,
+        lon: Double,
+        courseDeg: Double,
+    ): Warning? {
         val height0 = dem.heightAt(lat, lon) ?: return clear(Kind.DEAD_END_VALLEY)
         val escapedDirs = ArrayList<Int>()
         for (delta in -40..40 step 8) {
@@ -91,8 +110,9 @@ class SusaninWatch(private val dem: DemStore) {
             var d = 200.0
             while (d <= VALLEY_RANGE_M) {
                 val dLat = (d * kotlin.math.cos(azimuth * kotlin.math.PI / 180.0)) / 111_320.0
-                val dLon = (d * kotlin.math.sin(azimuth * kotlin.math.PI / 180.0)) /
-                    (111_320.0 * kotlin.math.cos(lat * kotlin.math.PI / 180.0))
+                val dLon =
+                    (d * kotlin.math.sin(azimuth * kotlin.math.PI / 180.0)) /
+                        (111_320.0 * kotlin.math.cos(lat * kotlin.math.PI / 180.0))
                 val h = dem.heightAt(lat + dLat, lon + dLon)
                 if (h != null) {
                     if (h < height0 + VALLEY_DOWN_M && d > 800) downAhead = true

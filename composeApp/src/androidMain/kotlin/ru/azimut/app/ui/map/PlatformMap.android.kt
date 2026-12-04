@@ -135,11 +135,12 @@ actual fun PlatformMap(
     var centered by remember { mutableStateOf(false) }
     // Bumped when the camera settles: the Compose label overlay re-projects on that change.
     var cameraTick by remember { mutableIntStateOf(0) }
-    val poiLabelPaint = remember {
-        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.rgb(16, 32, 39)
+    val poiLabelPaint =
+        remember {
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.rgb(16, 32, 39)
+            }
         }
-    }
 
     DisposableEffect(Unit) {
         mapView.onStart()
@@ -167,7 +168,7 @@ actual fun PlatformMap(
                                 CameraUpdateFactory.newLatLngZoom(
                                     LatLng(restored.lat, restored.lon),
                                     restored.zoom,
-                                )
+                                ),
                             )
                             centered = true
                         }
@@ -191,8 +192,11 @@ actual fun PlatformMap(
                             val features = mapLibreMap.queryRenderedFeatures(screen, "waypoints-layer")
                             val wpId = features.firstOrNull()?.getStringProperty("id")
                             val wp = wpId?.let { id -> waypointsState.firstOrNull { it.id == id } }
-                            if (wp != null) onWaypointTapState(wp)
-                            else onTapState(GeoPoint(latLng.latitude, latLng.longitude))
+                            if (wp != null) {
+                                onWaypointTapState(wp)
+                            } else {
+                                onTapState(GeoPoint(latLng.latitude, latLng.longitude))
+                            }
                             true
                         }
                         mapLibreMap.addOnMapLongClickListener { latLng ->
@@ -211,49 +215,52 @@ actual fun PlatformMap(
             },
         )
 
-    // Point names above the map. MapLibre 0.0.3 cannot render a text layer reliably, so labels
-    // are drawn in Compose and re-projected whenever the camera settles.
-    if (showPois) {
-        Canvas(Modifier.fillMaxSize()) {
-            cameraTick
-            val mapLibre = map ?: return@Canvas
-            if (mapLibre.cameraPosition.zoom < 14.0) return@Canvas
-            val projection = mapLibre.projection
-            val textSize = 11.sp.toPx()
-            if (poiLabelPaint.textSize != textSize) poiLabelPaint.textSize = textSize
-            var labelled = 0
-            val taken = mutableListOf<androidx.compose.ui.geometry.Rect>()
-            for (waypoint in waypoints) {
-                if (labelled >= 120) break
-                val text = poiLabelText(waypoint.name) ?: continue
-                val screen = projection.toScreenLocation(LatLng(waypoint.lat, waypoint.lon))
-                if (screen.x < 0f || screen.y < 0f ||
-                    screen.x > size.width || screen.y > size.height
-                ) {
-                    continue
+        // Point names above the map. MapLibre 0.0.3 cannot render a text layer reliably, so labels
+        // are drawn in Compose and re-projected whenever the camera settles.
+        if (showPois) {
+            Canvas(Modifier.fillMaxSize()) {
+                cameraTick
+                val mapLibre = map ?: return@Canvas
+                if (mapLibre.cameraPosition.zoom < 14.0) return@Canvas
+                val projection = mapLibre.projection
+                val textSize = 11.sp.toPx()
+                if (poiLabelPaint.textSize != textSize) poiLabelPaint.textSize = textSize
+                var labelled = 0
+                val taken = mutableListOf<androidx.compose.ui.geometry.Rect>()
+                for (waypoint in waypoints) {
+                    if (labelled >= 120) break
+                    val text = poiLabelText(waypoint.name) ?: continue
+                    val screen = projection.toScreenLocation(LatLng(waypoint.lat, waypoint.lon))
+                    if (screen.x < 0f ||
+                        screen.y < 0f ||
+                        screen.x > size.width ||
+                        screen.y > size.height
+                    ) {
+                        continue
+                    }
+                    val w = poiLabelPaint.measureText(text)
+                    val left = screen.x - w / 2f
+                    val baseline = screen.y + 12.dp.toPx() + textSize
+                    val rect =
+                        androidx.compose.ui.geometry.Rect(
+                            left - 3.dp.toPx(),
+                            baseline - textSize - 2.dp.toPx(),
+                            left + w + 3.dp.toPx(),
+                            baseline + 2.dp.toPx(),
+                        )
+                    if (taken.any { it.overlaps(rect) }) continue
+                    taken += rect
+                    drawRoundRect(
+                        color = Color(0xE6FFFFFF),
+                        topLeft = Offset(left - 3.dp.toPx(), baseline - textSize - 2.dp.toPx()),
+                        size = Size(w + 6.dp.toPx(), textSize + 4.dp.toPx()),
+                        cornerRadius = CornerRadius(3.dp.toPx()),
+                    )
+                    drawIntoCanvas { canvas -> canvas.nativeCanvas.drawText(text, left, baseline, poiLabelPaint) }
+                    labelled++
                 }
-                val w = poiLabelPaint.measureText(text)
-                val left = screen.x - w / 2f
-                val baseline = screen.y + 12.dp.toPx() + textSize
-                val rect = androidx.compose.ui.geometry.Rect(
-                    left - 3.dp.toPx(),
-                    baseline - textSize - 2.dp.toPx(),
-                    left + w + 3.dp.toPx(),
-                    baseline + 2.dp.toPx(),
-                )
-                if (taken.any { it.overlaps(rect) }) continue
-                taken += rect
-                drawRoundRect(
-                    color = Color(0xE6FFFFFF),
-                    topLeft = Offset(left - 3.dp.toPx(), baseline - textSize - 2.dp.toPx()),
-                    size = Size(w + 6.dp.toPx(), textSize + 4.dp.toPx()),
-                    cornerRadius = CornerRadius(3.dp.toPx()),
-                )
-                drawIntoCanvas { canvas -> canvas.nativeCanvas.drawText(text, left, baseline, poiLabelPaint) }
-                labelled++
             }
         }
-    }
     }
 
     LaunchedEffect(mapLayer, mapStyle) {
@@ -273,44 +280,50 @@ actual fun PlatformMap(
     LaunchedEffect(routePoints, routeSections, styleVersion) {
         val source = map?.style?.getSourceAs<GeoJsonSource>("route-src") ?: return@LaunchedEffect
         val sections = routeSections.ifEmpty { listOf(RouteSection(RouteSectionKind.ROAD, routePoints)) }
-        val features = sections.filter { it.points.size >= 2 }.map { section ->
-            Feature.fromGeometry(
-                LineString.fromLngLats(section.points.map { Point.fromLngLat(it.lon, it.lat) })
-            ).apply { addBooleanProperty("trail", section.kind == RouteSectionKind.TRAIL) }
-        }
+        val features =
+            sections.filter { it.points.size >= 2 }.map { section ->
+                Feature
+                    .fromGeometry(
+                        LineString.fromLngLats(section.points.map { Point.fromLngLat(it.lon, it.lat) }),
+                    ).apply { addBooleanProperty("trail", section.kind == RouteSectionKind.TRAIL) }
+            }
         source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
     }
 
     LaunchedEffect(routeStops, styleVersion) {
         val source = map?.style?.getSourceAs<GeoJsonSource>("stops-src") ?: return@LaunchedEffect
-        val features = routeStops.mapIndexed { index, stop ->
-            Feature.fromGeometry(Point.fromLngLat(stop.lon, stop.lat)).apply {
-                addStringProperty(
-                    "role",
-                    when (index) {
-                        0 -> "start"
-                        routeStops.lastIndex -> "finish"
-                        else -> "via"
-                    },
-                )
+        val features =
+            routeStops.mapIndexed { index, stop ->
+                Feature.fromGeometry(Point.fromLngLat(stop.lon, stop.lat)).apply {
+                    addStringProperty(
+                        "role",
+                        when (index) {
+                            0 -> "start"
+                            routeStops.lastIndex -> "finish"
+                            else -> "via"
+                        },
+                    )
+                }
             }
-        }
         source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
     }
 
     // Fuel ramps: reserve crossing and dry-tank point on the planned route.
     LaunchedEffect(fuelReserve, fuelEmpty, styleVersion) {
         val source = map?.style?.getSourceAs<GeoJsonSource>("fuel-src") ?: return@LaunchedEffect
-        val features = listOfNotNull(
-            fuelReserve?.let {
-                Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat))
-                    .apply { addStringProperty("role", "reserve") }
-            },
-            fuelEmpty?.let {
-                Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat))
-                    .apply { addStringProperty("role", "empty") }
-            },
-        )
+        val features =
+            listOfNotNull(
+                fuelReserve?.let {
+                    Feature
+                        .fromGeometry(Point.fromLngLat(it.lon, it.lat))
+                        .apply { addStringProperty("role", "reserve") }
+                },
+                fuelEmpty?.let {
+                    Feature
+                        .fromGeometry(Point.fromLngLat(it.lon, it.lat))
+                        .apply { addStringProperty("role", "empty") }
+                },
+            )
         source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
     }
 
@@ -319,27 +332,33 @@ actual fun PlatformMap(
         val source = map?.style?.getSourceAs<GeoJsonSource>("track-src") ?: return@LaunchedEffect
         // Gap bridges (segStart) are drawn dashed from their own source.
         val gapSource = map?.style?.getSourceAs<GeoJsonSource>("track-gap-src")
-        val bridges = trackPoints.withIndex().filter { it.index > 0 && it.value.segStart }.map { (i, p) ->
-            val a = trackPoints[i - 1]
-            Feature.fromGeometry(
-                LineString.fromLngLats(listOf(Point.fromLngLat(a.lon, a.lat), Point.fromLngLat(p.lon, p.lat)))
-            )
-        }
+        val bridges =
+            trackPoints.withIndex().filter { it.index > 0 && it.value.segStart }.map { (i, p) ->
+                val a = trackPoints[i - 1]
+                Feature.fromGeometry(
+                    LineString.fromLngLats(listOf(Point.fromLngLat(a.lon, a.lat), Point.fromLngLat(p.lon, p.lat))),
+                )
+            }
         gapSource?.setGeoJson(FeatureCollection.fromFeatures(bridges.toTypedArray()))
         val grades = trackGrades
         if (grades != null && grades.size == trackPoints.size - 1 && trackPoints.size >= 2) {
-            val features = withContext(Dispatchers.Default) {
-                gradeFeatures(trackPoints.map { it.lat to it.lon }, grades)
-            }
+            val features =
+                withContext(Dispatchers.Default) {
+                    gradeFeatures(trackPoints.map { it.lat to it.lon }, grades)
+                }
             source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
         } else {
-            val lines = ru.azimut.app.core.model.splitSegments(ru.azimut.app.core.model.simplifyTrack(trackPoints))
-                .map { seg -> seg.map { Point.fromLngLat(it.lon, it.lat) } }
-                .filter { it.size >= 2 }
+            val lines =
+                ru.azimut.app.core.model
+                    .splitSegments(
+                        ru.azimut.app.core.model
+                            .simplifyTrack(trackPoints),
+                    ).map { seg -> seg.map { Point.fromLngLat(it.lon, it.lat) } }
+                    .filter { it.size >= 2 }
             source.setGeoJson(
                 FeatureCollection.fromFeatures(
-                    lines.map { Feature.fromGeometry(LineString.fromLngLats(it)) }.toTypedArray()
-                )
+                    lines.map { Feature.fromGeometry(LineString.fromLngLats(it)) }.toTypedArray(),
+                ),
             )
         }
     }
@@ -349,32 +368,37 @@ actual fun PlatformMap(
         val source = map?.style?.getSourceAs<GeoJsonSource>("shown-src") ?: return@LaunchedEffect
         val grades = shownTrackGrades
         if (grades != null && grades.size == shownTrackPoints.size - 1 && shownTrackPoints.size >= 2) {
-            val features = withContext(Dispatchers.Default) {
-                gradeFeatures(shownTrackPoints.map { it.lat to it.lon }, grades)
-            }
+            val features =
+                withContext(Dispatchers.Default) {
+                    gradeFeatures(shownTrackPoints.map { it.lat to it.lon }, grades)
+                }
             source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
         } else {
             // Split at recording gaps: one LineString per continuous run, so a pause is not
             // bridged by a solid line. The hop itself is drawn dashed from shown-gap-src.
             val runs = splitAtGaps(shownTrackPoints, shownTrackGaps)
-            val features = withContext(Dispatchers.Default) {
-                runs.mapNotNull { run ->
-                    val pts = ru.azimut.app.core.model.simplifyGeoLine(run)
-                        .map { Point.fromLngLat(it.lon, it.lat) }
-                    if (pts.size >= 2) Feature.fromGeometry(LineString.fromLngLats(pts)) else null
+            val features =
+                withContext(Dispatchers.Default) {
+                    runs.mapNotNull { run ->
+                        val pts =
+                            ru.azimut.app.core.model
+                                .simplifyGeoLine(run)
+                                .map { Point.fromLngLat(it.lon, it.lat) }
+                        if (pts.size >= 2) Feature.fromGeometry(LineString.fromLngLats(pts)) else null
+                    }
                 }
-            }
             source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
             map?.style?.getSourceAs<GeoJsonSource>("shown-gap-src")?.setGeoJson(
                 FeatureCollection.fromFeatures(
-                    shownTrackGaps.map { (a, b) ->
-                        Feature.fromGeometry(
-                            LineString.fromLngLats(
-                                listOf(Point.fromLngLat(a.lon, a.lat), Point.fromLngLat(b.lon, b.lat))
+                    shownTrackGaps
+                        .map { (a, b) ->
+                            Feature.fromGeometry(
+                                LineString.fromLngLats(
+                                    listOf(Point.fromLngLat(a.lon, a.lat), Point.fromLngLat(b.lon, b.lat)),
+                                ),
                             )
-                        )
-                    }.toTypedArray()
-                )
+                        }.toTypedArray(),
+                ),
             )
         }
     }
@@ -382,16 +406,17 @@ actual fun PlatformMap(
     LaunchedEffect(waypoints, styleVersion) {
         val source = map?.style?.getSourceAs<GeoJsonSource>("waypoints-src") ?: return@LaunchedEffect
         // Building 10k GeoJSON features on the UI thread blocks the map for a moment.
-        val features = withContext(Dispatchers.Default) {
-            waypoints.map { waypoint ->
-                Feature.fromGeometry(Point.fromLngLat(waypoint.lon, waypoint.lat)).apply {
-                    addStringProperty("id", waypoint.id)
-                    addStringProperty("name", waypoint.name)
-                    addStringProperty("type", waypoint.poiType)
-                    addStringProperty("icon", "poi-" + waypoint.poiType)
+        val features =
+            withContext(Dispatchers.Default) {
+                waypoints.map { waypoint ->
+                    Feature.fromGeometry(Point.fromLngLat(waypoint.lon, waypoint.lat)).apply {
+                        addStringProperty("id", waypoint.id)
+                        addStringProperty("name", waypoint.name)
+                        addStringProperty("type", waypoint.poiType)
+                        addStringProperty("icon", "poi-" + waypoint.poiType)
+                    }
                 }
             }
-        }
         source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
     }
 
@@ -407,8 +432,8 @@ actual fun PlatformMap(
                     Feature.fromGeometry(
                         Point.fromLngLat(currentLocation.lon, currentLocation.lat),
                         props,
-                    )
-                )
+                    ),
+                ),
             )
         }
     }
@@ -416,39 +441,45 @@ actual fun PlatformMap(
     // Saved tracks from the journal: thin background lines under everything else.
     LaunchedEffect(backgroundTracks, styleVersion) {
         val source = map?.style?.getSourceAs<GeoJsonSource>("saved-tracks-src") ?: return@LaunchedEffect
-        val features = withContext(Dispatchers.Default) {
-            // "c" is the track index (colour); pieces of one track share it, so a recording
-            // gap is simply a missing line instead of a long straight hop.
-            backgroundTracks.flatMapIndexed { index, pieces ->
-                pieces.mapNotNull { line ->
-                    if (line.size < 2) return@mapNotNull null
-                    Feature.fromGeometry(
-                        // Douglas-Peucker 1.5 m: fewer LatLngs for MapLibre to tessellate.
-                        LineString.fromLngLats(
-                            ru.azimut.app.core.model.simplifyGeoLine(line)
-                                .map { Point.fromLngLat(it.lon, it.lat) }
-                        )
-                    ).apply { addNumberProperty("c", index) }
+        val features =
+            withContext(Dispatchers.Default) {
+                // "c" is the track index (colour); pieces of one track share it, so a recording
+                // gap is simply a missing line instead of a long straight hop.
+                backgroundTracks.flatMapIndexed { index, pieces ->
+                    pieces.mapNotNull { line ->
+                        if (line.size < 2) return@mapNotNull null
+                        Feature
+                            .fromGeometry(
+                                // Douglas-Peucker 1.5 m: fewer LatLngs for MapLibre to tessellate.
+                                LineString.fromLngLats(
+                                    ru.azimut.app.core.model
+                                        .simplifyGeoLine(line)
+                                        .map { Point.fromLngLat(it.lon, it.lat) },
+                                ),
+                            ).apply { addNumberProperty("c", index) }
+                    }
                 }
             }
-        }
         source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
     }
 
     // Protected areas (OOPT): translucent fill + solid outline under the route lines.
     LaunchedEffect(protectedAreas, styleVersion) {
         val source = map?.style?.getSourceAs<GeoJsonSource>("protected-src") ?: return@LaunchedEffect
-        val features = withContext(Dispatchers.Default) {
-            protectedAreas.mapNotNull { polygon ->
-                val rings = polygon.rings.map { ring ->
-                    ring.map { p -> Point.fromLngLat(p[0], p[1]) }
+        val features =
+            withContext(Dispatchers.Default) {
+                protectedAreas.mapNotNull { polygon ->
+                    val rings =
+                        polygon.rings.map { ring ->
+                            ring.map { p -> Point.fromLngLat(p[0], p[1]) }
+                        }
+                    if (rings.isEmpty()) return@mapNotNull null
+                    Feature.fromGeometry(
+                        org.maplibre.geojson.Polygon
+                            .fromLngLats(rings),
+                    )
                 }
-                if (rings.isEmpty()) return@mapNotNull null
-                Feature.fromGeometry(
-                    org.maplibre.geojson.Polygon.fromLngLats(rings)
-                )
             }
-        }
         source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
     }
 
@@ -462,11 +493,13 @@ actual fun PlatformMap(
         } else {
             val lengthM = 2_000.0
             val dLat = (lengthM * kotlin.math.cos(az * kotlin.math.PI / 180.0)) / 111_320.0
-            val dLon = (lengthM * kotlin.math.sin(az * kotlin.math.PI / 180.0)) /
-                (111_320.0 * kotlin.math.cos(loc.lat * kotlin.math.PI / 180.0))
-            val line = LineString.fromLngLats(
-                listOf(Point.fromLngLat(loc.lon, loc.lat), Point.fromLngLat(loc.lon + dLon, loc.lat + dLat)),
-            )
+            val dLon =
+                (lengthM * kotlin.math.sin(az * kotlin.math.PI / 180.0)) /
+                    (111_320.0 * kotlin.math.cos(loc.lat * kotlin.math.PI / 180.0))
+            val line =
+                LineString.fromLngLats(
+                    listOf(Point.fromLngLat(loc.lon, loc.lat), Point.fromLngLat(loc.lon + dLon, loc.lat + dLat)),
+                )
             source.setGeoJson(FeatureCollection.fromFeature(Feature.fromGeometry(line)))
         }
     }
@@ -478,38 +511,56 @@ actual fun PlatformMap(
         for (tile in wanted.values) {
             val id = "shade-" + tile.name
             val source = style.getSource(id)
-            val quad = org.maplibre.android.geometry.LatLngQuad(
-                org.maplibre.android.geometry.LatLng(tile.latTop, tile.lonLeft),
-                org.maplibre.android.geometry.LatLng(tile.latTop, tile.lonRight),
-                org.maplibre.android.geometry.LatLng(tile.latBottom, tile.lonRight),
-                org.maplibre.android.geometry.LatLng(tile.latBottom, tile.lonLeft),
-            )
-            val bitmap = android.graphics.Bitmap.createBitmap(
-                tile.width, tile.height, android.graphics.Bitmap.Config.ARGB_8888,
-            ).apply { setPixels(tile.pixels, 0, tile.width, 0, 0, tile.width, tile.height) }
+            val quad =
+                org.maplibre.android.geometry.LatLngQuad(
+                    org.maplibre.android.geometry
+                        .LatLng(tile.latTop, tile.lonLeft),
+                    org.maplibre.android.geometry
+                        .LatLng(tile.latTop, tile.lonRight),
+                    org.maplibre.android.geometry
+                        .LatLng(tile.latBottom, tile.lonRight),
+                    org.maplibre.android.geometry
+                        .LatLng(tile.latBottom, tile.lonLeft),
+                )
+            val bitmap =
+                android.graphics.Bitmap
+                    .createBitmap(
+                        tile.width,
+                        tile.height,
+                        android.graphics.Bitmap.Config.ARGB_8888,
+                    ).apply { setPixels(tile.pixels, 0, tile.width, 0, 0, tile.width, tile.height) }
             val existing = source as? org.maplibre.android.style.sources.ImageSource
             if (existing == null) {
-                style.addSource(org.maplibre.android.style.sources.ImageSource(id, quad, bitmap))
+                style.addSource(
+                    org.maplibre.android.style.sources
+                        .ImageSource(id, quad, bitmap),
+                )
                 style.addLayerBelow(
-                    org.maplibre.android.style.layers.RasterLayer("shade-layer-" + tile.name, id),
+                    org.maplibre.android.style.layers
+                        .RasterLayer("shade-layer-" + tile.name, id),
                     "saved-tracks-line",
                 )
             } else {
                 // ImageSource has no in-place bitmap swap in this version: replace the source.
                 style.removeLayer("shade-layer-" + tile.name)
                 style.removeSource(id)
-                style.addSource(org.maplibre.android.style.sources.ImageSource(id, quad, bitmap))
+                style.addSource(
+                    org.maplibre.android.style.sources
+                        .ImageSource(id, quad, bitmap),
+                )
                 style.addLayerBelow(
-                    org.maplibre.android.style.layers.RasterLayer("shade-layer-" + tile.name, id),
+                    org.maplibre.android.style.layers
+                        .RasterLayer("shade-layer-" + tile.name, id),
                     "saved-tracks-line",
                 )
             }
         }
         // Drop shade sources no longer requested (DEM removed, tile scrolled away).
-        val stale = style.sources
-            .filterIsInstance<org.maplibre.android.style.sources.ImageSource>()
-            .map { it.id }
-            .filter { it.startsWith("shade-") && it.removePrefix("shade-") !in wanted.keys }
+        val stale =
+            style.sources
+                .filterIsInstance<org.maplibre.android.style.sources.ImageSource>()
+                .map { it.id }
+                .filter { it.startsWith("shade-") && it.removePrefix("shade-") !in wanted.keys }
         for (name in stale) {
             style.removeLayer("shade-layer-" + name.removePrefix("shade-"))
             style.removeSource(name)
@@ -522,7 +573,8 @@ actual fun PlatformMap(
         if (gotoKey == 0) return@LaunchedEffect
         map?.easeCamera(
             CameraUpdateFactory.newLatLngZoom(
-                org.maplibre.android.geometry.LatLng(target.lat, target.lon),
+                org.maplibre.android.geometry
+                    .LatLng(target.lat, target.lon),
                 maxOf(map?.cameraPosition?.zoom ?: 12.0, 13.0),
             ),
             250,
@@ -548,7 +600,8 @@ actual fun PlatformMap(
                 600,
             )
         }.onFailure {
-            ru.azimut.app.core.log.AppLog.error("Fit", "easeCamera failed", it)
+            ru.azimut.app.core.log.AppLog
+                .error("Fit", "easeCamera failed", it)
         }
     }
 
@@ -589,45 +642,50 @@ actual fun PlatformMap(
         if (corridorRegion != null) return@LaunchedEffect // one region at a time
         val bounds = corridorBoundsState ?: return@LaunchedEffect
         val style = MapStyles.byId(styleState)
-        val styleUrl = offlineStyleUrl(context, style, layerState == "satellite")
-            ?: return@LaunchedEffect
-        val definition = OfflineTilePyramidRegionDefinition(
-            styleUrl,
-            LatLngBounds.Builder()
-                .include(LatLng(bounds.first.lat, bounds.first.lon))
-                .include(LatLng(bounds.second.lat, bounds.second.lon))
-                .build(),
-            8.0,
-            corridorMaxZoomState.toDouble().coerceAtLeast(8.0),
-            context.resources.displayMetrics.density,
-        )
+        val styleUrl =
+            offlineStyleUrl(context, style, layerState == "satellite")
+                ?: return@LaunchedEffect
+        val definition =
+            OfflineTilePyramidRegionDefinition(
+                styleUrl,
+                LatLngBounds
+                    .Builder()
+                    .include(LatLng(bounds.first.lat, bounds.first.lon))
+                    .include(LatLng(bounds.second.lat, bounds.second.lon))
+                    .build(),
+                8.0,
+                corridorMaxZoomState.toDouble().coerceAtLeast(8.0),
+                context.resources.displayMetrics.density,
+            )
         OfflineManager.getInstance(context).createOfflineRegion(
             definition,
             ByteArray(0),
             object : OfflineManager.CreateOfflineRegionCallback {
                 override fun onCreate(region: OfflineRegion) {
                     corridorRegion = region
-                    region.setObserver(object : OfflineRegion.OfflineRegionObserver {
-                        override fun onStatusChanged(status: OfflineRegionStatus) {
-                            corridorProgressState(
-                                status.completedResourceCount,
-                                status.requiredResourceCount,
-                                status.isComplete,
-                                false,
-                            )
-                            if (status.isComplete) corridorRegion = null
-                        }
+                    region.setObserver(
+                        object : OfflineRegion.OfflineRegionObserver {
+                            override fun onStatusChanged(status: OfflineRegionStatus) {
+                                corridorProgressState(
+                                    status.completedResourceCount,
+                                    status.requiredResourceCount,
+                                    status.isComplete,
+                                    false,
+                                )
+                                if (status.isComplete) corridorRegion = null
+                            }
 
-                        override fun onError(error: OfflineRegionError) {
-                            corridorProgressState(0, 0, false, true)
-                            corridorRegion = null
-                        }
+                            override fun onError(error: OfflineRegionError) {
+                                corridorProgressState(0, 0, false, true)
+                                corridorRegion = null
+                            }
 
-                        override fun mapboxTileCountLimitExceeded(limit: Long) {
-                            corridorProgressState(0, limit, false, true)
-                            corridorRegion = null
-                        }
-                    })
+                            override fun mapboxTileCountLimitExceeded(limit: Long) {
+                                corridorProgressState(0, limit, false, true)
+                                corridorRegion = null
+                            }
+                        },
+                    )
                     region.setDownloadState(OfflineRegion.STATE_ACTIVE)
                 }
 
@@ -643,43 +701,47 @@ actual fun PlatformMap(
         val target = map ?: return@LaunchedEffect
         if (offlineRegion != null) return@LaunchedEffect // one region at a time
         val style = MapStyles.byId(styleState)
-        val styleUrl = offlineStyleUrl(context, style, layerState == "satellite")
-            ?: return@LaunchedEffect
+        val styleUrl =
+            offlineStyleUrl(context, style, layerState == "satellite")
+                ?: return@LaunchedEffect
         val zoom = target.cameraPosition.zoom
-        val definition = OfflineTilePyramidRegionDefinition(
-            styleUrl,
-            target.projection.visibleRegion.latLngBounds,
-            zoom.coerceAtLeast(1.0),
-            min(zoom + 2, style.androidMaxZoom.toDouble()).coerceAtLeast(zoom),
-            context.resources.displayMetrics.density,
-        )
+        val definition =
+            OfflineTilePyramidRegionDefinition(
+                styleUrl,
+                target.projection.visibleRegion.latLngBounds,
+                zoom.coerceAtLeast(1.0),
+                min(zoom + 2, style.androidMaxZoom.toDouble()).coerceAtLeast(zoom),
+                context.resources.displayMetrics.density,
+            )
         OfflineManager.getInstance(context).createOfflineRegion(
             definition,
             ByteArray(0),
             object : OfflineManager.CreateOfflineRegionCallback {
                 override fun onCreate(region: OfflineRegion) {
                     offlineRegion = region
-                    region.setObserver(object : OfflineRegion.OfflineRegionObserver {
-                        override fun onStatusChanged(status: OfflineRegionStatus) {
-                            areaProgressState(
-                                status.completedResourceCount,
-                                status.requiredResourceCount,
-                                status.isComplete,
-                                false,
-                            )
-                            if (status.isComplete) offlineRegion = null
-                        }
+                    region.setObserver(
+                        object : OfflineRegion.OfflineRegionObserver {
+                            override fun onStatusChanged(status: OfflineRegionStatus) {
+                                areaProgressState(
+                                    status.completedResourceCount,
+                                    status.requiredResourceCount,
+                                    status.isComplete,
+                                    false,
+                                )
+                                if (status.isComplete) offlineRegion = null
+                            }
 
-                        override fun onError(error: OfflineRegionError) {
-                            areaProgressState(0, 0, false, true)
-                            offlineRegion = null
-                        }
+                            override fun onError(error: OfflineRegionError) {
+                                areaProgressState(0, 0, false, true)
+                                offlineRegion = null
+                            }
 
-                        override fun mapboxTileCountLimitExceeded(limit: Long) {
-                            areaProgressState(0, limit, false, true)
-                            offlineRegion = null
-                        }
-                    })
+                            override fun mapboxTileCountLimitExceeded(limit: Long) {
+                                areaProgressState(0, limit, false, true)
+                                offlineRegion = null
+                            }
+                        },
+                    )
                     region.setDownloadState(OfflineRegion.STATE_ACTIVE)
                 }
 
@@ -703,7 +765,7 @@ actual fun PlatformMap(
         if (!centered) {
             centered = true
             map?.animateCamera(
-                CameraUpdateFactory.newLatLngZoom(LatLng(location.lat, location.lon), 14.0)
+                CameraUpdateFactory.newLatLngZoom(LatLng(location.lat, location.lon), 14.0),
             )
         }
     }
@@ -717,11 +779,12 @@ private fun ensureSources(style: Style) {
         style.addSource(GeoJsonSource("saved-tracks-src", FeatureCollection.fromFeatures(emptyArray())))
         BG_TRACK_COLORS.forEachIndexed { index, color ->
             style.addLayer(
-                LineLayer("saved-tracks-line-$index", "saved-tracks-src").withProperties(
-                    PropertyFactory.lineColor(color),
-                    PropertyFactory.lineWidth(4f),
-                    PropertyFactory.lineOpacity(0.9f),
-                ).withFilter(Expression.eq(Expression.get("c"), index))
+                LineLayer("saved-tracks-line-$index", "saved-tracks-src")
+                    .withProperties(
+                        PropertyFactory.lineColor(color),
+                        PropertyFactory.lineWidth(4f),
+                        PropertyFactory.lineOpacity(0.9f),
+                    ).withFilter(Expression.eq(Expression.get("c"), index)),
             )
         }
     }
@@ -731,31 +794,33 @@ private fun ensureSources(style: Style) {
             org.maplibre.android.style.layers.FillLayer("protected-fill", "protected-src").withProperties(
                 PropertyFactory.fillColor("#C62828"),
                 PropertyFactory.fillOpacity(0.18f),
-            )
+            ),
         )
         style.addLayer(
             org.maplibre.android.style.layers.LineLayer("protected-line", "protected-src").withProperties(
                 PropertyFactory.lineColor("#EF5350"),
                 PropertyFactory.lineWidth(2.5f),
                 PropertyFactory.lineOpacity(0.9f),
-            )
+            ),
         )
     }
     if (style.getSource("route-src") == null) {
         style.addSource(GeoJsonSource("route-src", FeatureCollection.fromFeatures(emptyArray())))
         style.addLayer(
-            LineLayer("route-line", "route-src").withProperties(
-                PropertyFactory.lineColor("#1565C0"),
-                PropertyFactory.lineWidth(6f),
-            ).withFilter(Expression.eq(Expression.get("trail"), false))
+            LineLayer("route-line", "route-src")
+                .withProperties(
+                    PropertyFactory.lineColor("#1565C0"),
+                    PropertyFactory.lineWidth(6f),
+                ).withFilter(Expression.eq(Expression.get("trail"), false)),
         )
         // Trails: dashed orange so "TRAIL (not a road)" stands out from the road route.
         style.addLayer(
-            LineLayer("route-trail", "route-src").withProperties(
-                PropertyFactory.lineColor("#E65100"),
-                PropertyFactory.lineWidth(6f),
-                PropertyFactory.lineDasharray(arrayOf(1.6f, 1.0f)),
-            ).withFilter(Expression.eq(Expression.get("trail"), true))
+            LineLayer("route-trail", "route-src")
+                .withProperties(
+                    PropertyFactory.lineColor("#E65100"),
+                    PropertyFactory.lineWidth(6f),
+                    PropertyFactory.lineDasharray(arrayOf(1.6f, 1.0f)),
+                ).withFilter(Expression.eq(Expression.get("trail"), true)),
         )
     }
     if (style.getSource("stops-src") == null) {
@@ -771,9 +836,9 @@ private fun ensureSources(style: Style) {
                         Expression.color(android.graphics.Color.WHITE),
                         Expression.stop("start", Expression.color(android.graphics.Color.parseColor("#2E7D32"))),
                         Expression.stop("finish", Expression.color(android.graphics.Color.parseColor("#C62828"))),
-                    )
+                    ),
                 ),
-            )
+            ),
         )
     }
     if (style.getSource("fuel-src") == null) {
@@ -789,20 +854,21 @@ private fun ensureSources(style: Style) {
                         Expression.color(android.graphics.Color.parseColor("#E65100")),
                         Expression.stop("reserve", Expression.color(android.graphics.Color.parseColor("#FF9800"))),
                         Expression.stop("empty", Expression.color(android.graphics.Color.parseColor("#6A1B9A"))),
-                    )
+                    ),
                 ),
-            )
+            ),
         )
     }
     if (style.getSource("track-src") == null) {
         style.addSource(GeoJsonSource("track-src", FeatureCollection.fromFeatures(emptyArray())))
         style.addLayer(
-            LineLayer("track-line", "track-src").withProperties(
-                PropertyFactory.lineColor("#FF6D00"),
-                PropertyFactory.lineWidth(5f),
-            ).withFilter(
-                    Expression.eq(Expression.has(Expression.get("grade")), Expression.literal(false))
-                )
+            LineLayer("track-line", "track-src")
+                .withProperties(
+                    PropertyFactory.lineColor("#FF6D00"),
+                    PropertyFactory.lineWidth(5f),
+                ).withFilter(
+                    Expression.eq(Expression.has(Expression.get("grade")), Expression.literal(false)),
+                ),
         )
         style.addSource(GeoJsonSource("track-gap-src", FeatureCollection.fromFeatures(emptyArray())))
         style.addLayer(
@@ -810,34 +876,37 @@ private fun ensureSources(style: Style) {
                 PropertyFactory.lineColor("#455A64"),
                 PropertyFactory.lineWidth(4f),
                 PropertyFactory.lineDasharray(arrayOf(2f, 2f)),
-            )
+            ),
         )
         // Grade-colored segments when DEM grades are available.
         gradeColors.forEachIndexed { index, color ->
             style.addLayer(
-                LineLayer("track-grade-" + index, "track-src").withProperties(
-                    PropertyFactory.lineColor(color),
-                    PropertyFactory.lineWidth(5f),
-                ).withFilter(Expression.eq(Expression.get("grade"), index + 1))
+                LineLayer("track-grade-" + index, "track-src")
+                    .withProperties(
+                        PropertyFactory.lineColor(color),
+                        PropertyFactory.lineWidth(5f),
+                    ).withFilter(Expression.eq(Expression.get("grade"), index + 1)),
             )
         }
     }
     if (style.getSource("shown-src") == null) {
         style.addSource(GeoJsonSource("shown-src", FeatureCollection.fromFeatures(emptyArray())))
         style.addLayer(
-            LineLayer("shown-line", "shown-src").withProperties(
-                PropertyFactory.lineColor("#FF6D00"),
-                PropertyFactory.lineWidth(5f),
-            ).withFilter(
-                Expression.eq(Expression.has(Expression.get("grade")), Expression.literal(false))
-            )
+            LineLayer("shown-line", "shown-src")
+                .withProperties(
+                    PropertyFactory.lineColor("#FF6D00"),
+                    PropertyFactory.lineWidth(5f),
+                ).withFilter(
+                    Expression.eq(Expression.has(Expression.get("grade")), Expression.literal(false)),
+                ),
         )
         gradeColors.forEachIndexed { index, color ->
             style.addLayer(
-                LineLayer("shown-grade-" + index, "shown-src").withProperties(
-                    PropertyFactory.lineColor(color),
-                    PropertyFactory.lineWidth(5f),
-                ).withFilter(Expression.eq(Expression.get("grade"), index + 1))
+                LineLayer("shown-grade-" + index, "shown-src")
+                    .withProperties(
+                        PropertyFactory.lineColor(color),
+                        PropertyFactory.lineWidth(5f),
+                    ).withFilter(Expression.eq(Expression.get("grade"), index + 1)),
             )
         }
     }
@@ -848,7 +917,7 @@ private fun ensureSources(style: Style) {
                 PropertyFactory.lineColor("#8D6E63"),
                 PropertyFactory.lineWidth(3f),
                 PropertyFactory.lineDasharray(arrayOf(2f, 2f)),
-            )
+            ),
         )
     }
     if (style.getSource("sunset-src") == null) {
@@ -858,22 +927,29 @@ private fun ensureSources(style: Style) {
                 PropertyFactory.lineColor("#FFD54F"),
                 PropertyFactory.lineWidth(4f),
                 PropertyFactory.lineDasharray(arrayOf(2f, 1.5f)),
-            )
+            ),
         )
     }
     if (style.getSource("waypoints-src") == null) {
         style.addSource(GeoJsonSource("waypoints-src", FeatureCollection.fromFeatures(emptyArray())))
         ensurePoiIcons(style)
         style.addLayer(
-            org.maplibre.android.style.layers.SymbolLayer("waypoints-layer", "waypoints-src").withProperties(
-                PropertyFactory.iconImage(Expression.get("icon")),
-                PropertyFactory.iconSize(
-                    Expression.interpolate(Expression.linear(), Expression.zoom(),
-                        Expression.stop(10f, 0.72f), Expression.stop(13f, 1.0f), Expression.stop(16f, 1.25f))
-                ),
-                PropertyFactory.iconAllowOverlap(false),
-                PropertyFactory.iconIgnorePlacement(false),
-            ).apply { minZoom = 10f }
+            org.maplibre.android.style.layers
+                .SymbolLayer("waypoints-layer", "waypoints-src")
+                .withProperties(
+                    PropertyFactory.iconImage(Expression.get("icon")),
+                    PropertyFactory.iconSize(
+                        Expression.interpolate(
+                            Expression.linear(),
+                            Expression.zoom(),
+                            Expression.stop(10f, 0.72f),
+                            Expression.stop(13f, 1.0f),
+                            Expression.stop(16f, 1.25f),
+                        ),
+                    ),
+                    PropertyFactory.iconAllowOverlap(false),
+                    PropertyFactory.iconIgnorePlacement(false),
+                ).apply { minZoom = 10f },
         )
     }
     if (style.getSource("location-src") == null) {
@@ -883,12 +959,12 @@ private fun ensureSources(style: Style) {
             org.maplibre.android.style.layers.SymbolLayer("location-layer", "location-src").withProperties(
                 PropertyFactory.iconImage("location-arrow"),
                 PropertyFactory.iconRotate(
-                    Expression.coalesce(Expression.get("heading"), Expression.literal(0f))
+                    Expression.coalesce(Expression.get("heading"), Expression.literal(0f)),
                 ),
                 PropertyFactory.iconRotationAlignment(org.maplibre.android.style.layers.Property.ICON_ROTATION_ALIGNMENT_MAP),
                 PropertyFactory.iconAllowOverlap(true),
                 PropertyFactory.iconIgnorePlacement(true),
-            )
+            ),
         )
     }
 }
@@ -918,13 +994,18 @@ internal fun poiIconBitmap(type: String): android.graphics.Bitmap {
         drawGeocacheEmblem(c, cx, cy, s)
         return bmp
     }
-    val color = android.graphics.Color.parseColor(ru.azimut.app.ui.components.poiTypeColorHex(type))
+    val color =
+        android.graphics.Color.parseColor(
+            ru.azimut.app.ui.components
+                .poiTypeColorHex(type),
+        )
     val (shapes, accents) = poiGlyph(type, cx, cy, s)
-    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        strokeJoin = android.graphics.Paint.Join.ROUND
-        strokeCap = android.graphics.Paint.Cap.ROUND
-        style = android.graphics.Paint.Style.FILL_AND_STROKE
-    }
+    val paint =
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            strokeJoin = android.graphics.Paint.Join.ROUND
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            style = android.graphics.Paint.Style.FILL_AND_STROKE
+        }
     // A soft shadow separates the glyph from light and dark map tiles alike.
     c.save()
     c.translate(1.5f, 2f)
@@ -949,29 +1030,37 @@ internal fun poiIconBitmap(type: String): android.graphics.Bitmap {
  * Geocache marker: the geocaching.su mark — four-colour ring, orange disc, dark pennant on a
  * pole. It is a logo, so it keeps its own colours instead of the shared one-colour glyph style.
  */
-private fun drawGeocacheEmblem(c: android.graphics.Canvas, cx: Float, cy: Float, s: Float) {
+private fun drawGeocacheEmblem(
+    c: android.graphics.Canvas,
+    cx: Float,
+    cy: Float,
+    s: Float,
+) {
     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     val ring = s * 0.44f
     val outer = s * 1.12f
     val discR = outer - ring
-    val shadow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.argb(60, 0, 0, 0)
-    }
+    val shadow =
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.argb(60, 0, 0, 0)
+        }
     c.drawCircle(cx + 1.5f, cy + 2f, outer, shadow)
     paint.color = android.graphics.Color.WHITE
     c.drawCircle(cx, cy, outer, paint)
-    val ringColors = intArrayOf(
-        android.graphics.Color.parseColor("#FFD400"),
-        android.graphics.Color.parseColor("#00A651"),
-        android.graphics.Color.parseColor("#0072BC"),
-        android.graphics.Color.parseColor("#F7931E"),
-    )
+    val ringColors =
+        intArrayOf(
+            android.graphics.Color.parseColor("#FFD400"),
+            android.graphics.Color.parseColor("#00A651"),
+            android.graphics.Color.parseColor("#0072BC"),
+            android.graphics.Color.parseColor("#F7931E"),
+        )
     val midR = outer - ring / 2f
     val oval = android.graphics.RectF(cx - midR, cy - midR, cx + midR, cy + midR)
-    val arc = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        style = android.graphics.Paint.Style.STROKE
-        strokeWidth = ring
-    }
+    val arc =
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = ring
+        }
     for (i in 0 until 4) {
         arc.color = ringColors[i]
         c.drawArc(oval, i * 90f - 90f, 90f, false, arc)
@@ -982,12 +1071,13 @@ private fun drawGeocacheEmblem(c: android.graphics.Canvas, cx: Float, cy: Float,
     val poleW = s * 0.18f
     val poleX = cx - s * 0.5f
     c.drawRect(poleX, cy - s * 0.85f, poleX + poleW, cy + s * 0.85f, paint)
-    val flag = android.graphics.Path().apply {
-        moveTo(poleX + poleW, cy - s * 0.85f)
-        lineTo(cx + s * 0.85f, cy - s * 0.52f)
-        lineTo(poleX + poleW, cy - s * 0.18f)
-        close()
-    }
+    val flag =
+        android.graphics.Path().apply {
+            moveTo(poleX + poleW, cy - s * 0.85f)
+            lineTo(cx + s * 0.85f, cy - s * 0.52f)
+            lineTo(poleX + poleW, cy - s * 0.18f)
+            close()
+        }
     c.drawPath(flag, paint)
 }
 
@@ -1000,6 +1090,7 @@ private fun poiGlyph(
 ): Pair<List<android.graphics.Path>, List<android.graphics.Path>> {
     val shapes = mutableListOf<android.graphics.Path>()
     val accents = mutableListOf<android.graphics.Path>()
+
     fun poly(vararg pts: Float): android.graphics.Path {
         val path = android.graphics.Path()
         path.moveTo(pts[0], pts[1])
@@ -1011,10 +1102,22 @@ private fun poiGlyph(
         path.close()
         return path
     }
-    fun rect(l: Float, t: Float, r: Float, b: Float) = poly(l, t, r, t, r, b, l, b)
-    fun oval(x: Float, y: Float, r: Float): android.graphics.Path = android.graphics.Path().apply {
-        addOval(android.graphics.RectF(x - r, y - r, x + r, y + r), android.graphics.Path.Direction.CW)
-    }
+
+    fun rect(
+        l: Float,
+        t: Float,
+        r: Float,
+        b: Float,
+    ) = poly(l, t, r, t, r, b, l, b)
+
+    fun oval(
+        x: Float,
+        y: Float,
+        r: Float,
+    ): android.graphics.Path =
+        android.graphics.Path().apply {
+            addOval(android.graphics.RectF(x - r, y - r, x + r, y + r), android.graphics.Path.Direction.CW)
+        }
     when (type) {
         ru.azimut.app.core.model.PoiTypes.WATER -> {
             // Teardrop: rounded bottom, narrow top.
@@ -1026,88 +1129,138 @@ private fun poiGlyph(
             shapes += d
         }
         ru.azimut.app.core.model.PoiTypes.SHELTER -> {
-            shapes += poly(
-                cx - s, cy + s * 0.85f,
-                cx - s, cy - s * 0.05f,
-                cx, cy - s,
-                cx + s, cy - s * 0.05f,
-                cx + s, cy + s * 0.85f,
-            )
+            shapes +=
+                poly(
+                    cx - s,
+                    cy + s * 0.85f,
+                    cx - s,
+                    cy - s * 0.05f,
+                    cx,
+                    cy - s,
+                    cx + s,
+                    cy - s * 0.05f,
+                    cx + s,
+                    cy + s * 0.85f,
+                )
             accents += rect(cx - s * 0.22f, cy + s * 0.2f, cx + s * 0.22f, cy + s * 0.85f)
         }
         ru.azimut.app.core.model.PoiTypes.CAMP -> {
-            shapes += poly(
-                cx - s, cy + s * 0.8f,
-                cx, cy - s,
-                cx + s, cy + s * 0.8f,
-            )
-            accents += poly(
-                cx - s * 0.22f, cy + s * 0.8f,
-                cx, cy + s * 0.05f,
-                cx + s * 0.22f, cy + s * 0.8f,
-            )
+            shapes +=
+                poly(
+                    cx - s,
+                    cy + s * 0.8f,
+                    cx,
+                    cy - s,
+                    cx + s,
+                    cy + s * 0.8f,
+                )
+            accents +=
+                poly(
+                    cx - s * 0.22f,
+                    cy + s * 0.8f,
+                    cx,
+                    cy + s * 0.05f,
+                    cx + s * 0.22f,
+                    cy + s * 0.8f,
+                )
         }
         ru.azimut.app.core.model.PoiTypes.FOOD -> {
             // Cup with a saucer: reads as food/cafe at 24 dp far better than cutlery bars.
-            shapes += poly(
-                cx - s * 0.58f, cy - s * 0.42f,
-                cx + s * 0.46f, cy - s * 0.42f,
-                cx + s * 0.30f, cy + s * 0.48f,
-                cx - s * 0.38f, cy + s * 0.48f,
-            )
-            val ring = android.graphics.Path().apply {
-                fillType = android.graphics.Path.FillType.EVEN_ODD
-                addOval(android.graphics.RectF(cx + s * 0.30f, cy - s * 0.28f, cx + s * 0.86f, cy + s * 0.28f), android.graphics.Path.Direction.CW)
-                addOval(android.graphics.RectF(cx + s * 0.44f, cy - s * 0.14f, cx + s * 0.72f, cy + s * 0.14f), android.graphics.Path.Direction.CW)
-            }
+            shapes +=
+                poly(
+                    cx - s * 0.58f,
+                    cy - s * 0.42f,
+                    cx + s * 0.46f,
+                    cy - s * 0.42f,
+                    cx + s * 0.30f,
+                    cy + s * 0.48f,
+                    cx - s * 0.38f,
+                    cy + s * 0.48f,
+                )
+            val ring =
+                android.graphics.Path().apply {
+                    fillType = android.graphics.Path.FillType.EVEN_ODD
+                    addOval(android.graphics.RectF(cx + s * 0.30f, cy - s * 0.28f, cx + s * 0.86f, cy + s * 0.28f), android.graphics.Path.Direction.CW)
+                    addOval(android.graphics.RectF(cx + s * 0.44f, cy - s * 0.14f, cx + s * 0.72f, cy + s * 0.14f), android.graphics.Path.Direction.CW)
+                }
             shapes += ring
-            shapes += poly(
-                cx - s * 0.78f, cy + s * 0.56f,
-                cx + s * 0.62f, cy + s * 0.56f,
-                cx + s * 0.58f, cy + s * 0.72f,
-                cx - s * 0.72f, cy + s * 0.72f,
-            )
-        }        ru.azimut.app.core.model.PoiTypes.SHOP -> {
+            shapes +=
+                poly(
+                    cx - s * 0.78f,
+                    cy + s * 0.56f,
+                    cx + s * 0.62f,
+                    cy + s * 0.56f,
+                    cx + s * 0.58f,
+                    cy + s * 0.72f,
+                    cx - s * 0.72f,
+                    cy + s * 0.72f,
+                )
+        } ru.azimut.app.core.model.PoiTypes.SHOP -> {
             // Shopping bag: shops must not look like cafes.
             shapes += rect(cx - s * 0.62f, cy - s * 0.08f, cx + s * 0.62f, cy + s * 0.86f)
-            val handle = android.graphics.Path().apply {
-                fillType = android.graphics.Path.FillType.EVEN_ODD
-                addOval(android.graphics.RectF(cx - s * 0.3f, cy - s * 0.66f, cx + s * 0.3f, cy + s * 0.06f), android.graphics.Path.Direction.CW)
-                addOval(android.graphics.RectF(cx - s * 0.17f, cy - s * 0.52f, cx + s * 0.17f, cy - s * 0.08f), android.graphics.Path.Direction.CW)
-            }
+            val handle =
+                android.graphics.Path().apply {
+                    fillType = android.graphics.Path.FillType.EVEN_ODD
+                    addOval(android.graphics.RectF(cx - s * 0.3f, cy - s * 0.66f, cx + s * 0.3f, cy + s * 0.06f), android.graphics.Path.Direction.CW)
+                    addOval(android.graphics.RectF(cx - s * 0.17f, cy - s * 0.52f, cx + s * 0.17f, cy - s * 0.08f), android.graphics.Path.Direction.CW)
+                }
             shapes += handle
             accents += rect(cx - s * 0.62f, cy - s * 0.08f, cx + s * 0.62f, cy + s * 0.06f)
-        }        ru.azimut.app.core.model.PoiTypes.FUEL -> {
-            shapes += poly(
-                cx - s * 0.72f, cy - s,
-                cx + s * 0.18f, cy - s,
-                cx + s * 0.18f, cy + s,
-                cx - s * 0.72f, cy + s,
-            )
-            shapes += poly(
-                cx + s * 0.18f, cy - s * 0.45f,
-                cx + s * 0.62f, cy - s * 0.05f,
-                cx + s * 0.62f, cy + s * 0.7f,
-                cx + s * 0.25f, cy + s * 0.7f,
-                cx + s * 0.25f, cy + s * 0.35f,
-            )
+        } ru.azimut.app.core.model.PoiTypes.FUEL -> {
+            shapes +=
+                poly(
+                    cx - s * 0.72f,
+                    cy - s,
+                    cx + s * 0.18f,
+                    cy - s,
+                    cx + s * 0.18f,
+                    cy + s,
+                    cx - s * 0.72f,
+                    cy + s,
+                )
+            shapes +=
+                poly(
+                    cx + s * 0.18f,
+                    cy - s * 0.45f,
+                    cx + s * 0.62f,
+                    cy - s * 0.05f,
+                    cx + s * 0.62f,
+                    cy + s * 0.7f,
+                    cx + s * 0.25f,
+                    cy + s * 0.7f,
+                    cx + s * 0.25f,
+                    cy + s * 0.35f,
+                )
             accents += rect(cx - s * 0.55f, cy - s * 0.75f, cx - s * 0.0f, cy - s * 0.3f)
         }
         ru.azimut.app.core.model.PoiTypes.MEDICAL -> {
-            shapes += poly(
-                cx - s * 0.3f, cy - s,
-                cx + s * 0.3f, cy - s,
-                cx + s * 0.3f, cy - s * 0.3f,
-                cx + s, cy - s * 0.3f,
-                cx + s, cy + s * 0.3f,
-                cx + s * 0.3f, cy + s * 0.3f,
-                cx + s * 0.3f, cy + s,
-                cx - s * 0.3f, cy + s,
-                cx - s * 0.3f, cy + s * 0.3f,
-                cx - s, cy + s * 0.3f,
-                cx - s, cy - s * 0.3f,
-                cx - s * 0.3f, cy - s * 0.3f,
-            )
+            shapes +=
+                poly(
+                    cx - s * 0.3f,
+                    cy - s,
+                    cx + s * 0.3f,
+                    cy - s,
+                    cx + s * 0.3f,
+                    cy - s * 0.3f,
+                    cx + s,
+                    cy - s * 0.3f,
+                    cx + s,
+                    cy + s * 0.3f,
+                    cx + s * 0.3f,
+                    cy + s * 0.3f,
+                    cx + s * 0.3f,
+                    cy + s,
+                    cx - s * 0.3f,
+                    cy + s,
+                    cx - s * 0.3f,
+                    cy + s * 0.3f,
+                    cx - s,
+                    cy + s * 0.3f,
+                    cx - s,
+                    cy - s * 0.3f,
+                    cx - s * 0.3f,
+                    cy - s * 0.3f,
+                )
         }
         ru.azimut.app.core.model.PoiTypes.SIGHT -> {
             val d = android.graphics.Path()
@@ -1122,12 +1275,17 @@ private fun poiGlyph(
             shapes += d
         }
         ru.azimut.app.core.model.PoiTypes.TRANSPORT -> {
-            shapes += poly(
-                cx - s, cy - s * 0.55f,
-                cx + s, cy - s * 0.55f,
-                cx + s, cy + s * 0.55f,
-                cx - s, cy + s * 0.55f,
-            )
+            shapes +=
+                poly(
+                    cx - s,
+                    cy - s * 0.55f,
+                    cx + s,
+                    cy - s * 0.55f,
+                    cx + s,
+                    cy + s * 0.55f,
+                    cx - s,
+                    cy + s * 0.55f,
+                )
             shapes += oval(cx - s * 0.55f, cy + s * 0.75f, s * 0.24f)
             shapes += oval(cx + s * 0.55f, cy + s * 0.75f, s * 0.24f)
             accents += rect(cx - s * 0.7f, cy - s * 0.35f, cx - s * 0.1f, cy + s * 0.05f)
@@ -1135,11 +1293,15 @@ private fun poiGlyph(
         }
         ru.azimut.app.core.model.PoiTypes.COMPETITION -> {
             shapes += rect(cx - s * 0.62f, cy - s, cx - s * 0.38f, cy + s)
-            shapes += poly(
-                cx - s * 0.38f, cy - s,
-                cx + s * 0.95f, cy - s * 0.55f,
-                cx - s * 0.38f, cy - s * 0.05f,
-            )
+            shapes +=
+                poly(
+                    cx - s * 0.38f,
+                    cy - s,
+                    cx + s * 0.95f,
+                    cy - s * 0.55f,
+                    cx - s * 0.38f,
+                    cy - s * 0.05f,
+                )
         }
         ru.azimut.app.core.model.PoiTypes.OWN -> {
             val d = android.graphics.Path()
@@ -1182,9 +1344,15 @@ internal fun locationArrowBitmap(): android.graphics.Bitmap {
 internal fun gradeBucket(percent: Float): Int = gradeBucketOf(percent)
 
 /** Vivid per-track colors for journal «eye» lines (cycled by track index). */
-private val BG_TRACK_COLORS = listOf(
-    "#7E57C2", "#00ACC1", "#FF7043", "#66BB6A", "#5C6BC0", "#EC407A",
-)
+private val BG_TRACK_COLORS =
+    listOf(
+        "#7E57C2",
+        "#00ACC1",
+        "#FF7043",
+        "#66BB6A",
+        "#5C6BC0",
+        "#EC407A",
+    )
 
 /**
  * Splits [points] wherever a gap starts, so each returned run is a continuous stretch.
@@ -1209,7 +1377,10 @@ internal fun splitAtGaps(
 }
 
 /** Chains consecutive same-bucket segments into per-bucket line features. */
-internal fun gradeFeatures(points: List<Pair<Double, Double>>, grades: List<Float>): List<Feature> {
+internal fun gradeFeatures(
+    points: List<Pair<Double, Double>>,
+    grades: List<Float>,
+): List<Feature> {
     val tails = arrayOfNulls<Point>(4)
     val buckets = Array(4) { mutableListOf<Point>() }
     for (i in 1 until points.size) {
@@ -1223,15 +1394,16 @@ internal fun gradeFeatures(points: List<Pair<Double, Double>>, grades: List<Floa
         buckets[b].add(cur)
         tails[b] = cur
     }
-    return buckets.mapIndexed { index, pts ->
-        if (pts.size >= 2) {
-            Feature.fromGeometry(LineString.fromLngLats(pts)).apply {
-                addNumberProperty("grade", index + 1)
+    return buckets
+        .mapIndexed { index, pts ->
+            if (pts.size >= 2) {
+                Feature.fromGeometry(LineString.fromLngLats(pts)).apply {
+                    addNumberProperty("grade", index + 1)
+                }
+            } else {
+                null
             }
-        } else {
-            null
-        }
-    }.filterNotNull()
+        }.filterNotNull()
 }
 
 private const val STYLE_SAT = "asset://map_style_sat.json"
@@ -1240,13 +1412,18 @@ private const val STYLE_SAT = "asset://map_style_sat.json"
  * Offline regions cannot fetch asset:// style URLs, so any style used for an
  * offline download is dumped to a cache file and referenced via file://.
  */
-private fun offlineStyleUrl(context: android.content.Context, style: MapStyle, satellite: Boolean): String? {
+private fun offlineStyleUrl(
+    context: android.content.Context,
+    style: MapStyle,
+    satellite: Boolean,
+): String? {
     if (style.localPath != null) return null // local .mbtiles: nothing to fetch
-    val file = if (satellite) {
-        File(context.cacheDir, "offline-style-sat.json")
-    } else {
-        File(context.cacheDir, "offline-style-${style.id}.json")
-    }
+    val file =
+        if (satellite) {
+            File(context.cacheDir, "offline-style-sat.json")
+        } else {
+            File(context.cacheDir, "offline-style-${style.id}.json")
+        }
     if (!file.exists()) {
         file.writeText(
             if (satellite) {
@@ -1259,8 +1436,10 @@ private fun offlineStyleUrl(context: android.content.Context, style: MapStyle, s
     return "file://${file.absolutePath}"
 }
 
-private fun styleKey(mapLayer: String, mapStyle: String): String =
-    if (mapLayer == "satellite") "satellite" else "base:$mapStyle"
+private fun styleKey(
+    mapLayer: String,
+    mapStyle: String,
+): String = if (mapLayer == "satellite") "satellite" else "base:$mapStyle"
 
 private fun applyMapStyle(
     map: MapLibreMap,
@@ -1282,23 +1461,25 @@ private fun baseStyleJson(style: MapStyle): String {
     val attribution = jsonEscape(style.attribution)
     val maxZoom = style.androidMaxZoom
     // Imported .mbtiles: MapLibre reads the file itself (TileJSON comes from the file's metadata).
-    val source = if (style.localPath != null) {
-        """{"type":"raster","url":"mbtiles://${jsonEscape(style.localPath)}","tileSize":256}"""
-    } else {
-        """{"type":"raster","tiles":["$url"],"tileSize":256,"minzoom":0,"maxzoom":$maxZoom,"attribution":"$attribution"}"""
-    }
+    val source =
+        if (style.localPath != null) {
+            """{"type":"raster","url":"mbtiles://${jsonEscape(style.localPath)}","tileSize":256}"""
+        } else {
+            """{"type":"raster","tiles":["$url"],"tileSize":256,"minzoom":0,"maxzoom":$maxZoom,"attribution":"$attribution"}"""
+        }
     return """{"version":8,"name":"Azimuth ${jsonEscape(style.id)}","sources":{"$id":$source},"layers":[{"id":"background","type":"background","paint":{"background-color":"#1b2416"}},{"id":"$id","type":"raster","source":"$id","minzoom":0,"maxzoom":22}]}"""
 }
 
-private fun jsonEscape(value: String): String = buildString {
-    value.forEach { ch ->
-        when (ch) {
-            '\\' -> append("\\\\")
-            '"' -> append("\\\"")
-            '\n' -> append("\\n")
-            '\r' -> append("\\r")
-            '\t' -> append("\\t")
-            else -> append(ch)
+private fun jsonEscape(value: String): String =
+    buildString {
+        value.forEach { ch ->
+            when (ch) {
+                '\\' -> append("\\\\")
+                '"' -> append("\\\"")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                else -> append(ch)
+            }
         }
     }
-}

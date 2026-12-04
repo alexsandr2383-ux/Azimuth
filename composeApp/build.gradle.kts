@@ -10,6 +10,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ktlint)
+    alias(libs.plugins.detekt)
 }
 
 fun appInfo(name: String): String {
@@ -160,5 +162,25 @@ compose.desktop {
                 iconFile.set(project.file("src/desktopMain/resources/icon.ico"))
             }
         }
+    }
+}
+
+
+detekt {
+    config.setFrom(rootProject.file("config/detekt.yml"))
+    source.setFrom(
+        "src/commonMain/kotlin",
+        "src/androidMain/kotlin",
+        "src/desktopMain/kotlin",
+        "src/desktopTest/kotlin",
+    )
+    parallel = true
+}
+
+ktlint {
+    // The Gradle plugin's default engine (1.0.1) cannot parse Kotlin 2.1 sources.
+    version.set("1.5.0")
+    filter {
+        exclude { it.file.path.contains("build") }
     }
 }

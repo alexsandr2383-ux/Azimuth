@@ -54,8 +54,7 @@ object RouteData {
     const val SEGMENTS_DIR = "routing/segments4"
     const val PROFILES_DIR = "routing/profiles2"
 
-    fun segmentCount(): Int =
-        PlatformFiles.listFiles(SEGMENTS_DIR).count { it.endsWith(".rd5", ignoreCase = true) }
+    fun segmentCount(): Int = PlatformFiles.listFiles(SEGMENTS_DIR).count { it.endsWith(".rd5", ignoreCase = true) }
 
     /** BRouter segment covering [point]: 5°×5° tiles named by their south-west corner, e.g. E35_N40.rd5. */
     fun segmentFileName(point: GeoPoint): String {
@@ -89,17 +88,18 @@ object RouteData {
     }
 }
 
-fun TransportProfile.brouterProfileFile(): String = when (this) {
-    TransportProfile.FOOT -> "hiking-mountain.brf"
-    TransportProfile.BIKE -> "trekking.brf"
-    TransportProfile.MTB -> "mtb.brf"
-    TransportProfile.CAR -> "car-fast.brf"
-    TransportProfile.ENDURO,
-    TransportProfile.ATV,
-    -> "enduro.brf"
-    TransportProfile.MOTORCYCLE -> "moped.brf"
-    TransportProfile.OFFROAD -> "car-vario.brf"
-}
+fun TransportProfile.brouterProfileFile(): String =
+    when (this) {
+        TransportProfile.FOOT -> "hiking-mountain.brf"
+        TransportProfile.BIKE -> "trekking.brf"
+        TransportProfile.MTB -> "mtb.brf"
+        TransportProfile.CAR -> "car-fast.brf"
+        TransportProfile.ENDURO,
+        TransportProfile.ATV,
+        -> "enduro.brf"
+        TransportProfile.MOTORCYCLE -> "moped.brf"
+        TransportProfile.OFFROAD -> "car-vario.brf"
+    }
 
 /**
  * BRouter profile for a request, honouring the route-dialog switches.
@@ -107,18 +107,22 @@ fun TransportProfile.brouterProfileFile(): String = when (this) {
  * picks the most permissive profile, where a motorcycle may not get through at all.
  */
 fun RouteRequest.routingProfileFile(): String {
-    if (avoidTrails) return when (profile) {
-        TransportProfile.ENDURO, TransportProfile.ATV,
-        TransportProfile.MOTORCYCLE, TransportProfile.OFFROAD,
-        -> "car-vario.brf"
-        TransportProfile.MTB -> "trekking.brf"
-        else -> profile.brouterProfileFile()
+    if (avoidTrails) {
+        return when (profile) {
+            TransportProfile.ENDURO, TransportProfile.ATV,
+            TransportProfile.MOTORCYCLE, TransportProfile.OFFROAD,
+            -> "car-vario.brf"
+            TransportProfile.MTB -> "trekking.brf"
+            else -> profile.brouterProfileFile()
+        }
     }
-    if (susanin) return when (profile) {
-        TransportProfile.BIKE -> "mtb.brf"
-        TransportProfile.MOTORCYCLE -> "enduro.brf"
-        TransportProfile.CAR -> "car-vario.brf"
-        else -> profile.brouterProfileFile()
+    if (susanin) {
+        return when (profile) {
+            TransportProfile.BIKE -> "mtb.brf"
+            TransportProfile.MOTORCYCLE -> "enduro.brf"
+            TransportProfile.CAR -> "car-vario.brf"
+            else -> profile.brouterProfileFile()
+        }
     }
     return profile.brouterProfileFile()
 }

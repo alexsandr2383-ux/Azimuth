@@ -23,20 +23,21 @@ actual fun rememberGpxSaver(
     val failed = rememberUpdatedState(onError)
     val scope = rememberCoroutineScope()
     var pending by remember { mutableStateOf<String?>(null) }
-    val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/gpx+xml"),
-    ) { uri ->
-        val content = pending
-        pending = null
-        if (uri == null || content == null) return@rememberLauncherForActivityResult
-        // SAF writes can be slow for long tracks — keep them off the main thread.
-        scope.launch(Dispatchers.IO) {
-            runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
-                    ?: error("Cannot open $uri")
-            }.onSuccess { saved.value(displayName(context, uri)) }.onFailure { failed.value() }
+    val launcher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.CreateDocument("application/gpx+xml"),
+        ) { uri ->
+            val content = pending
+            pending = null
+            if (uri == null || content == null) return@rememberLauncherForActivityResult
+            // SAF writes can be slow for long tracks — keep them off the main thread.
+            scope.launch(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+                        ?: error("Cannot open $uri")
+                }.onSuccess { saved.value(displayName(context, uri)) }.onFailure { failed.value() }
+            }
         }
-    }
     return remember(launcher) {
         { suggestedName, content ->
             pending = content
@@ -46,16 +47,21 @@ actual fun rememberGpxSaver(
 }
 
 /** SAF document id is unreadable ("primary:Download/…"); show the real file name. */
-private fun displayName(context: android.content.Context, uri: android.net.Uri): String {
-    val fromProvider = runCatching {
-        context.contentResolver.query(
-            uri,
-            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
-            null,
-            null,
-            null,
-        )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-    }.getOrNull()
+private fun displayName(
+    context: android.content.Context,
+    uri: android.net.Uri,
+): String {
+    val fromProvider =
+        runCatching {
+            context.contentResolver
+                .query(
+                    uri,
+                    arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+        }.getOrNull()
     return fromProvider
         ?: uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
         ?: uri.toString()

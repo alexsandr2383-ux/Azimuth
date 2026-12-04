@@ -13,12 +13,12 @@ import ru.azimut.app.core.sync.SyncEntry
 import ru.azimut.app.core.sync.SyncManifest
 
 class SyncEngineTest {
-
     /** Old manifests (before the baseline fields) must keep decoding. */
     @Test
     fun entryOldJsonMigratesWithDefaults() {
-        val entry = Json { ignoreUnknownKeys = true }
-            .decodeFromString<SyncEntry>("""{"path":"tracks/x.gpx","size":10,"modifiedAt":123}""")
+        val entry =
+            Json { ignoreUnknownKeys = true }
+                .decodeFromString<SyncEntry>("""{"path":"tracks/x.gpx","size":10,"modifiedAt":123}""")
         assertEquals(0L, entry.remoteModifiedAt)
         assertEquals(0L, entry.remoteSize)
     }
@@ -29,9 +29,10 @@ class SyncEngineTest {
         // remote re-wrote the file when it was uploaded): nothing must transfer.
         val local = SyncManifest(listOf(SyncEntry("a.txt", 10, 5_000)))
         val remote = listOf(SyncEntry("a.txt", 10, 9_999))
-        val baseline = SyncManifest(
-            listOf(SyncEntry("a.txt", 10, 5_000, remoteModifiedAt = 9_999, remoteSize = 10)),
-        )
+        val baseline =
+            SyncManifest(
+                listOf(SyncEntry("a.txt", 10, 5_000, remoteModifiedAt = 9_999, remoteSize = 10)),
+            )
         val plan = SyncEngine.plan(local, remote, baseline)
         assertEquals(emptyList(), plan.upload)
         assertEquals(emptyList(), plan.download)
@@ -40,22 +41,25 @@ class SyncEngineTest {
 
     @Test
     fun planWithBaselineClassifiesOneSidedEdits() {
-        val local = SyncManifest(
+        val local =
+            SyncManifest(
+                listOf(
+                    SyncEntry("edited-local.txt", 20, 7_000), // edited since baseline
+                    SyncEntry("touched-remote.txt", 10, 5_000), // untouched locally
+                ),
+            )
+        val remote =
             listOf(
-                SyncEntry("edited-local.txt", 20, 7_000), // edited since baseline
-                SyncEntry("touched-remote.txt", 10, 5_000), // untouched locally
-            ),
-        )
-        val remote = listOf(
-            SyncEntry("edited-local.txt", 10, 5_000), // untouched remotely
-            SyncEntry("touched-remote.txt", 30, 8_000), // edited remotely
-        )
-        val baseline = SyncManifest(
-            listOf(
-                SyncEntry("edited-local.txt", 10, 5_000, remoteModifiedAt = 5_000, remoteSize = 10),
-                SyncEntry("touched-remote.txt", 10, 5_000, remoteModifiedAt = 5_000, remoteSize = 10),
-            ),
-        )
+                SyncEntry("edited-local.txt", 10, 5_000), // untouched remotely
+                SyncEntry("touched-remote.txt", 30, 8_000), // edited remotely
+            )
+        val baseline =
+            SyncManifest(
+                listOf(
+                    SyncEntry("edited-local.txt", 10, 5_000, remoteModifiedAt = 5_000, remoteSize = 10),
+                    SyncEntry("touched-remote.txt", 10, 5_000, remoteModifiedAt = 5_000, remoteSize = 10),
+                ),
+            )
         val plan = SyncEngine.plan(local, remote, baseline)
         assertEquals(listOf("edited-local.txt"), plan.upload)
         assertEquals(listOf("touched-remote.txt"), plan.download)
@@ -66,19 +70,21 @@ class SyncEngineTest {
     fun planWithBaselineConflictsOnlyOnBothSidedEdits() {
         val local = SyncManifest(listOf(SyncEntry("c.txt", 20, 7_000)))
         val remote = listOf(SyncEntry("c.txt", 30, 8_000))
-        val baseline = SyncManifest(
-            listOf(SyncEntry("c.txt", 10, 5_000, remoteModifiedAt = 5_000, remoteSize = 10)),
-        )
+        val baseline =
+            SyncManifest(
+                listOf(SyncEntry("c.txt", 10, 5_000, remoteModifiedAt = 5_000, remoteSize = 10)),
+            )
         val plan = SyncEngine.plan(local, remote, baseline)
         assertEquals(emptyList(), plan.upload)
         assertEquals(emptyList(), plan.download)
         assertEquals(listOf("c.txt"), plan.conflicts.map { it.path })
         // Identical content on both sides is not a conflict even after both mtimes moved.
-        val same = SyncEngine.plan(
-            SyncManifest(listOf(SyncEntry("c.txt", 20, 7_000, hash = "42"))),
-            listOf(SyncEntry("c.txt", 20, 8_000, hash = "42")),
-            baseline,
-        )
+        val same =
+            SyncEngine.plan(
+                SyncManifest(listOf(SyncEntry("c.txt", 20, 7_000, hash = "42"))),
+                listOf(SyncEntry("c.txt", 20, 8_000, hash = "42")),
+                baseline,
+            )
         assertEquals(emptyList(), same.conflicts)
     }
 
@@ -87,16 +93,23 @@ class SyncEngineTest {
         val files: MutableMap<String, Pair<ByteArray, Long>>,
     ) : RemoteStorage {
         override val name = "fake"
+
         override suspend fun read(relativePath: String): ByteArray? = files[relativePath]?.first
-        override suspend fun write(relativePath: String, bytes: ByteArray): Boolean {
+
+        override suspend fun write(
+            relativePath: String,
+            bytes: ByteArray,
+        ): Boolean {
             files[relativePath] = bytes to System.currentTimeMillis()
             return true
         }
 
         override suspend fun delete(relativePath: String): Boolean = files.remove(relativePath) != null
-        override suspend fun listAll(): List<SyncEntry> = files.map { (path, value) ->
-            SyncEntry(path, value.first.size.toLong(), value.second)
-        }
+
+        override suspend fun listAll(): List<SyncEntry> =
+            files.map { (path, value) ->
+                SyncEntry(path, value.first.size.toLong(), value.second)
+            }
     }
 
     @Test
@@ -106,8 +119,11 @@ class SyncEngineTest {
         System.setProperty("user.home", temp.absolutePath)
         try {
             val localBytes = byteArrayOf(1, 2, 3, 4)
-            ru.azimut.app.core.platform.PlatformFiles.writeBytes("tracks/x.bin", localBytes)
-            val localMtime = ru.azimut.app.core.platform.PlatformFiles.lastModified("tracks/x.bin")
+            ru.azimut.app.core.platform.PlatformFiles
+                .writeBytes("tracks/x.bin", localBytes)
+            val localMtime =
+                ru.azimut.app.core.platform.PlatformFiles
+                    .lastModified("tracks/x.bin")
             val remoteBytes = byteArrayOf(9, 9)
             val storage = FakeStorage(mutableMapOf("tracks/x.bin" to (remoteBytes to localMtime)))
 
@@ -141,8 +157,11 @@ class SyncEngineTest {
         System.setProperty("user.home", temp.absolutePath)
         try {
             val localBytes = byteArrayOf(0, 0xFF.toByte(), 0x7F, 1)
-            ru.azimut.app.core.platform.PlatformFiles.writeBytes("tracks/y.bin", localBytes)
-            val localMtime = ru.azimut.app.core.platform.PlatformFiles.lastModified("tracks/y.bin")
+            ru.azimut.app.core.platform.PlatformFiles
+                .writeBytes("tracks/y.bin", localBytes)
+            val localMtime =
+                ru.azimut.app.core.platform.PlatformFiles
+                    .lastModified("tracks/y.bin")
             val remoteBytes = byteArrayOf(5, 6, 7)
             // Remote newer by 800 ms: inside the 1 s copy window, outside the 500 ms tie.
             val storage = FakeStorage(mutableMapOf("tracks/y.bin" to (remoteBytes to localMtime + 800)))
@@ -152,14 +171,20 @@ class SyncEngineTest {
             // Remote version downloaded...
             assertEquals(
                 remoteBytes.toList(),
-                ru.azimut.app.core.platform.PlatformFiles.readBytes("tracks/y.bin")!!.toList(),
+                ru.azimut.app.core.platform.PlatformFiles
+                    .readBytes("tracks/y.bin")!!
+                    .toList(),
             )
             // ...and the local binary copy is byte-exact (writeText would have mangled it).
-            val copyName = ru.azimut.app.core.platform.PlatformFiles.listFiles("tracks")
-                .single { it.contains("conflict-") }
+            val copyName =
+                ru.azimut.app.core.platform.PlatformFiles
+                    .listFiles("tracks")
+                    .single { it.contains("conflict-") }
             assertEquals(
                 localBytes.toList(),
-                ru.azimut.app.core.platform.PlatformFiles.readBytes("tracks/$copyName")!!.toList(),
+                ru.azimut.app.core.platform.PlatformFiles
+                    .readBytes("tracks/$copyName")!!
+                    .toList(),
             )
         } finally {
             System.setProperty("user.home", oldHome)
@@ -203,8 +228,11 @@ class SyncEngineTest {
         System.setProperty("user.home", temp.absolutePath)
         try {
             val localBytes = ByteArray(600 * 1024) { 7 }
-            ru.azimut.app.core.platform.PlatformFiles.writeBytes("maps/big.mbtiles", localBytes)
-            val mtime = ru.azimut.app.core.platform.PlatformFiles.lastModified("maps/big.mbtiles")
+            ru.azimut.app.core.platform.PlatformFiles
+                .writeBytes("maps/big.mbtiles", localBytes)
+            val mtime =
+                ru.azimut.app.core.platform.PlatformFiles
+                    .lastModified("maps/big.mbtiles")
             val storage = FakeStorage(mutableMapOf("maps/big.mbtiles" to (localBytes.copyOf() to mtime)))
 
             // Identical bytes: nothing to transfer, no conflict copies.

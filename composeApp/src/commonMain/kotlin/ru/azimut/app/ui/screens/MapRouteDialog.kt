@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
@@ -44,7 +43,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -64,7 +62,6 @@ import ru.azimut.app.core.routing.RouteResult
 import ru.azimut.app.core.routing.formatRouteDuration
 import ru.azimut.app.ui.components.PlatformBackHandler
 import ru.azimut.app.ui.tr
-import androidx.compose.ui.window.DialogProperties
 
 internal enum class RouteTarget { FROM, TO }
 
@@ -128,11 +125,29 @@ internal fun RouteDialog(
             }
             if (tab == 0) {
                 RouteBuilderTab(
-                    from, to, profileId, canUseCurrent, busy, result,
-                    onFromCurrent, onFromPick, onToCurrent, onToPick, onSwap,
-                    viaCount, onClearVia, onClearAll, onProfileChange,
-                    avoidTrails, onAvoidTrailsChange, susanin, onBuild,
-                    segmentsProgress, missingSegmentCount, onDownloadSegments, fuelText,
+                    from,
+                    to,
+                    profileId,
+                    canUseCurrent,
+                    busy,
+                    result,
+                    onFromCurrent,
+                    onFromPick,
+                    onToCurrent,
+                    onToPick,
+                    onSwap,
+                    viaCount,
+                    onClearVia,
+                    onClearAll,
+                    onProfileChange,
+                    avoidTrails,
+                    onAvoidTrailsChange,
+                    susanin,
+                    onBuild,
+                    segmentsProgress,
+                    missingSegmentCount,
+                    onDownloadSegments,
+                    fuelText,
                 )
             } else {
                 SavedTracksTab(summaries, onShowSaved, onOpenJournal)
@@ -280,7 +295,7 @@ private fun RouteBuilderTab(
                                 tr(
                                     "Скачать данные для роутинга ($missingSegmentCount)",
                                     "Download routing data ($missingSegmentCount)",
-                                )
+                                ),
                             )
                         }
                     }
@@ -380,42 +395,50 @@ private fun RouteEndpointRow(
 }
 
 @Composable
-internal fun routeWarnings(result: RouteResult): List<String> = buildList {
-    if (result.trailCount > 0) {
-        add(
-            tr(
-                "ТРОПА (не дорога): ${result.trailCount} уч., ${formatDistance(result.trailMeters.toDouble())}",
-                "TRAIL (not a road): ${result.trailCount} sections, ${formatDistance(result.trailMeters.toDouble())}",
+internal fun routeWarnings(result: RouteResult): List<String> =
+    buildList {
+        if (result.trailCount > 0) {
+            add(
+                tr(
+                    "ТРОПА (не дорога): ${result.trailCount} уч., ${formatDistance(result.trailMeters.toDouble())}",
+                    "TRAIL (not a road): ${result.trailCount} sections, ${formatDistance(result.trailMeters.toDouble())}",
+                ),
             )
-        )
-    }
-    if (result.restrictedMeters > 0) {
-        add(
-            tr(
-                "Запрет для мото по OSM: ${formatDistance(result.restrictedMeters.toDouble())}",
-                "Motor vehicles banned per OSM: ${formatDistance(result.restrictedMeters.toDouble())}",
+        }
+        if (result.restrictedMeters > 0) {
+            add(
+                tr(
+                    "Запрет для мото по OSM: ${formatDistance(result.restrictedMeters.toDouble())}",
+                    "Motor vehicles banned per OSM: ${formatDistance(result.restrictedMeters.toDouble())}",
+                ),
             )
-        )
+        }
+        if (result.fordCount > 0) add(tr("Броды: ${result.fordCount}", "Fords: ${result.fordCount}"))
     }
-    if (result.fordCount > 0) add(tr("Броды: ${result.fordCount}", "Fords: ${result.fordCount}"))
-}
 
 @Composable
 private fun routeErrorText(result: RouteResult): String {
-    val details = result.details?.takeIf { it.isNotBlank() }?.let { "\n$it" }.orEmpty()
+    val details =
+        result.details
+            ?.takeIf { it.isNotBlank() }
+            ?.let { "\n$it" }
+            .orEmpty()
     return when (result.error) {
-        RouteError.NO_SEGMENTS -> tr(
-            "Нет данных для роутинга в этом районе. Скачайте недостающие файлы прямо отсюда:",
-            "No routing data for this area. Download the missing files right here:",
-        ) + details
-        RouteError.NO_ROUTE -> tr(
-            "Маршрут не найден. Проверьте, что обе точки лежат в загруженных сегментах.",
-            "Route not found. Check that both points are inside imported segments.",
-        ) + details
-        RouteError.FAILED -> tr(
-            "Ошибка офлайн-роутера.",
-            "Offline router error.",
-        ) + details
+        RouteError.NO_SEGMENTS ->
+            tr(
+                "Нет данных для роутинга в этом районе. Скачайте недостающие файлы прямо отсюда:",
+                "No routing data for this area. Download the missing files right here:",
+            ) + details
+        RouteError.NO_ROUTE ->
+            tr(
+                "Маршрут не найден. Проверьте, что обе точки лежат в загруженных сегментах.",
+                "Route not found. Check that both points are inside imported segments.",
+            ) + details
+        RouteError.FAILED ->
+            tr(
+                "Ошибка офлайн-роутера.",
+                "Offline router error.",
+            ) + details
         RouteError.NONE -> ""
     }
 }

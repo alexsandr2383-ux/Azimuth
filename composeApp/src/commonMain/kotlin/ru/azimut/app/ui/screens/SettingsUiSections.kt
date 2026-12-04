@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -32,7 +31,9 @@ import ru.azimut.app.ui.tr
 fun SettingsGroupLabel(text: String) {
     androidx.compose.material3.Text(
         text.uppercase(),
-        modifier = androidx.compose.ui.Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
+        modifier =
+            androidx.compose.ui.Modifier
+                .padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
         style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
         color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
     )

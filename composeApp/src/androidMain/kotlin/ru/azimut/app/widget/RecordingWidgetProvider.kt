@@ -11,13 +11,11 @@ import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
 import ru.azimut.app.MainActivity
 import ru.azimut.app.R
-import ru.azimut.app.core.location.RecordingControl
 import ru.azimut.app.core.location.TrackRecorder
 import ru.azimut.app.core.platform.AndroidApp
 import ru.azimut.app.core.platform.AppCommands
 
 class RecordingWidgetProvider : AppWidgetProvider() {
-
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
@@ -34,7 +32,10 @@ class RecordingWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
         super.onReceive(context, intent)
         if (intent.action == ACTION_RECORD) startRecording(context)
     }
@@ -56,18 +57,23 @@ class RecordingWidgetProvider : AppWidgetProvider() {
     }
 
     private fun hasLocationPermission(context: Context): Boolean {
-        val fine = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_FINE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        val coarse = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_COARSE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
+        val fine =
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+            ) == PackageManager.PERMISSION_GRANTED
+        val coarse =
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+            ) == PackageManager.PERMISSION_GRANTED
         return fine || coarse
     }
 
-    private fun openApp(context: Context, startRecording: Boolean = false) {
+    private fun openApp(
+        context: Context,
+        startRecording: Boolean = false,
+    ) {
         runCatching {
             context.startActivity(
                 Intent(context, MainActivity::class.java).apply {
@@ -78,7 +84,10 @@ class RecordingWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    private fun openAppIntent(context: Context, requestCode: Int): PendingIntent =
+    private fun openAppIntent(
+        context: Context,
+        requestCode: Int,
+    ): PendingIntent =
         PendingIntent.getActivity(
             context,
             requestCode,
@@ -89,7 +98,11 @@ class RecordingWidgetProvider : AppWidgetProvider() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-    private fun broadcast(context: Context, action: String, requestCode: Int): PendingIntent =
+    private fun broadcast(
+        context: Context,
+        action: String,
+        requestCode: Int,
+    ): PendingIntent =
         PendingIntent.getBroadcast(
             context,
             requestCode,

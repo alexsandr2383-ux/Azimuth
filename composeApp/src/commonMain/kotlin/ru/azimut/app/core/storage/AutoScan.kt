@@ -10,15 +10,21 @@ import ru.azimut.app.core.map.UserMaps
 import ru.azimut.app.core.platform.PlatformFiles
 
 @Serializable
-private data class ScannedFile(val name: String, val fingerprint: String)
+private data class ScannedFile(
+    val name: String,
+    val fingerprint: String,
+)
 
 @Serializable
-private data class ScanState(val files: List<ScannedFile> = emptyList())
+private data class ScanState(
+    val files: List<ScannedFile> = emptyList(),
+)
 
-private val json = Json {
-    ignoreUnknownKeys = true
-    encodeDefaults = true
-}
+private val json =
+    Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
 
 private val TRACK_EXTS = ru.azimut.app.core.import.ImportExts.TRACK
 private val MAP_EXTS = ru.azimut.app.core.import.ImportExts.MAP
@@ -31,22 +37,25 @@ private val DEM_EXTS = ru.azimut.app.core.import.ImportExts.DEM
 object AutoScan {
     private const val STATE_PATH = "import/autoscan.json"
 
-    data class Pending(val name: String, val fingerprint: String)
+    data class Pending(
+        val name: String,
+        val fingerprint: String,
+    )
 
-    fun pending(): List<Pending> = runCatching {
-        val known = loadState().files.associate { it.name to it.fingerprint }
-        PlatformFiles.listFiles("import")
-            .filter { name ->
-                if (name == "autoscan.json") return@filter false // our own state file
-                val ext = name.substringAfterLast('.', "").lowercase()
-                ext in TRACK_EXTS || ext in MAP_EXTS || ext in DEM_EXTS
-            }
-            .mapNotNull { name ->
-                val fingerprint = fingerprint(name) ?: return@mapNotNull null
-                if (known[name] == fingerprint) null else Pending(name, fingerprint)
-            }
-            .sortedBy { it.name.lowercase() }
-    }.getOrDefault(emptyList())
+    fun pending(): List<Pending> =
+        runCatching {
+            val known = loadState().files.associate { it.name to it.fingerprint }
+            PlatformFiles
+                .listFiles("import")
+                .filter { name ->
+                    if (name == "autoscan.json") return@filter false // our own state file
+                    val ext = name.substringAfterLast('.', "").lowercase()
+                    ext in TRACK_EXTS || ext in MAP_EXTS || ext in DEM_EXTS
+                }.mapNotNull { name ->
+                    val fingerprint = fingerprint(name) ?: return@mapNotNull null
+                    if (known[name] == fingerprint) null else Pending(name, fingerprint)
+                }.sortedBy { it.name.lowercase() }
+        }.getOrDefault(emptyList())
 
     fun readText(name: String): String? = PlatformFiles.readText("import/$name")
 
@@ -63,21 +72,22 @@ object AutoScan {
      * Converts a raster .sqlitedb/.gpkg from import/ into an .mbtiles in maps/.
      * RMaps databases are assumed TMS (flip off); GeoPackage rows are flipped by spec.
      */
-    fun importTileDb(name: String): Boolean = runCatching {
-        val base = name.substringBeforeLast('.')
-        val sourcePath = "${PlatformFiles.navDataRoot()}/import/$name"
-        val destPath = "${PlatformFiles.navDataRoot()}/${UserMaps.DIR}/$base.mbtiles"
-        val flipped = PlatformFiles.exists("import/$name.flip") // manual override file
-        val ok = TileDb.convertToMbtiles(sourcePath, destPath, flipY = flipped)
-        if (ok) {
-            val info = MbTiles.readInfo(destPath)
-            if (info == null || !info.isRaster) {
-                PlatformFiles.delete("${UserMaps.DIR}/$base.mbtiles")
-                return false
+    fun importTileDb(name: String): Boolean =
+        runCatching {
+            val base = name.substringBeforeLast('.')
+            val sourcePath = "${PlatformFiles.navDataRoot()}/import/$name"
+            val destPath = "${PlatformFiles.navDataRoot()}/${UserMaps.DIR}/$base.mbtiles"
+            val flipped = PlatformFiles.exists("import/$name.flip") // manual override file
+            val ok = TileDb.convertToMbtiles(sourcePath, destPath, flipY = flipped)
+            if (ok) {
+                val info = MbTiles.readInfo(destPath)
+                if (info == null || !info.isRaster) {
+                    PlatformFiles.delete("${UserMaps.DIR}/$base.mbtiles")
+                    return false
+                }
             }
-        }
-        ok
-    }.getOrDefault(false)
+            ok
+        }.getOrDefault(false)
 
     fun mark(files: List<Pending>) {
         if (files.isEmpty()) return
@@ -97,21 +107,22 @@ object AutoScan {
             .getOrDefault(ScanState())
     }
 
-    private fun fingerprint(name: String): String? = when {
-        name.endsWith(".kmz", ignoreCase = true) ||
-            name.endsWith(".osf", ignoreCase = true) ||
-            name.endsWith(".mbtiles", ignoreCase = true) ||
-            name.endsWith(".sqlitedb", ignoreCase = true) ||
-            name.endsWith(".gpkg", ignoreCase = true) ||
-            name.endsWith(".hgt", ignoreCase = true) ||
-            name.endsWith(".tif", ignoreCase = true) ||
-            name.endsWith(".tiff", ignoreCase = true) -> {
-            val size = PlatformFiles.size("import/$name")
-            if (size <= 0L) null else size.toString()
+    private fun fingerprint(name: String): String? =
+        when {
+            name.endsWith(".kmz", ignoreCase = true) ||
+                name.endsWith(".osf", ignoreCase = true) ||
+                name.endsWith(".mbtiles", ignoreCase = true) ||
+                name.endsWith(".sqlitedb", ignoreCase = true) ||
+                name.endsWith(".gpkg", ignoreCase = true) ||
+                name.endsWith(".hgt", ignoreCase = true) ||
+                name.endsWith(".tif", ignoreCase = true) ||
+                name.endsWith(".tiff", ignoreCase = true) -> {
+                val size = PlatformFiles.size("import/$name")
+                if (size <= 0L) null else size.toString()
+            }
+            else -> {
+                val text = PlatformFiles.readText("import/$name") ?: return null
+                "${text.length}:${text.hashCode()}"
+            }
         }
-        else -> {
-            val text = PlatformFiles.readText("import/$name") ?: return null
-            "${text.length}:${text.hashCode()}"
-        }
-    }
 }

@@ -1,6 +1,5 @@
 package ru.azimut.app.core.export
 
-import ru.azimut.app.core.model.GeoPoint
 import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.Graphics2D
@@ -16,45 +15,64 @@ import kotlin.math.min
 
 /** Desktop renderer: java.awt offscreen image, PNG via ImageIO. */
 actual object TrackImageRenderer {
-    actual fun renderPng(sheet: TrackSheet, width: Int, height: Int): ByteArray? = runCatching {
-        val image = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
-        val g = image.createGraphics()
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        g.color = Color(0x18, 0x1D, 0x16)
-        g.fillRect(0, 0, width, height)
+    actual fun renderPng(
+        sheet: TrackSheet,
+        width: Int,
+        height: Int,
+    ): ByteArray? =
+        runCatching {
+            val image = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
+            val g = image.createGraphics()
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            g.color = Color(0x18, 0x1D, 0x16)
+            g.fillRect(0, 0, width, height)
 
-        val textHeight = 18
-        val lines = sheet.lines.size
-        val textBlock = lines * (textHeight + 4) + 12
-        val mapHeight = height - textBlock
-        val profileHeight = if (sheet.heights.any { it != null }) 110 else 0
-        val sketchHeight = mapHeight - profileHeight
+            val textHeight = 18
+            val lines = sheet.lines.size
+            val textBlock = lines * (textHeight + 4) + 12
+            val mapHeight = height - textBlock
+            val profileHeight = if (sheet.heights.any { it != null }) 110 else 0
+            val sketchHeight = mapHeight - profileHeight
 
-        drawSketch(g, sheet, 0, 0, width, sketchHeight)
-        if (profileHeight > 0) drawProfile(g, sheet, 0, sketchHeight, width, profileHeight)
+            drawSketch(g, sheet, 0, 0, width, sketchHeight)
+            if (profileHeight > 0) drawProfile(g, sheet, 0, sketchHeight, width, profileHeight)
 
-        g.color = Color.WHITE
-        g.font = java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, textHeight - 2)
-        var y = sketchHeight + profileHeight + textHeight
-        for (line in sheet.lines) {
-            g.drawString(line, 10, y)
-            y += textHeight + 4
-        }
-        g.dispose()
-        ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
-    }.getOrNull()
+            g.color = Color.WHITE
+            g.font = java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, textHeight - 2)
+            var y = sketchHeight + profileHeight + textHeight
+            for (line in sheet.lines) {
+                g.drawString(line, 10, y)
+                y += textHeight + 4
+            }
+            g.dispose()
+            ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
+        }.getOrNull()
 
-    private fun drawSketch(g: Graphics2D, sheet: TrackSheet, x: Int, y: Int, w: Int, h: Int) {
+    private fun drawSketch(
+        g: Graphics2D,
+        sheet: TrackSheet,
+        x: Int,
+        y: Int,
+        w: Int,
+        h: Int,
+    ) {
         val pts = sheet.track.points
         if (pts.isEmpty()) return
-        var latMin = 90.0; var latMax = -90.0; var lonMin = 180.0; var lonMax = -180.0
+        var latMin = 90.0
+        var latMax = -90.0
+        var lonMin = 180.0
+        var lonMax = -180.0
         for (p in pts) {
-            latMin = min(latMin, p.lat); latMax = max(latMax, p.lat)
-            lonMin = min(lonMin, p.lon); lonMax = max(lonMax, p.lon)
+            latMin = min(latMin, p.lat)
+            latMax = max(latMax, p.lat)
+            lonMin = min(lonMin, p.lon)
+            lonMax = max(lonMax, p.lon)
         }
         for (wp in sheet.waypoints) {
-            latMin = min(latMin, wp.lat); latMax = max(latMax, wp.lat)
-            lonMin = min(lonMin, wp.lon); lonMax = max(lonMax, wp.lon)
+            latMin = min(latMin, wp.lat)
+            latMax = max(latMax, wp.lat)
+            lonMin = min(lonMin, wp.lon)
+            lonMax = max(lonMax, wp.lon)
         }
         val margin = 24
         val spanLat = max(latMax - latMin, 1e-5)
@@ -63,7 +81,11 @@ actual object TrackImageRenderer {
         val scaleX = (w - margin * 2) / (spanLon * lonScale)
         val scaleY = (h - margin * 2) / spanLat
         val scale = min(scaleX, scaleY)
-        fun px(lat: Double, lon: Double): Pair<Float, Float> {
+
+        fun px(
+            lat: Double,
+            lon: Double,
+        ): Pair<Float, Float> {
             val fx = (lon - (lonMin + lonMax) / 2) * lonScale * scale + w / 2.0
             val fy = ((latMin + latMax) / 2 - lat) * scale + h / 2.0
             return (x + fx).toFloat() to (y + fy).toFloat()
@@ -97,8 +119,9 @@ actual object TrackImageRenderer {
         g.color = Color.LIGHT_GRAY
         g.stroke = BasicStroke(1f)
         val metersPerPx = 111_320.0 * lonScale / scale
-        val barMeters = listOf(100, 500, 1000, 5000, 10000, 50000)
-            .first { m -> m >= metersPerPx * 60 }
+        val barMeters =
+            listOf(100, 500, 1000, 5000, 10000, 50000)
+                .first { m -> m >= metersPerPx * 60 }
         val barPx = (barMeters / metersPerPx).toInt().coerceAtMost(w - 40)
         val barY = y0For(h)
         g.drawLine(20, barY, 20 + barPx, barY)
@@ -106,12 +129,19 @@ actual object TrackImageRenderer {
     }
 
     private fun y0For(h: Int): Int = h - 12
+
     private fun Int.pow(n: Int): Int = Math.pow(this.toDouble(), n.toDouble()).toInt()
 
-    private fun formatMeters(m: Double): String =
-        if (m < 1000) "${m.toInt()} m" else "${(m / 1000).toInt()} km"
+    private fun formatMeters(m: Double): String = if (m < 1000) "${m.toInt()} m" else "${(m / 1000).toInt()} km"
 
-    private fun drawProfile(g: Graphics2D, sheet: TrackSheet, x: Int, y: Int, w: Int, h: Int) {
+    private fun drawProfile(
+        g: Graphics2D,
+        sheet: TrackSheet,
+        x: Int,
+        y: Int,
+        w: Int,
+        h: Int,
+    ) {
         val heights = sheet.heights
         val known = heights.filterNotNull()
         if (known.isEmpty()) return
@@ -144,18 +174,21 @@ actual object TrackImageRenderer {
 }
 
 actual object TrackImagePixels {
-    actual fun fromPng(png: ByteArray): Triple<IntArray, Int, Int>? = runCatching {
-        val image = ImageIO.read(ByteArrayInputStream(png)) ?: return null
-        val w = image.width
-        val h = image.height
-        val rgb = IntArray(w * h)
-        image.getRGB(0, 0, w, h, rgb, 0, w)
-        Triple(rgb, w, h)
-    }.getOrNull()
+    actual fun fromPng(png: ByteArray): Triple<IntArray, Int, Int>? =
+        runCatching {
+            val image = ImageIO.read(ByteArrayInputStream(png)) ?: return null
+            val w = image.width
+            val h = image.height
+            val rgb = IntArray(w * h)
+            image.getRGB(0, 0, w, h, rgb, 0, w)
+            Triple(rgb, w, h)
+        }.getOrNull()
 }
 
 actual object Deflate {
-    actual fun compress(bytes: ByteArray): ByteArray = ByteArrayOutputStream().also { out ->
-        DeflaterOutputStream(out).use { it.write(bytes) }
-    }.toByteArray()
+    actual fun compress(bytes: ByteArray): ByteArray =
+        ByteArrayOutputStream()
+            .also { out ->
+                DeflaterOutputStream(out).use { it.write(bytes) }
+            }.toByteArray()
 }

@@ -10,7 +10,6 @@ import kotlin.test.assertEquals
  * without a recognisable hint may fall through to "other".
  */
 class PoiTypesTest {
-
     @Test
     fun geocacheSymbolAndTypeBecomeCache() {
         assertEquals(PoiTypes.CACHE, PoiTypes.fromGpx("Geocache", null, "TR204"))

@@ -6,7 +6,12 @@ package ru.azimut.app.core.sync
  * code — that limitation is stated in Help).
  */
 expect object SecretStore {
-    fun saveSecret(key: String, value: String)
+    fun saveSecret(
+        key: String,
+        value: String,
+    )
+
     fun loadSecret(key: String): String?
+
     fun deleteSecret(key: String)
 }

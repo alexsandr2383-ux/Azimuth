@@ -21,7 +21,11 @@ data class TrackSheet(
  */
 expect object TrackImageRenderer {
     /** Renders to PNG bytes; null when rendering is unavailable. */
-    fun renderPng(sheet: TrackSheet, width: Int, height: Int): ByteArray?
+    fun renderPng(
+        sheet: TrackSheet,
+        width: Int,
+        height: Int,
+    ): ByteArray?
 }
 
 /** Raw RGB pixels (row-major, top-down) for embedding into the PDF. */

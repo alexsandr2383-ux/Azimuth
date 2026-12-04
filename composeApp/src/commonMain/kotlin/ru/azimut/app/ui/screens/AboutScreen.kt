@@ -95,7 +95,10 @@ fun AboutScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun Info(label: String, value: String) {
+private fun Info(
+    label: String,
+    value: String,
+) {
     Column(Modifier.padding(vertical = 4.dp)) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyMedium)

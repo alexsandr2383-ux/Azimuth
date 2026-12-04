@@ -32,67 +32,92 @@ actual object PlatformFiles {
         }
     }
 
-    actual fun readText(relativePath: String): String? = runCatching {
-        val file = File(root, relativePath)
-        if (file.exists()) file.readText() else null
-    }.getOrNull()
+    actual fun readText(relativePath: String): String? =
+        runCatching {
+            val file = File(root, relativePath)
+            if (file.exists()) file.readText() else null
+        }.getOrNull()
 
-    actual fun readBytes(relativePath: String): ByteArray? = runCatching {
-        val file = File(root, relativePath)
-        if (file.exists()) file.readBytes() else null
-    }.getOrNull()
+    actual fun readBytes(relativePath: String): ByteArray? =
+        runCatching {
+            val file = File(root, relativePath)
+            if (file.exists()) file.readBytes() else null
+        }.getOrNull()
 
-    actual fun writeText(relativePath: String, text: String) {
+    actual fun writeText(
+        relativePath: String,
+        text: String,
+    ) {
         writeAtomically(File(root, relativePath), text.toByteArray(Charsets.UTF_8))
     }
 
-    actual fun writeBytes(relativePath: String, bytes: ByteArray) {
+    actual fun writeBytes(
+        relativePath: String,
+        bytes: ByteArray,
+    ) {
         writeAtomically(File(root, relativePath), bytes)
     }
 
-    actual fun listFiles(relativeDir: String): List<String> =
-        File(root, relativeDir).listFiles()?.filter { it.isFile }?.map { it.name } ?: emptyList()
+    actual fun listFiles(relativeDir: String): List<String> = File(root, relativeDir).listFiles()?.filter { it.isFile }?.map { it.name } ?: emptyList()
 
     actual fun listAllFiles(relativeDir: String): List<String> {
         val base = File(root, relativeDir)
         if (!base.exists()) return emptyList()
-        return base.walkTopDown().filter { it.isFile }.map { it.relativeTo(root).invariantSeparatorsPath }.toList()
+        return base
+            .walkTopDown()
+            .filter { it.isFile }
+            .map { it.relativeTo(root).invariantSeparatorsPath }
+            .toList()
     }
 
     actual fun freeSpaceBytes(): Long = runCatching { root.usableSpace }.getOrDefault(-1L)
 
-    actual fun copy(fromRelativePath: String, toRelativePath: String): Boolean = runCatching {
-        val source = File(root, fromRelativePath)
-        val target = File(root, toRelativePath)
-        target.parentFile?.mkdirs()
-        source.copyTo(target, overwrite = true)
-        true
-    }.getOrDefault(false)
+    actual fun copy(
+        fromRelativePath: String,
+        toRelativePath: String,
+    ): Boolean =
+        runCatching {
+            val source = File(root, fromRelativePath)
+            val target = File(root, toRelativePath)
+            target.parentFile?.mkdirs()
+            source.copyTo(target, overwrite = true)
+            true
+        }.getOrDefault(false)
 
-    actual fun size(relativePath: String): Long =
-        runCatching { File(root, relativePath).length() }.getOrDefault(0L)
+    actual fun size(relativePath: String): Long = runCatching { File(root, relativePath).length() }.getOrDefault(0L)
 
     actual fun delete(relativePath: String): Boolean = File(root, relativePath).delete()
 
-    actual fun lastModified(relativePath: String): Long =
-        runCatching { File(root, relativePath).lastModified() }.getOrDefault(0L)
+    actual fun lastModified(relativePath: String): Long = runCatching { File(root, relativePath).lastModified() }.getOrDefault(0L)
 
     actual fun exists(relativePath: String): Boolean = File(root, relativePath).exists()
 
     // --- Desktop scan: Documents + Downloads under the user home (no extra permission needed). ---
 
     private val SCAN_EXTS = setOf("gpx", "kml", "kmz", "tcx", "geojson", "json", "mbtiles", "sqlitedb", "gpkg", "hgt", "tif", "tiff")
+
     // NavData holds the app's own points.json/settings.json/tracks: scanning it made the
     // auto-import report its own files as broken tracks on every launch.
-    private val SKIP_DIRS = setOf(
-        "Android", ".android", "node_modules", ".git", ".gradle", "build", "NavData",
-    )
+    private val SKIP_DIRS =
+        setOf(
+            "Android",
+            ".android",
+            "node_modules",
+            ".git",
+            ".gradle",
+            "build",
+            "NavData",
+        )
     private val SKIP_NAMES = setOf("points.json", "settings.json", "autoscan.json", "index.json", "manifest.json")
 
     actual fun scanExternalFiles(): List<String> {
         val home = File(System.getProperty("user.home") ?: return emptyList())
         val found = mutableListOf<String>()
-        fun walk(dir: File, depth: Int) {
+
+        fun walk(
+            dir: File,
+            depth: Int,
+        ) {
             if (depth > 6 || found.size >= 500) return
             val list = runCatching { dir.listFiles() }.getOrNull() ?: return
             for (f in list) {
@@ -114,33 +139,40 @@ actual object PlatformFiles {
     }
 
     /** `.json` is only an import format when it is GeoJSON, not the app's own state files. */
-    private fun looksLikeGeoJson(file: File): Boolean = runCatching {
-        val head = file.inputStream().use { input ->
-            val buffer = ByteArray(512)
-            val read = input.read(buffer)
-            if (read <= 0) "" else String(buffer, 0, read, Charsets.UTF_8)
-        }
-        head.contains("FeatureCollection", ignoreCase = true) || head.contains("\"features\"", ignoreCase = true)
-    }.getOrDefault(false)
+    private fun looksLikeGeoJson(file: File): Boolean =
+        runCatching {
+            val head =
+                file.inputStream().use { input ->
+                    val buffer = ByteArray(512)
+                    val read = input.read(buffer)
+                    if (read <= 0) "" else String(buffer, 0, read, Charsets.UTF_8)
+                }
+            head.contains("FeatureCollection", ignoreCase = true) || head.contains("\"features\"", ignoreCase = true)
+        }.getOrDefault(false)
 
-    actual fun externalName(absolutePath: String): String =
-        absolutePath.substringAfterLast('/').substringAfterLast('\\')
+    actual fun externalName(absolutePath: String): String = absolutePath.substringAfterLast('/').substringAfterLast('\\')
 
-    actual fun externalSize(absolutePath: String): Long = runCatching {
-        File(absolutePath).length()
-    }.getOrDefault(-1L)
+    actual fun externalSize(absolutePath: String): Long =
+        runCatching {
+            File(absolutePath).length()
+        }.getOrDefault(-1L)
 
-    actual fun readExternalFile(absolutePath: String): ByteArray? = runCatching {
-        val f = File(absolutePath)
-        if (f.isFile && f.canRead()) f.readBytes() else null
-    }.getOrNull()
+    actual fun readExternalFile(absolutePath: String): ByteArray? =
+        runCatching {
+            val f = File(absolutePath)
+            if (f.isFile && f.canRead()) f.readBytes() else null
+        }.getOrNull()
 
-    actual fun copyExternalToNavData(absolutePath: String, relativePath: String): Boolean = runCatching {
-        val target = File(root, relativePath)
-        target.parentFile?.mkdirs()
-        File(absolutePath).copyTo(target, overwrite = true)
-        true
-    }.getOrDefault(false)
+    actual fun copyExternalToNavData(
+        absolutePath: String,
+        relativePath: String,
+    ): Boolean =
+        runCatching {
+            val target = File(root, relativePath)
+            target.parentFile?.mkdirs()
+            File(absolutePath).copyTo(target, overwrite = true)
+            true
+        }.getOrDefault(false)
 
     actual fun scanFolderCount(): Int = 0
 
@@ -149,7 +181,10 @@ actual object PlatformFiles {
     actual fun pickScanFolder() = Unit
 
     /** Writes via a temp file + rename so a crash mid-write never leaves a truncated file. */
-    private fun writeAtomically(file: File, bytes: ByteArray) {
+    private fun writeAtomically(
+        file: File,
+        bytes: ByteArray,
+    ) {
         file.parentFile?.mkdirs()
         val tmp = File(file.parentFile, file.name + ".tmp")
         tmp.outputStream().use { out ->

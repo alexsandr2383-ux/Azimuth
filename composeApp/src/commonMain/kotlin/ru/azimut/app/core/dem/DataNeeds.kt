@@ -1,19 +1,26 @@
 package ru.azimut.app.core.dem
 
 import ru.azimut.app.core.protected.OverpassZones
-import ru.azimut.app.core.protected.ProtectedAreas
 
 /**
  * What the app is missing for its features. Everything funnels to one question:
  * the UI shows "Загрузить?" once and [DataFetcher] does the rest — no menu hunting.
  */
-enum class DataNeed(val titleRu: String, val titleEn: String) {
+enum class DataNeed(
+    val titleRu: String,
+    val titleEn: String,
+) {
     DEM("рельеф (DEM)", "terrain (DEM)"),
     ZONES("зоны запретов из OSM", "OSM restriction zones"),
 }
 
 object DataNeeds {
-    fun missing(dem: DemStore, lat: Double, lon: Double, zoneFilesLoaded: Boolean): List<DataNeed> {
+    fun missing(
+        dem: DemStore,
+        lat: Double,
+        lon: Double,
+        zoneFilesLoaded: Boolean,
+    ): List<DataNeed> {
         val out = mutableListOf<DataNeed>()
         if (!dem.hasTileFor(lat, lon)) out.add(DataNeed.DEM)
         if (!zoneFilesLoaded) out.add(DataNeed.ZONES)

@@ -12,29 +12,50 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ProtectedAndImportTest {
+    private val square =
+        ProtectedPolygon(
+            rings =
+                listOf(
+                    listOf(
+                        listOf(0.0, 0.0),
+                        listOf(10.0, 0.0),
+                        listOf(10.0, 10.0),
+                        listOf(0.0, 10.0),
+                        listOf(0.0, 0.0),
+                    ),
+                ),
+            name = "Test zone",
+            access = "private",
+            lonMin = 0.0,
+            latMin = 0.0,
+            lonMax = 10.0,
+            latMax = 10.0,
+        )
 
-    private val square = ProtectedPolygon(
-        rings = listOf(
-            listOf(
-                listOf(0.0, 0.0), listOf(10.0, 0.0), listOf(10.0, 10.0), listOf(0.0, 10.0), listOf(0.0, 0.0),
-            ),
-        ),
-        name = "Test zone",
-        access = "private",
-        lonMin = 0.0, latMin = 0.0, lonMax = 10.0, latMax = 10.0,
-    )
-
-    private val squareWithHole = ProtectedPolygon(
-        rings = listOf(
-            listOf(
-                listOf(0.0, 0.0), listOf(10.0, 0.0), listOf(10.0, 10.0), listOf(0.0, 10.0), listOf(0.0, 0.0),
-            ),
-            listOf(
-                listOf(3.0, 3.0), listOf(6.0, 3.0), listOf(6.0, 6.0), listOf(3.0, 6.0), listOf(3.0, 3.0),
-            ),
-        ),
-        lonMin = 0.0, latMin = 0.0, lonMax = 10.0, latMax = 10.0,
-    )
+    private val squareWithHole =
+        ProtectedPolygon(
+            rings =
+                listOf(
+                    listOf(
+                        listOf(0.0, 0.0),
+                        listOf(10.0, 0.0),
+                        listOf(10.0, 10.0),
+                        listOf(0.0, 10.0),
+                        listOf(0.0, 0.0),
+                    ),
+                    listOf(
+                        listOf(3.0, 3.0),
+                        listOf(6.0, 3.0),
+                        listOf(6.0, 6.0),
+                        listOf(3.0, 6.0),
+                        listOf(3.0, 3.0),
+                    ),
+                ),
+            lonMin = 0.0,
+            latMin = 0.0,
+            lonMax = 10.0,
+            latMax = 10.0,
+        )
 
     @Test
     fun pointInPolygonAndHoles() {
@@ -77,14 +98,15 @@ class ProtectedAndImportTest {
 
     @Test
     fun geoJsonParsingWithBadGeometry() {
-        val geoJson = """
-        {"type":"FeatureCollection","features":[
-          {"type":"Feature","properties":{"name":"Парк","protection":"national_park"},
-           "geometry":{"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]}},
-          {"type":"Feature","properties":{},"geometry":{"type":"Polygon","coordinates":[[[1,1],[2]]]}},
-          {"type":"Feature","properties":{},"geometry":{"type":"Point","coordinates":[5,5]}}
-        ]}
-        """.trimIndent()
+        val geoJson =
+            """
+            {"type":"FeatureCollection","features":[
+              {"type":"Feature","properties":{"name":"Парк","protection":"national_park"},
+               "geometry":{"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]}},
+              {"type":"Feature","properties":{},"geometry":{"type":"Polygon","coordinates":[[[1,1],[2]]]}},
+              {"type":"Feature","properties":{},"geometry":{"type":"Point","coordinates":[5,5]}}
+            ]}
+            """.trimIndent()
         val parsed = ProtectedAreas.parseGeoJson(geoJson, "test")
         // Bad ring and point features are skipped; one valid polygon remains.
         assertEquals(1, parsed.size)
@@ -104,14 +126,19 @@ class ProtectedAndImportTest {
 
     @Test
     fun csvRoundTrip() {
-        val csv = PointsIO.exportCsv(
-            listOf(
-                ru.azimut.app.core.model.Waypoint(
-                    id = "1", name = "База, восток", description = "С \"кавычками\"",
-                    lat = 55.123456, lon = 37.654321, category = "poi",
+        val csv =
+            PointsIO.exportCsv(
+                listOf(
+                    ru.azimut.app.core.model.Waypoint(
+                        id = "1",
+                        name = "База, восток",
+                        description = "С \"кавычками\"",
+                        lat = 55.123456,
+                        lon = 37.654321,
+                        category = "poi",
+                    ),
                 ),
-            ),
-        )
+            )
         assertTrue(csv.contains("55.1234560,37.6543210"))
         val parsed = PointsIO.parseCsv(csv)
         assertEquals(1, parsed.size)
@@ -122,12 +149,13 @@ class ProtectedAndImportTest {
 
     @Test
     fun geoJsonPointsImport() {
-        val geoJson = """
-        {"type":"FeatureCollection","features":[
-          {"type":"Feature","properties":{"name":"Home","category":"base"},
-           "geometry":{"type":"Point","coordinates":[37.5,55.5,120.0]}}
-        ]}
-        """.trimIndent()
+        val geoJson =
+            """
+            {"type":"FeatureCollection","features":[
+              {"type":"Feature","properties":{"name":"Home","category":"base"},
+               "geometry":{"type":"Point","coordinates":[37.5,55.5,120.0]}}
+            ]}
+            """.trimIndent()
         val parsed = PointsIO.parseGeoJsonPoints(geoJson)
         assertEquals(1, parsed.size)
         assertEquals("Home", parsed[0].name)
@@ -138,12 +166,14 @@ class ProtectedAndImportTest {
 
     @Test
     fun kmlExportParsesBack() {
-        val kml = PointsIO.exportKml(
-            listOf(
-                ru.azimut.app.core.model.Waypoint(id = "1", name = "Точка А", lat = 55.5, lon = 37.5),
-            ),
-            "Test",
-        )
+        val kml =
+            PointsIO.exportKml(
+                listOf(
+                    ru.azimut.app.core.model
+                        .Waypoint(id = "1", name = "Точка А", lat = 55.5, lon = 37.5),
+                ),
+                "Test",
+            )
         val parsed = PointsIO.import("points.kml", kml, null)
         assertEquals(1, parsed.size)
         assertEquals("Точка А", parsed[0].name)

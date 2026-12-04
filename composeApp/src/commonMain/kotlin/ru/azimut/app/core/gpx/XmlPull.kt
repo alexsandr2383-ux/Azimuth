@@ -13,7 +13,9 @@ internal data class XmlToken(
 internal val String.xmlLocalName: String
     get() = substringAfterLast(':', "").ifEmpty { this }
 
-internal class XmlPullReader(private val source: String) {
+internal class XmlPullReader(
+    private val source: String,
+) {
     private var pos = 0
 
     fun next(): XmlToken {
@@ -94,9 +96,14 @@ internal class XmlPullReader(private val source: String) {
 
     private fun readName(): String {
         val start = pos
-        while (pos < source.length && !source[pos].isWhitespace() && source[pos] != '>' &&
-            source[pos] != '/' && source[pos] != '='
-        ) pos++
+        while (pos < source.length &&
+            !source[pos].isWhitespace() &&
+            source[pos] != '>' &&
+            source[pos] != '/' &&
+            source[pos] != '='
+        ) {
+            pos++
+        }
         return source.substring(start, pos)
     }
 
@@ -152,27 +159,32 @@ internal class XmlPullReader(private val source: String) {
                     continue
                 }
                 val name = raw.substring(index + 1, end)
-                val decoded = when (name) {
-                    "amp" -> "&"
-                    "lt" -> "<"
-                    "gt" -> ">"
-                    "quot" -> "\""
-                    "apos" -> "'"
-                    else -> numericEntity(name)
-                }
+                val decoded =
+                    when (name) {
+                        "amp" -> "&"
+                        "lt" -> "<"
+                        "gt" -> ">"
+                        "quot" -> "\""
+                        "apos" -> "'"
+                        else -> numericEntity(name)
+                    }
                 if (decoded == null) append(raw.substring(index, end + 1)) else append(decoded)
                 index = end + 1
             }
         }
     }
 
-    private fun numericEntity(name: String): String? = when {
-        name.startsWith("#x", ignoreCase = true) -> codePoint(name.substring(2), 16)
-        name.startsWith("#", ignoreCase = true) -> codePoint(name.substring(1), 10)
-        else -> null
-    }
+    private fun numericEntity(name: String): String? =
+        when {
+            name.startsWith("#x", ignoreCase = true) -> codePoint(name.substring(2), 16)
+            name.startsWith("#", ignoreCase = true) -> codePoint(name.substring(1), 10)
+            else -> null
+        }
 
-    private fun codePoint(value: String, radix: Int): String? {
+    private fun codePoint(
+        value: String,
+        radix: Int,
+    ): String? {
         val cp = value.toIntOrNull(radix) ?: return null
         if (cp < 0 || cp > 0x10FFFF || cp in 0xD800..0xDFFF) return null
         if (cp <= 0xFFFF) return cp.toChar().toString()
@@ -181,7 +193,7 @@ internal class XmlPullReader(private val source: String) {
             charArrayOf(
                 (0xD800 + (offset shr 10)).toChar(),
                 (0xDC00 + (offset and 0x3FF)).toChar(),
-            )
+            ),
         )
     }
 }

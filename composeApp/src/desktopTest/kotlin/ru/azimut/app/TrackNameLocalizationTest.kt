@@ -15,18 +15,26 @@ import ru.azimut.app.core.gpx.GpxImporter
  * while names chosen by the user are left untouched.
  */
 class TrackNameLocalizationTest {
-    private fun gpx(name: String?, firstTime: String = "2026-06-10T14:35:00Z"): String = buildString {
-        append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")
-        append("<gpx version=\"1.1\" creator=\"test\" xmlns=\"http://www.topografix.com/GPX/1/1\"><trk>")
-        if (name != null) append("<name>").append(name).append("</name>")
-        append("<trkseg>")
-        append("<trkpt lat=\"44.7\" lon=\"38.7\"><time>").append(firstTime).append("</time></trkpt>")
-        append("<trkpt lat=\"44.71\" lon=\"38.71\"><time>2026-06-10T14:45:00Z</time></trkpt>")
-        append("</trkseg></trk></gpx>")
-    }
+    private fun gpx(
+        name: String?,
+        firstTime: String = "2026-06-10T14:35:00Z",
+    ): String =
+        buildString {
+            append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")
+            append("<gpx version=\"1.1\" creator=\"test\" xmlns=\"http://www.topografix.com/GPX/1/1\"><trk>")
+            if (name != null) append("<name>").append(name).append("</name>")
+            append("<trkseg>")
+            append("<trkpt lat=\"44.7\" lon=\"38.7\"><time>").append(firstTime).append("</time></trkpt>")
+            append("<trkpt lat=\"44.71\" lon=\"38.71\"><time>2026-06-10T14:45:00Z</time></trkpt>")
+            append("</trkseg></trk></gpx>")
+        }
 
-    private fun expectedName(timeMillis: Long, prefix: String): String {
+    private fun expectedName(
+        timeMillis: Long,
+        prefix: String,
+    ): String {
         val dt = Instant.fromEpochMilliseconds(timeMillis).toLocalDateTime(TimeZone.currentSystemDefault())
+
         fun two(value: Int) = value.toString().padStart(2, '0')
         return prefix + two(dt.dayOfMonth) + "." + two(dt.monthNumber) + " " + two(dt.hour) + ":" + two(dt.minute)
     }
@@ -51,12 +59,13 @@ class TrackNameLocalizationTest {
 
     @Test
     fun userChosenNamesAreKeptAsIs() {
-        val names = listOf(
-            "Водопад Руфабго",
-            "Утренний выезд на хребет",
-            "Wed 10 Jun 2026 — закат", // user added a suffix, so it is no longer the bare template
-            "Sunset ride",
-        )
+        val names =
+            listOf(
+                "Водопад Руфабго",
+                "Утренний выезд на хребет",
+                "Wed 10 Jun 2026 — закат", // user added a suffix, so it is no longer the bare template
+                "Sunset ride",
+            )
         names.forEach { name ->
             val track = GpxImporter.parse("track.gpx", gpx(name), "enduro").tracks.single()
             assertEquals(name, track.name)

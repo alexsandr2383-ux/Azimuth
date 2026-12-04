@@ -20,43 +20,57 @@ data class SyncEntry(
 )
 
 @Serializable
-data class SyncManifest(val entries: List<SyncEntry> = emptyList(), val savedAt: Long = 0)
+data class SyncManifest(
+    val entries: List<SyncEntry> = emptyList(),
+    val savedAt: Long = 0,
+)
 
 /** A remote side (local folder via SAF/java.nio, or a WebDAV root). */
 interface RemoteStorage {
     val name: String
+
     suspend fun read(relativePath: String): ByteArray?
-    suspend fun write(relativePath: String, bytes: ByteArray): Boolean
+
+    suspend fun write(
+        relativePath: String,
+        bytes: ByteArray,
+    ): Boolean
+
     suspend fun delete(relativePath: String): Boolean
+
     /** All files under the root with their sizes and mtimes (epoch millis; 0 = unknown). */
     suspend fun listAll(): List<SyncEntry>
 }
 
 object SyncEngine {
     const val MANIFEST = "sync_manifest.json"
+
     /** Folders/files never synced: backups recursively, temp files, the sync manifest itself. */
-    private fun excluded(path: String): Boolean = when {
-        path == MANIFEST -> true
-        path.startsWith("backups/") -> true
-        path.endsWith(".tmp", ignoreCase = true) -> true
-        // Recording autosave chunks are device-local state, not content.
-        path.startsWith("tracks/autosave-") || path == "tracks/autosave.gpx" -> true
-        path.startsWith("import/") -> false // import/ is synced so both devices pick it up
-        else -> false
-    }
+    private fun excluded(path: String): Boolean =
+        when {
+            path == MANIFEST -> true
+            path.startsWith("backups/") -> true
+            path.endsWith(".tmp", ignoreCase = true) -> true
+            // Recording autosave chunks are device-local state, not content.
+            path.startsWith("tracks/autosave-") || path == "tracks/autosave.gpx" -> true
+            path.startsWith("import/") -> false // import/ is synced so both devices pick it up
+            else -> false
+        }
 
     private val json = Json { ignoreUnknownKeys = true }
 
     /** Local manifest of NavData content. Hash only small text files (settings, points, index). */
     fun localManifest(): SyncManifest {
-        val entries = PlatformFiles.listAllFiles("")
-            .filterNot(::excluded)
-            .map { path ->
-                val size = PlatformFiles.size(path)
-                val mtime = PlatformFiles.lastModified(path)
-                val hash = if (size <= 512 * 1024) PlatformFiles.readText(path)?.hashCode()?.toString() ?: "" else ""
-                SyncEntry(path, size, mtime, hash)
-            }
+        val entries =
+            PlatformFiles
+                .listAllFiles("")
+                .filterNot(::excluded)
+                .map { path ->
+                    val size = PlatformFiles.size(path)
+                    val mtime = PlatformFiles.lastModified(path)
+                    val hash = if (size <= 512 * 1024) PlatformFiles.readText(path)?.hashCode()?.toString() ?: "" else ""
+                    SyncEntry(path, size, mtime, hash)
+                }
         return SyncManifest(entries, System.currentTimeMillis())
     }
 
@@ -68,7 +82,11 @@ object SyncEngine {
         val verify: List<String> = emptyList(),
     )
 
-    data class Conflict(val path: String, val localModifiedAt: Long, val remoteModifiedAt: Long)
+    data class Conflict(
+        val path: String,
+        val localModifiedAt: Long,
+        val remoteModifiedAt: Long,
+    )
 
     /**
      * Computes the transfer plan. With a baseline manifest (saved by the last successful
@@ -77,7 +95,11 @@ object SyncEngine {
      * baseline the legacy policy applies: newer mtime wins; near-tie with differing
      * content is a conflict.
      */
-    fun plan(local: SyncManifest, remote: List<SyncEntry>, baseline: SyncManifest? = null): Plan {
+    fun plan(
+        local: SyncManifest,
+        remote: List<SyncEntry>,
+        baseline: SyncManifest? = null,
+    ): Plan {
         // Defensive: callers may hand in unfiltered manifests; backups/tmp never sync.
         val localEntries = local.entries.filterNot { excluded(it.path) }
         val remoteEntries = remote.filterNot { excluded(it.path) }
@@ -140,9 +162,20 @@ object SyncEngine {
     }
 
     sealed class Result {
-        data class Done(val uploaded: Int, val downloaded: Int, val conflictCopies: Int) : Result()
-        data class Cancelled(val uploaded: Int, val downloaded: Int) : Result()
-        data class Failed(val message: String) : Result()
+        data class Done(
+            val uploaded: Int,
+            val downloaded: Int,
+            val conflictCopies: Int,
+        ) : Result()
+
+        data class Cancelled(
+            val uploaded: Int,
+            val downloaded: Int,
+        ) : Result()
+
+        data class Failed(
+            val message: String,
+        ) : Result()
     }
 
     /**
@@ -165,8 +198,9 @@ object SyncEngine {
         // Paths from a remote listing are untrusted: a hostile WebDAV server or a
         // spoofed manifest must not write outside NavData.
         val failed = mutableSetOf<String>()
-        val unsafe = (plan.upload + plan.download + plan.conflicts.map { it.path } + plan.verify)
-            .filterNot { safePath(it) }
+        val unsafe =
+            (plan.upload + plan.download + plan.conflicts.map { it.path } + plan.verify)
+                .filterNot { safePath(it) }
         failed.addAll(unsafe)
         var uploaded = 0
         var downloaded = 0
@@ -204,7 +238,9 @@ object SyncEngine {
             // A local file that would be overwritten in a conflict case is kept as a copy.
             val remoteEntry = remoteByPath[path]
             val localEntry = localByPath[path]
-            if (PlatformFiles.exists(path) && localEntry != null && remoteEntry != null &&
+            if (PlatformFiles.exists(path) &&
+                localEntry != null &&
+                remoteEntry != null &&
                 PlatformFiles.size(path) != bytes.size.toLong() &&
                 abs(localEntry.modifiedAt - remoteEntry.modifiedAt) <= 1_000
             ) {
@@ -258,20 +294,23 @@ object SyncEngine {
         val next = baselineManifest(localManifest(), storage.listAll())
         saveManifest(
             next.copy(
-                entries = next.entries.map {
-                    if (it.path in failed) it.copy(remoteModifiedAt = 0L, remoteSize = 0L) else it
-                },
+                entries =
+                    next.entries.map {
+                        if (it.path in failed) it.copy(remoteModifiedAt = 0L, remoteSize = 0L) else it
+                    },
             ),
         )
         return Result.Done(uploaded, downloaded, conflictCopies)
     }
 
     /** NavData-relative paths only: no absolute paths, no "..", no backslashes. */
-    private fun safePath(path: String): Boolean =
-        path.isNotBlank() && !path.startsWith("/") && !path.contains("..") && !path.contains('\\')
+    private fun safePath(path: String): Boolean = path.isNotBlank() && !path.startsWith("/") && !path.contains("..") && !path.contains('\\')
 
     /** Merges local and remote listings into the next-run baseline ([SyncEntry.remoteModifiedAt]). */
-    private fun baselineManifest(local: SyncManifest, remote: List<SyncEntry>): SyncManifest {
+    private fun baselineManifest(
+        local: SyncManifest,
+        remote: List<SyncEntry>,
+    ): SyncManifest {
         val remoteByPath = remote.associateBy { it.path }
         return SyncManifest(
             local.entries.map { entry ->

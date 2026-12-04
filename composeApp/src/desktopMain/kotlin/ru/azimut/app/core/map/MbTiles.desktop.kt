@@ -8,51 +8,59 @@ import java.util.concurrent.ConcurrentHashMap
 actual object MbTiles {
     private val connections = ConcurrentHashMap<String, Connection>()
 
-    actual fun readInfo(path: String): MbTilesInfo? = runCatching {
-        val file = File(path)
-        if (!file.isFile) return null
-        open(path).let { conn ->
-            synchronized(conn) {
-                val metadata = HashMap<String, String>()
-                conn.createStatement().use { st ->
-                    st.executeQuery("SELECT name, value FROM metadata").use { rs ->
-                        while (rs.next()) metadata[rs.getString(1).lowercase()] = rs.getString(2).orEmpty()
-                    }
-                }
-                var minZoom: Int? = null
-                var maxZoom: Int? = null
-                if ("minzoom" !in metadata || "maxzoom" !in metadata) {
+    actual fun readInfo(path: String): MbTilesInfo? =
+        runCatching {
+            val file = File(path)
+            if (!file.isFile) return null
+            open(path).let { conn ->
+                synchronized(conn) {
+                    val metadata = HashMap<String, String>()
                     conn.createStatement().use { st ->
-                        st.executeQuery("SELECT MIN(zoom_level), MAX(zoom_level) FROM tiles").use { rs ->
-                            if (rs.next()) {
-                                minZoom = rs.getInt(1)
-                                maxZoom = rs.getInt(2)
+                        st.executeQuery("SELECT name, value FROM metadata").use { rs ->
+                            while (rs.next()) metadata[rs.getString(1).lowercase()] = rs.getString(2).orEmpty()
+                        }
+                    }
+                    var minZoom: Int? = null
+                    var maxZoom: Int? = null
+                    if ("minzoom" !in metadata || "maxzoom" !in metadata) {
+                        conn.createStatement().use { st ->
+                            st.executeQuery("SELECT MIN(zoom_level), MAX(zoom_level) FROM tiles").use { rs ->
+                                if (rs.next()) {
+                                    minZoom = rs.getInt(1)
+                                    maxZoom = rs.getInt(2)
+                                }
                             }
                         }
                     }
+                    MbTilesInfo.from(metadata, file.nameWithoutExtension, minZoom, maxZoom)
                 }
-                MbTilesInfo.from(metadata, file.nameWithoutExtension, minZoom, maxZoom)
             }
+        }.getOrElse {
+            close(path)
+            null
         }
-    }.getOrElse {
-        close(path)
-        null
-    }
 
     /** Tile in XYZ addressing; MBTiles stores rows in TMS order (y flipped). */
-    fun readTile(path: String, z: Int, x: Int, y: Int): ByteArray? = runCatching {
-        val conn = open(path)
-        synchronized(conn) {
-            conn.prepareStatement(
-                "SELECT tile_data FROM tiles WHERE zoom_level = ? AND tile_column = ? AND tile_row = ?"
-            ).use { st ->
-                st.setInt(1, z)
-                st.setInt(2, x)
-                st.setInt(3, (1 shl z) - 1 - y)
-                st.executeQuery().use { rs -> if (rs.next()) rs.getBytes(1) else null }
+    fun readTile(
+        path: String,
+        z: Int,
+        x: Int,
+        y: Int,
+    ): ByteArray? =
+        runCatching {
+            val conn = open(path)
+            synchronized(conn) {
+                conn
+                    .prepareStatement(
+                        "SELECT tile_data FROM tiles WHERE zoom_level = ? AND tile_column = ? AND tile_row = ?",
+                    ).use { st ->
+                        st.setInt(1, z)
+                        st.setInt(2, x)
+                        st.setInt(3, (1 shl z) - 1 - y)
+                        st.executeQuery().use { rs -> if (rs.next()) rs.getBytes(1) else null }
+                    }
             }
-        }
-    }.getOrNull()
+        }.getOrNull()
 
     /**
      * Writes tiles (XYZ addressing) into a new raster .mbtiles at [dest].
@@ -76,7 +84,7 @@ actual object MbTiles {
             conn.createStatement().use { st ->
                 st.executeUpdate("CREATE TABLE metadata (name TEXT, value TEXT)")
                 st.executeUpdate(
-                    "CREATE TABLE tiles (zoom_level INTEGER, tile_column INTEGER, tile_row INTEGER, tile_data BLOB)"
+                    "CREATE TABLE tiles (zoom_level INTEGER, tile_column INTEGER, tile_row INTEGER, tile_data BLOB)",
                 )
                 st.executeUpdate("CREATE UNIQUE INDEX tile_index ON tiles (zoom_level, tile_column, tile_row)")
             }
@@ -123,23 +131,28 @@ actual object MbTiles {
         }
         close(dest.absolutePath)
         java.nio.file.Files.move(
-            tmp.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+            tmp.toPath(),
+            dest.toPath(),
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING,
         )
         return written
     }
 
-    private fun imageFormat(bytes: ByteArray): String = when {
-        bytes.size > 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() -> "jpg"
-        bytes.size > 12 && String(bytes, 8, 4, Charsets.US_ASCII) == "WEBP" -> "webp"
-        else -> "png"
-    }
+    private fun imageFormat(bytes: ByteArray): String =
+        when {
+            bytes.size > 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() -> "jpg"
+            bytes.size > 12 && String(bytes, 8, 4, Charsets.US_ASCII) == "WEBP" -> "webp"
+            else -> "png"
+        }
 
     /** "west,south,east,north" covering the given tiles of one zoom level. */
     private fun boundsOf(tiles: List<Triple<Int, Int, Int>>): String {
         if (tiles.isEmpty()) return "-180,-85,180,85"
         val z = tiles.first().first
         val n = (1 shl z).toDouble()
+
         fun lon(x: Int) = x / n * 360.0 - 180.0
+
         fun lat(y: Int) = Math.toDegrees(Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))))
         val west = lon(tiles.minOf { it.second })
         val east = lon(tiles.maxOf { it.second } + 1)
@@ -157,7 +170,8 @@ actual object MbTiles {
         connections.remove(path)?.let { runCatching { it.close() } }
     }
 
-    private fun open(path: String): Connection = connections.getOrPut(path) {
-        DriverManager.getConnection("jdbc:sqlite:file:${File(path).absolutePath}?mode=ro")
-    }
+    private fun open(path: String): Connection =
+        connections.getOrPut(path) {
+            DriverManager.getConnection("jdbc:sqlite:file:${File(path).absolutePath}?mode=ro")
+        }
 }

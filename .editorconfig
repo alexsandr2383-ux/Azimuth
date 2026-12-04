@@ -1,0 +1,27 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{kt,kts}]
+# Long literal strings and Compose calls are left as written: wrapping them would be churn, not value.
+max_line_length = off
+# Compose functions are PascalCase by convention; imports are ordered by the IDE.
+ktlint_standard_function-naming = disabled
+ktlint_standard_property-naming = disabled
+ktlint_function_naming_ignore_when_annotated_with = Composable
+ktlint_standard_import-ordering = disabled
+ktlint_standard_value-argument-comment = disabled
+ktlint_standard_value-parameter-comment = disabled
+# Inline comments next to arguments document units and defaults; keep them where they are.
+ktlint_standard_discouraged-comment-location = disabled
+ktlint_standard_if-else-wrapping = disabled
+ktlint_standard_value-parameter-comment = disabled
+
+[*.yml]
+indent_size = 2

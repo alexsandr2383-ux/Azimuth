@@ -44,11 +44,12 @@ object SunTimes {
     ): Daylight? {
         if (lat !in -89.0..89.0 || lon !in -180.0..180.0) return null
         val cosH = cosHourAngle(date, lat)
-        val state = when {
-            cosH > 1.0 -> SunState.POLAR_NIGHT
-            cosH < -1.0 -> SunState.POLAR_DAY
-            else -> SunState.NORMAL
-        }
+        val state =
+            when {
+                cosH > 1.0 -> SunState.POLAR_NIGHT
+                cosH < -1.0 -> SunState.POLAR_DAY
+                else -> SunState.NORMAL
+            }
         return Daylight(
             sunrise = event(date, lat, lon, timeZone, sunrise = true),
             sunset = event(date, lat, lon, timeZone, sunrise = false),
@@ -67,10 +68,11 @@ object SunTimes {
         val lngHour = lon / 15.0
         val t = day + ((if (sunrise) 6.0 else 18.0) - lngHour) / 24.0
         val meanAnomaly = 0.9856 * t - 3.289
-        var trueLongitude = meanAnomaly +
-            1.916 * sin(rad(meanAnomaly)) +
-            0.020 * sin(rad(2 * meanAnomaly)) +
-            282.634
+        var trueLongitude =
+            meanAnomaly +
+                1.916 * sin(rad(meanAnomaly)) +
+                0.020 * sin(rad(2 * meanAnomaly)) +
+                282.634
         trueLongitude = normalize(trueLongitude)
         var rightAscension = deg(kotlin.math.atan(0.91764 * tan(rad(trueLongitude))))
         rightAscension = normalize(rightAscension)
@@ -81,34 +83,45 @@ object SunTimes {
         val cosDec = cos(asin(sinDec))
         val cosH = (cos(rad(ZENITH)) - sinDec * sin(rad(lat))) / (cosDec * cos(rad(lat)))
         if (cosH > 1.0 || cosH < -1.0) return null
-        val hourAngle = if (sunrise) {
-            360.0 - deg(acos(cosH))
-        } else {
-            deg(acos(cosH))
-        } / 15.0
+        val hourAngle =
+            if (sunrise) {
+                360.0 - deg(acos(cosH))
+            } else {
+                deg(acos(cosH))
+            } / 15.0
         val utcHours = hourAngle + rightAscension - 0.06571 * t - 6.622 - lngHour
         val wrapped = ((utcHours % 24.0) + 24.0) % 24.0
         val minutes = (wrapped * 60.0 + 0.5).toInt().coerceIn(0, 1_439)
         return localTime(date, minutes, timeZone)
     }
 
-    private fun cosHourAngle(date: LocalDate, lat: Double): Double {
+    private fun cosHourAngle(
+        date: LocalDate,
+        lat: Double,
+    ): Double {
         val day = date.dayOfYear.toDouble()
         val lngHour = 0.0
         val t = day + (12.0 - lngHour) / 24.0
         val meanAnomaly = 0.9856 * t - 3.289
-        val trueLongitude = normalize(
-            meanAnomaly + 1.916 * sin(rad(meanAnomaly)) +
-                0.020 * sin(rad(2 * meanAnomaly)) + 282.634,
-        )
+        val trueLongitude =
+            normalize(
+                meanAnomaly + 1.916 * sin(rad(meanAnomaly)) +
+                    0.020 * sin(rad(2 * meanAnomaly)) + 282.634,
+            )
         val sinDec = 0.39782 * sin(rad(trueLongitude))
         val cosDec = cos(asin(sinDec))
         return (cos(rad(ZENITH)) - sinDec * sin(rad(lat))) / (cosDec * cos(rad(lat)))
     }
 
-    private fun localTime(date: LocalDate, minutesFromUtcMidnight: Int, timeZone: TimeZone): LocalTime {
-        val instant: Instant = date.atStartOfDayIn(TimeZone.UTC)
-            .plus(minutesFromUtcMidnight, DateTimeUnit.MINUTE)
+    private fun localTime(
+        date: LocalDate,
+        minutesFromUtcMidnight: Int,
+        timeZone: TimeZone,
+    ): LocalTime {
+        val instant: Instant =
+            date
+                .atStartOfDayIn(TimeZone.UTC)
+                .plus(minutesFromUtcMidnight, DateTimeUnit.MINUTE)
         return instant.toLocalDateTime(timeZone).time
     }
 

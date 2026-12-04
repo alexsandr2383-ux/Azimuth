@@ -12,9 +12,6 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.filled.GppGood
 import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,7 +49,6 @@ import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import ru.azimut.app.AppInfo
 import ru.azimut.app.core.astro.Daylight
 import ru.azimut.app.core.astro.SunState
 import ru.azimut.app.core.astro.SunTimes
@@ -105,17 +101,19 @@ fun SettingsScreen(
     val langEn = settings.language == "en"
     // Hoisted message strings: tr() is composable and cannot run inside onClick/launch lambdas.
     val msgMapConverted = tr("Карта конвертирована: ", "Map converted: ")
-    val msgTileDbFailed = tr(
-        "Не удалось конвертировать базу тайлов (нужен растровый .sqlitedb или .gpkg).",
-        "Could not convert the tile database (a raster .sqlitedb or .gpkg is required).",
-    )
+    val msgTileDbFailed =
+        tr(
+            "Не удалось конвертировать базу тайлов (нужен растровый .sqlitedb или .gpkg).",
+            "Could not convert the tile database (a raster .sqlitedb or .gpkg is required).",
+        )
     val msgDemOk = tr("DEM импортирован.", "DEM imported.")
     val msgDemDuplicate = tr("Такой DEM уже есть.", "This DEM is already imported.")
     val msgDemNoSpace = tr("Недостаточно места.", "Not enough free space.")
-    val msgDemBad = tr(
-        "Файл не является поддерживаемым DEM (.hgt/.tif).",
-        "The file is not a supported DEM (.hgt/.tif).",
-    )
+    val msgDemBad =
+        tr(
+            "Файл не является поддерживаемым DEM (.hgt/.tif).",
+            "The file is not a supported DEM (.hgt/.tif).",
+        )
     val msgDownloadCancelled = tr("Загрузка отменена.", "Download cancelled.")
     val msgNoNetwork = tr("Нет сети.", "No network.")
     val msgTilesDone = tr("Загружено тайлов: ", "Tiles downloaded: ")
@@ -133,12 +131,13 @@ fun SettingsScreen(
     val msgSyncStopped = tr("Синхронизация остановлена.", "Sync stopped.")
     val conflictsShowLabel = tr("Показать", "Show")
     val conflictsTitle = tr("Конфликт-копии", "Conflict copies")
-    val conflictsHint = tr(
-        "Это копии проигравшей стороны при одновременной правке файла на двух устройствах. " +
-            "Актуальная версия уже в исходном файле — копии можно безопасно удалить.",
-        "These are the losing-side copies from a file edited on two devices at once. " +
-            "The current version is already in the original file — the copies are safe to delete.",
-    )
+    val conflictsHint =
+        tr(
+            "Это копии проигравшей стороны при одновременной правке файла на двух устройствах. " +
+                "Актуальная версия уже в исходном файле — копии можно безопасно удалить.",
+            "These are the losing-side copies from a file edited on two devices at once. " +
+                "The current version is already in the original file — the copies are safe to delete.",
+        )
     val conflictsDeleteAll = tr("Удалить все", "Delete all")
     val conflictsClose = tr("Закрыть", "Close")
     val conflictsDeletedMsg = tr("Конфликт-копии удалены.", "Conflict copies deleted.")
@@ -179,88 +178,100 @@ fun SettingsScreen(
     val restoreFailedMessage = tr("Не удалось восстановить данные.", "Could not restore the data.")
     val restoreEmptyMessage = tr("Резервных копий пока нет.", "No backups yet.")
     val restoreDoneMessage = tr("Данные восстановлены.", "Data restored.")
-    val noWeatherCoordsMessage = tr(
-        "Нужен GPS-фикс или координаты базы.",
-        "A GPS fix or base coordinates are required.",
-    )
+    val noWeatherCoordsMessage =
+        tr(
+            "Нужен GPS-фикс или координаты базы.",
+            "A GPS fix or base coordinates are required.",
+        )
     val weatherFailedMessage = tr("Не удалось загрузить погоду.", "Could not load the weather.")
     val importButtonLabel = tr("Импорт GPX", "Import GPX")
     val importingLabel = tr("Импорт…", "Importing…")
     val importFailedMessage = tr("Не удалось разобрать GPX-файл.", "Could not parse the GPX file.")
-    val importEmptyMessage = tr(
-        "В файле нет треков или точек.",
-        "The file contains no tracks or waypoints.",
-    )
+    val importEmptyMessage =
+        tr(
+            "В файле нет треков или точек.",
+            "The file contains no tracks or waypoints.",
+        )
     val importReadErrorMessage = tr("Не удалось прочитать файл.", "Could not read the file.")
-    val pickGpx = rememberGpxFilePicker(
-        onPicked = { fileName, xml ->
-            if (!importing) {
-                importing = true
-                scope.launch {
-                    try {
-                        val outcome = onImportGpx(fileName, xml)
-                        message = when {
-                            outcome.failed -> importFailedMessage
-                            outcome.empty -> importEmptyMessage
-                            settings.language == "en" ->
-                                "Imported tracks: ${outcome.tracks}, waypoints: ${outcome.waypoints}."
-                            else ->
-                                "Импортировано треков: ${outcome.tracks}, точек: ${outcome.waypoints}."
+    val pickGpx =
+        rememberGpxFilePicker(
+            onPicked = { fileName, xml ->
+                if (!importing) {
+                    importing = true
+                    scope.launch {
+                        try {
+                            val outcome = onImportGpx(fileName, xml)
+                            message =
+                                when {
+                                    outcome.failed -> importFailedMessage
+                                    outcome.empty -> importEmptyMessage
+                                    settings.language == "en" ->
+                                        "Imported tracks: ${outcome.tracks}, waypoints: ${outcome.waypoints}."
+                                    else ->
+                                        "Импортировано треков: ${outcome.tracks}, точек: ${outcome.waypoints}."
+                                }
+                        } finally {
+                            importing = false
                         }
-                    } finally {
-                        importing = false
                     }
                 }
-            }
-        },
-        onError = { message = importReadErrorMessage },
-    )
-    val routeImportFailedMessage = tr(
-        "Не удалось импортировать сегменты BRouter.",
-        "Could not import BRouter segments.",
-    )
-    val pickRouteData = rememberRouteDataPicker(
-        onImported = { count ->
-            routeSegments = RouteData.segmentCount()
-            message = if (settings.language == "en") {
-                "Imported BRouter segments: $count."
-            } else {
-                "Импортировано сегментов BRouter: $count."
-            }
-        },
-        onError = { message = routeImportFailedMessage },
-    )
-    val pickSyncFolder = rememberFolderPicker { location ->
-        onSettingsChange(settings.copy(syncFolderPath = location))
-    }
-    val pickExportFolder = rememberFolderPicker { location ->
-        onSettingsChange(settings.copy(autoExportFolder = location))
-    }
+            },
+            onError = { message = importReadErrorMessage },
+        )
+    val routeImportFailedMessage =
+        tr(
+            "Не удалось импортировать сегменты BRouter.",
+            "Could not import BRouter segments.",
+        )
+    val pickRouteData =
+        rememberRouteDataPicker(
+            onImported = { count ->
+                routeSegments = RouteData.segmentCount()
+                message =
+                    if (settings.language == "en") {
+                        "Imported BRouter segments: $count."
+                    } else {
+                        "Импортировано сегментов BRouter: $count."
+                    }
+            },
+            onError = { message = routeImportFailedMessage },
+        )
+    val pickSyncFolder =
+        rememberFolderPicker { location ->
+            onSettingsChange(settings.copy(syncFolderPath = location))
+        }
+    val pickExportFolder =
+        rememberFolderPicker { location ->
+            onSettingsChange(settings.copy(autoExportFolder = location))
+        }
 
     val mapImportFailedMessage = tr("Не удалось скопировать файл карты.", "Could not copy the map file.")
-    val mapVectorMessage = tr(
-        "векторные .mbtiles пока не поддерживаются",
-        "vector .mbtiles are not supported yet",
-    )
+    val mapVectorMessage =
+        tr(
+            "векторные .mbtiles пока не поддерживаются",
+            "vector .mbtiles are not supported yet",
+        )
     val mapBrokenMessage = tr("не является файлом MBTiles", "is not an MBTiles file")
     val mapImportedLabel = tr("Импортировано карт", "Imported maps")
-    val pickMap = rememberMapFilePicker(
-        onImported = { names ->
-            val results = names.map { it to UserMaps.checkImported(it) }
-            UserMaps.refresh()
-            val ok = results.filter { it.second == MapImportResult.OK }.map { it.first }
-            val problems = results.filter { it.second != MapImportResult.OK }.map { (name, result) ->
-                "$name: " + if (result == MapImportResult.VECTOR) mapVectorMessage else mapBrokenMessage
-            }
-            message = (listOf("$mapImportedLabel: ${ok.size}.") + problems).joinToString("\n")
-            ok.firstOrNull()?.let {
-                onSettingsChange(
-                    settings.copy(mapLayer = "base", mapStyle = UserMaps.PREFIX + it, overlayEnabled = false)
-                )
-            }
-        },
-        onError = { message = mapImportFailedMessage },
-    )
+    val pickMap =
+        rememberMapFilePicker(
+            onImported = { names ->
+                val results = names.map { it to UserMaps.checkImported(it) }
+                UserMaps.refresh()
+                val ok = results.filter { it.second == MapImportResult.OK }.map { it.first }
+                val problems =
+                    results.filter { it.second != MapImportResult.OK }.map { (name, result) ->
+                        "$name: " + if (result == MapImportResult.VECTOR) mapVectorMessage else mapBrokenMessage
+                    }
+                message = (listOf("$mapImportedLabel: ${ok.size}.") + problems).joinToString("\n")
+                ok.firstOrNull()?.let {
+                    onSettingsChange(
+                        settings.copy(mapLayer = "base", mapStyle = UserMaps.PREFIX + it, overlayEnabled = false),
+                    )
+                }
+            },
+            onError = { message = mapImportFailedMessage },
+        )
 
     fun setExpanded(id: String) {
         val set = settings.expandedCategories.toMutableSet()
@@ -271,22 +282,37 @@ fun SettingsScreen(
     fun expanded(id: String) = settings.expandedCategories.contains(id)
 
     val timeZone = TimeZone.currentSystemDefault()
-    val today = Clock.System.now().toLocalDateTime(timeZone).date
-    val daylightCoords = recorder.lastFix?.let { it.lat to it.lon }
-        ?: settings.basePoint?.let { it.lat to it.lon }
-    val daylight = daylightCoords?.let { (lat, lon) ->
-        runCatching { SunTimes.forDate(today, lat, lon, timeZone) }.getOrNull()
-    }
-    // Terrain-corrected daylight when the user asked for it; falls back to nominal.
-    val terrainDaylight = if (settings.weatherRelief) {
+    val today =
+        Clock.System
+            .now()
+            .toLocalDateTime(timeZone)
+            .date
+    val daylightCoords =
+        recorder.lastFix?.let { it.lat to it.lon }
+            ?: settings.basePoint?.let { it.lat to it.lon }
+    val daylight =
         daylightCoords?.let { (lat, lon) ->
-            runCatching {
-                ru.azimut.app.core.astro.TerrainSunTimes.forDate(today, lat, lon, timeZone, ru.azimut.app.core.dem.DemStore())
-            }.getOrNull()
+            runCatching { SunTimes.forDate(today, lat, lon, timeZone) }.getOrNull()
         }
-    } else {
-        null
-    }
+    // Terrain-corrected daylight when the user asked for it; falls back to nominal.
+    val terrainDaylight =
+        if (settings.weatherRelief) {
+            daylightCoords?.let { (lat, lon) ->
+                runCatching {
+                    ru.azimut.app.core.astro.TerrainSunTimes
+                        .forDate(
+                            today,
+                            lat,
+                            lon,
+                            timeZone,
+                            ru.azimut.app.core.dem
+                                .DemStore(),
+                        )
+                }.getOrNull()
+            }
+        } else {
+            null
+        }
 
     // Компактный вид: только часто нужные секции; «Подробно» показывает все.
     val compact = !settings.detailedSettings
@@ -300,15 +326,19 @@ fun SettingsScreen(
                 onSettingsChange(settings.copy(detailedSettings = !settings.detailedSettings))
             }) {
                 Text(
-                    if (compact) tr("Подробные настройки", "Detailed settings")
-                    else tr("Компактный вид", "Compact view")
+                    if (compact) {
+                        tr("Подробные настройки", "Detailed settings")
+                    } else {
+                        tr("Компактный вид", "Compact view")
+                    },
                 )
             }
         }
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
         ) {
             SettingsGroupLabel(tr("Карта", "Map"))
             AccordionSection(
@@ -327,7 +357,9 @@ fun SettingsScreen(
                 DropdownRow(
                     tr("Стиль базовой карты", "Base map style"),
                     MapStyles.all.map { it.id to it.title(settings.language) } +
-                        ru.azimut.app.core.map.UserXyz.asStyles().map { it.id to it.title(settings.language) },
+                        ru.azimut.app.core.map.UserXyz
+                            .asStyles()
+                            .map { it.id to it.title(settings.language) },
                     settings.mapStyle,
                 ) { onSettingsChange(settings.copy(mapLayer = "base", mapStyle = it)) }
                 Text(tr("Прозрачность слоя", "Layer opacity"), style = MaterialTheme.typography.bodyLarge)
@@ -399,36 +431,42 @@ fun SettingsScreen(
                 )
                 InfoRow(
                     tr("Офлайн-карты", "Offline maps"),
-                    UserMaps.stylesFlow.collectAsState().value.size.let { n -> tr("$n шт. в NavData/maps", "$n in NavData/maps") },
+                    UserMaps.stylesFlow
+                        .collectAsState()
+                        .value.size
+                        .let { n -> tr("$n шт. в NavData/maps", "$n in NavData/maps") },
                 )
                 OutlinedButton(onClick = pickMap) { Text(tr("Импорт карты (.mbtiles)", "Import map (.mbtiles)")) }
-                val pickTileDb = rememberTrackFilePicker(
-                    onPicked = { fileName, _, bytes ->
-                        if (bytes == null) {
-                            message = importReadErrorMessage
-                        } else {
-                            importing = true
-                            scope.launch {
-                                val safeName = fileName.substringAfterLast('/').substringAfterLast('\\')
-                                val ok = withContext(Dispatchers.IO) {
-                                    runCatching {
-                                        PlatformFiles.writeBytes("import/$safeName", bytes)
-                                        ru.azimut.app.core.storage.AutoScan.importTileDb(safeName)
-                                    }.getOrDefault(false)
-                                }
-                                PlatformFiles.delete("import/$safeName")
-                                importing = false
-                                if (ok) {
-                                    UserMaps.refresh()
-                                    message = msgMapConverted + safeName.substringBeforeLast('.') + ".mbtiles"
-                                } else {
-                                    message = msgTileDbFailed
+                val pickTileDb =
+                    rememberTrackFilePicker(
+                        onPicked = { fileName, _, bytes ->
+                            if (bytes == null) {
+                                message = importReadErrorMessage
+                            } else {
+                                importing = true
+                                scope.launch {
+                                    val safeName = fileName.substringAfterLast('/').substringAfterLast('\\')
+                                    val ok =
+                                        withContext(Dispatchers.IO) {
+                                            runCatching {
+                                                PlatformFiles.writeBytes("import/$safeName", bytes)
+                                                ru.azimut.app.core.storage.AutoScan
+                                                    .importTileDb(safeName)
+                                            }.getOrDefault(false)
+                                        }
+                                    PlatformFiles.delete("import/$safeName")
+                                    importing = false
+                                    if (ok) {
+                                        UserMaps.refresh()
+                                        message = msgMapConverted + safeName.substringBeforeLast('.') + ".mbtiles"
+                                    } else {
+                                        message = msgTileDbFailed
+                                    }
                                 }
                             }
-                        }
-                    },
-                    onError = { message = importReadErrorMessage },
-                )
+                        },
+                        onError = { message = importReadErrorMessage },
+                    )
                 OutlinedButton(onClick = pickTileDb, enabled = !importing) {
                     Text(tr("Конвертировать .sqlitedb/.gpkg", "Convert .sqlitedb/.gpkg"))
                 }
@@ -444,22 +482,24 @@ fun SettingsScreen(
                 )
             }
 
-            if (!compact) AccordionSection(
-                tr("Ориентация карты", "Map orientation"),
-                expanded("orientation"),
-                { setExpanded("orientation") },
-                icon = Icons.Filled.Explore,
-                iconTint = Color(0xFF1565C0),
-                summary = if (settings.orientationMode == "course") tr("По ходу", "Course up") else tr("Север вверху", "North up"),
-            ) {
-                ChoiceRow(
-                    tr("Режим", "Mode"),
-                    listOf(
-                        "north" to tr("Север", "North"),
-                        "course" to tr("Курс", "Course"),
-                    ),
-                    if (settings.orientationMode == "course") "course" else "north",
-                ) { onSettingsChange(settings.copy(orientationMode = it)) }
+            if (!compact) {
+                AccordionSection(
+                    tr("Ориентация карты", "Map orientation"),
+                    expanded("orientation"),
+                    { setExpanded("orientation") },
+                    icon = Icons.Filled.Explore,
+                    iconTint = Color(0xFF1565C0),
+                    summary = if (settings.orientationMode == "course") tr("По ходу", "Course up") else tr("Север вверху", "North up"),
+                ) {
+                    ChoiceRow(
+                        tr("Режим", "Mode"),
+                        listOf(
+                            "north" to tr("Север", "North"),
+                            "course" to tr("Курс", "Course"),
+                        ),
+                        if (settings.orientationMode == "course") "course" else "north",
+                    ) { onSettingsChange(settings.copy(orientationMode = it)) }
+                }
             }
 
             AccordionSection(
@@ -495,11 +535,14 @@ fun SettingsScreen(
                             )
                         }
                         TextButton(onClick = {
-                            ru.azimut.app.core.map.UserXyz.remove(src.id)
+                            ru.azimut.app.core.map.UserXyz
+                                .remove(src.id)
                             onSettingsChange(
                                 if (settings.mapStyle == ru.azimut.app.core.map.UserXyz.PREFIX + src.id) {
                                     settings.copy(mapLayer = "base", mapStyle = ru.azimut.app.core.map.MapStyles.DEFAULT_ID)
-                                } else settings
+                                } else {
+                                    settings
+                                },
                             )
                         }) { Text(tr("Удалить", "Remove")) }
                     }
@@ -539,7 +582,9 @@ fun SettingsScreen(
                                 addedAt = System.currentTimeMillis(),
                             ),
                         )
-                        xyzName = ""; xyzUrl = ""; xyzMaxZoom = "18"
+                        xyzName = ""
+                        xyzUrl = ""
+                        xyzMaxZoom = "18"
                         message = msgXyzAdded
                     } else {
                         message = msgXyzInvalid
@@ -570,9 +615,12 @@ fun SettingsScreen(
                 }
                 val ports = gpsPorts
                 if (ports != null) {
-                    val sources = listOf(SIMULATOR_SOURCE to tr("Симулятор (тест без GPS)", "Simulator (no GPS)")) +
-                        (ports + settings.gpsSource).filter { it != SIMULATOR_SOURCE }.distinct()
-                            .map { it to tr("$it (NMEA)", "$it (NMEA)") }
+                    val sources =
+                        listOf(SIMULATOR_SOURCE to tr("Симулятор (тест без GPS)", "Simulator (no GPS)")) +
+                            (ports + settings.gpsSource)
+                                .filter { it != SIMULATOR_SOURCE }
+                                .distinct()
+                                .map { it to tr("$it (NMEA)", "$it (NMEA)") }
                     DropdownRow(
                         tr("GPS-приёмник", "GPS receiver"),
                         sources,
@@ -629,9 +677,11 @@ fun SettingsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         tr("Папка экспорта: ", "Export folder: ") +
-                            (settings.autoExportFolder.ifBlank {
-                                tr("NavData/export (папка приложения)", "NavData/export (app folder)")
-                            }),
+                            (
+                                settings.autoExportFolder.ifBlank {
+                                    tr("NavData/export (папка приложения)", "NavData/export (app folder)")
+                                }
+                            ),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.weight(1f),
                     )
@@ -693,11 +743,12 @@ fun SettingsScreen(
                 iconTint = Color(0xFFF9A825),
                 summary = if (settings.weatherRelief) tr("с рельефом", "terrain") else tr("без рельефа", "flat"),
             ) {
-                val daylightValue = when {
-                    daylightCoords == null -> tr("нужен GPS-фикс или база", "needs a GPS fix or base")
-                    daylight == null -> tr("ошибка расчёта", "calculation error")
-                    else -> formatDaylight(terrainDaylight?.effective ?: daylight, settings.language)
-                }
+                val daylightValue =
+                    when {
+                        daylightCoords == null -> tr("нужен GPS-фикс или база", "needs a GPS fix or base")
+                        daylight == null -> tr("ошибка расчёта", "calculation error")
+                        else -> formatDaylight(terrainDaylight?.effective ?: daylight, settings.language)
+                    }
                 InfoRow(tr("Световой день", "Daylight"), daylightValue)
                 if (terrainDaylight != null) {
                     InfoRow(
@@ -727,12 +778,13 @@ fun SettingsScreen(
                     daily.forEach { entry ->
                         val day = entry.date.substringAfter('-') // "MM-DD"
                         val dayText = day.substringAfter('-') + "." + day.substringBefore('-')
-                        val range = when {
-                            entry.minC != null && entry.maxC != null ->
-                                "${entry.minC.roundToInt()}…${entry.maxC.roundToInt()}°C"
-                            entry.maxC != null -> "${entry.maxC.roundToInt()}°C"
-                            else -> "—"
-                        }
+                        val range =
+                            when {
+                                entry.minC != null && entry.maxC != null ->
+                                    "${entry.minC.roundToInt()}…${entry.maxC.roundToInt()}°C"
+                                entry.maxC != null -> "${entry.maxC.roundToInt()}°C"
+                                else -> "—"
+                            }
                         val precip = entry.precipitationPercent?.let { "$it%" } ?: "—"
                         val windLabel = if (settings.language == "en") "rain" else "дождь"
                         Text(
@@ -786,8 +838,11 @@ fun SettingsScreen(
                     enabled = !weatherBusy,
                 ) {
                     Text(
-                        if (weatherBusy) tr("Загрузка…", "Loading…")
-                        else tr("Обновить погоду", "Refresh weather"),
+                        if (weatherBusy) {
+                            tr("Загрузка…", "Loading…")
+                        } else {
+                            tr("Обновить погоду", "Refresh weather")
+                        },
                     )
                 }
                 SwitchRow(
@@ -876,7 +931,11 @@ fun SettingsScreen(
             ) {
                 var demFiles by remember { mutableStateOf<List<ru.azimut.app.core.dem.DemImport.DemEntry>>(emptyList()) }
                 LaunchedEffect(settings.expandedCategories) {
-                    demFiles = withContext(Dispatchers.IO) { ru.azimut.app.core.dem.DemImport.list() }
+                    demFiles =
+                        withContext(Dispatchers.IO) {
+                            ru.azimut.app.core.dem.DemImport
+                                .list()
+                        }
                 }
                 InfoRow(
                     tr("Файлов DEM", "DEM files"),
@@ -890,38 +949,43 @@ fun SettingsScreen(
                 )
                 var demBusy by remember { mutableStateOf(false) }
                 var demProgress by remember { mutableStateOf<String?>(null) }
-                val pickDem = rememberTrackFilePicker(
-                    onPicked = { fileName, _, bytes ->
-                        if (bytes == null) {
-                            message = importReadErrorMessage
-                        } else {
-                            demBusy = true
-                            scope.launch {
-                                val result = withContext(Dispatchers.IO) {
-                                    ru.azimut.app.core.dem.DemImport.importFromBytes(fileName, bytes)
-                                }
-                                demBusy = false
-                                message = when (result) {
-                                    ru.azimut.app.core.dem.DemImportResult.OK -> {
-                                        onDataRestored()
-                                        msgDemOk
-                                    }
-                                    ru.azimut.app.core.dem.DemImportResult.DUPLICATE -> msgDemDuplicate
-                                    ru.azimut.app.core.dem.DemImportResult.NO_SPACE -> msgDemNoSpace
-                                    else -> msgDemBad
+                val pickDem =
+                    rememberTrackFilePicker(
+                        onPicked = { fileName, _, bytes ->
+                            if (bytes == null) {
+                                message = importReadErrorMessage
+                            } else {
+                                demBusy = true
+                                scope.launch {
+                                    val result =
+                                        withContext(Dispatchers.IO) {
+                                            ru.azimut.app.core.dem.DemImport
+                                                .importFromBytes(fileName, bytes)
+                                        }
+                                    demBusy = false
+                                    message =
+                                        when (result) {
+                                            ru.azimut.app.core.dem.DemImportResult.OK -> {
+                                                onDataRestored()
+                                                msgDemOk
+                                            }
+                                            ru.azimut.app.core.dem.DemImportResult.DUPLICATE -> msgDemDuplicate
+                                            ru.azimut.app.core.dem.DemImportResult.NO_SPACE -> msgDemNoSpace
+                                            else -> msgDemBad
+                                        }
                                 }
                             }
-                        }
-                    },
-                    onError = { message = importReadErrorMessage },
-                )
+                        },
+                        onError = { message = importReadErrorMessage },
+                    )
                 OutlinedButton(onClick = pickDem, enabled = !demBusy) {
                     Text(tr("Импорт DEM (.hgt/.tif)", "Import DEM (.hgt/.tif)"))
                 }
                 Spacer(Modifier.height(8.dp))
                 DropdownRow(
                     tr("Источник загрузки", "Download source"),
-                    ru.azimut.app.core.dem.DemSources.builtIn.map { it.id to it.title(settings.language) } +
+                    ru.azimut.app.core.dem.DemSources.builtIn
+                        .map { it.id to it.title(settings.language) } +
                         listOf("custom" to tr("Свой URL", "Custom URL")),
                     settings.demSource,
                 ) { onSettingsChange(settings.copy(demSource = it)) }
@@ -938,43 +1002,63 @@ fun SettingsScreen(
                     enabled = !demBusy && daylightCoords != null,
                     onClick = {
                         val point = daylightCoords ?: return@OutlinedButton
-                        val def = if (settings.demSource == "custom") {
-                            ru.azimut.app.core.dem.DemSourceDef(
-                                "custom", "URL", "URL", settings.demUrlTemplate,
-                            )
-                        } else {
-                            ru.azimut.app.core.dem.DemSources.byId(settings.demSource)
-                                ?: ru.azimut.app.core.dem.DemSources.builtIn.first()
-                        }
+                        val def =
+                            if (settings.demSource == "custom") {
+                                ru.azimut.app.core.dem.DemSourceDef(
+                                    "custom",
+                                    "URL",
+                                    "URL",
+                                    settings.demUrlTemplate,
+                                )
+                            } else {
+                                ru.azimut.app.core.dem.DemSources
+                                    .byId(settings.demSource)
+                                    ?: ru.azimut.app.core.dem.DemSources.builtIn
+                                        .first()
+                            }
                         demBusy = true
                         scope.launch {
-                            val plans = withContext(Dispatchers.Default) {
-                                ru.azimut.app.core.dem.DemImport.planTiles(
-                                    def, settings.demUrlTemplate,
-                                    point.first - 1, point.first + 1,
-                                    point.second - 1, point.second + 1,
-                                )
-                            }
+                            val plans =
+                                withContext(Dispatchers.Default) {
+                                    ru.azimut.app.core.dem.DemImport.planTiles(
+                                        def,
+                                        settings.demUrlTemplate,
+                                        point.first - 1,
+                                        point.first + 1,
+                                        point.second - 1,
+                                        point.second + 1,
+                                    )
+                                }
                             val demProgressPrefix = if (langEn) "DEM download: " else "Загрузка DEM: "
-                            val outcome = ru.azimut.app.core.dem.DemImport.downloadTiles(
-                                plans,
-                                onProgress = { done, total ->
-                                    demProgress = demProgressPrefix + "$done/$total"
-                                },
-                            )
+                            val outcome =
+                                ru.azimut.app.core.dem.DemImport.downloadTiles(
+                                    plans,
+                                    onProgress = { done, total ->
+                                        demProgress = demProgressPrefix + "$done/$total"
+                                    },
+                                )
                             demBusy = false
                             demProgress = null
-                            message = when {
-                                outcome.cancelled -> msgDownloadCancelled
-                                outcome.offline && outcome.imported == 0 -> msgNoNetwork
-                                else -> {
-                                    val errPart = if (outcome.errors.isEmpty()) "" else
-                                        "\n" + msgErrors + outcome.errors.joinToString("; ")
-                                    val failedPart = if (outcome.failed.isEmpty() || outcome.errors.isNotEmpty()) "" else
-                                        "\n" + msgErrors + outcome.failed.joinToString(", ")
-                                    msgTilesDone + "${outcome.imported}$errPart$failedPart"
+                            message =
+                                when {
+                                    outcome.cancelled -> msgDownloadCancelled
+                                    outcome.offline && outcome.imported == 0 -> msgNoNetwork
+                                    else -> {
+                                        val errPart =
+                                            if (outcome.errors.isEmpty()) {
+                                                ""
+                                            } else {
+                                                "\n" + msgErrors + outcome.errors.joinToString("; ")
+                                            }
+                                        val failedPart =
+                                            if (outcome.failed.isEmpty() || outcome.errors.isNotEmpty()) {
+                                                ""
+                                            } else {
+                                                "\n" + msgErrors + outcome.failed.joinToString(", ")
+                                            }
+                                        msgTilesDone + "${outcome.imported}$errPart$failedPart"
+                                    }
                                 }
-                            }
                         }
                     },
                 ) {
@@ -984,9 +1068,13 @@ fun SettingsScreen(
                     OutlinedButton(onClick = {
                         demBusy = true
                         scope.launch {
-                            val removed = withContext(Dispatchers.IO) {
-                                demFiles.count { ru.azimut.app.core.dem.DemImport.remove(it.name) }
-                            }
+                            val removed =
+                                withContext(Dispatchers.IO) {
+                                    demFiles.count {
+                                        ru.azimut.app.core.dem.DemImport
+                                            .remove(it.name)
+                                    }
+                                }
                             demBusy = false
                             message = msgDemRemoved + removed
                         }
@@ -1006,9 +1094,11 @@ fun SettingsScreen(
             ) {
                 var zoneFiles by remember { mutableStateOf<List<ru.azimut.app.core.protected.ProtectedAreaFile>>(emptyList()) }
                 LaunchedEffect(settings.expandedCategories) {
-                    zoneFiles = withContext(Dispatchers.IO) {
-                        ru.azimut.app.core.protected.ProtectedAreas.list()
-                    }
+                    zoneFiles =
+                        withContext(Dispatchers.IO) {
+                            ru.azimut.app.core.protected.ProtectedAreas
+                                .list()
+                        }
                 }
                 if (zoneFiles.isEmpty()) {
                     InfoRow(tr("Загружено зон", "Loaded zones"), tr("нет", "none"))
@@ -1025,30 +1115,35 @@ fun SettingsScreen(
                                 )
                             }
                             TextButton(onClick = {
-                                ru.azimut.app.core.protected.ProtectedAreas.remove(file.fileName)
+                                ru.azimut.app.core.protected.ProtectedAreas
+                                    .remove(file.fileName)
                                 onDataRestored()
                                 message = msgZoneRemoved + file.fileName
                             }) { Text(removeLabel) }
                         }
                     }
                 }
-                val pickOopt = rememberTrackFilePicker(
-                    onPicked = { fileName, content, _ ->
-                        scope.launch {
-                            val result = withContext(Dispatchers.IO) {
-                                ru.azimut.app.core.import.TrackImport.importOopt(fileName, content)
+                val pickOopt =
+                    rememberTrackFilePicker(
+                        onPicked = { fileName, content, _ ->
+                            scope.launch {
+                                val result =
+                                    withContext(Dispatchers.IO) {
+                                        ru.azimut.app.core.import.TrackImport
+                                            .importOopt(fileName, content)
+                                    }
+                                message =
+                                    when (result) {
+                                        ru.azimut.app.core.protected.ProtectedImportResult.OK -> {
+                                            onDataRestored()
+                                            msgOoptOk
+                                        }
+                                        else -> msgOoptFailed
+                                    }
                             }
-                            message = when (result) {
-                                ru.azimut.app.core.protected.ProtectedImportResult.OK -> {
-                                    onDataRestored()
-                                    msgOoptOk
-                                }
-                                else -> msgOoptFailed
-                            }
-                        }
-                    },
-                    onError = { message = importReadErrorMessage },
-                )
+                        },
+                        onError = { message = importReadErrorMessage },
+                    )
                 OutlinedButton(onClick = pickOopt) {
                     Text(tr("Импорт GeoJSON (Polygon)", "Import GeoJSON (Polygon)"))
                 }
@@ -1059,26 +1154,33 @@ fun SettingsScreen(
                         val point = daylightCoords ?: return@OutlinedButton
                         overpassBusy = true
                         scope.launch {
-                            val result = withContext(Dispatchers.IO) {
-                                ru.azimut.app.core.protected.OverpassZones.fetchAround(
-                                    point.first, point.second, 0.5,
-                                )
-                            }
+                            val result =
+                                withContext(Dispatchers.IO) {
+                                    ru.azimut.app.core.protected.OverpassZones.fetchAround(
+                                        point.first,
+                                        point.second,
+                                        0.5,
+                                    )
+                                }
                             overpassBusy = false
                             onDataRestored()
-                            message = when (result.outcome) {
-                                ru.azimut.app.core.protected.OverpassZones.Outcome.OK -> msgZonesDone + result.zones
-                                ru.azimut.app.core.protected.OverpassZones.Outcome.EMPTY -> msgZonesNone
-                                ru.azimut.app.core.protected.OverpassZones.Outcome.NO_NET -> msgZonesNoNet
-                                ru.azimut.app.core.protected.OverpassZones.Outcome.SERVER_BUSY -> msgZonesBusy
-                                else -> msgZonesFail
-                            }
+                            message =
+                                when (result.outcome) {
+                                    ru.azimut.app.core.protected.OverpassZones.Outcome.OK -> msgZonesDone + result.zones
+                                    ru.azimut.app.core.protected.OverpassZones.Outcome.EMPTY -> msgZonesNone
+                                    ru.azimut.app.core.protected.OverpassZones.Outcome.NO_NET -> msgZonesNoNet
+                                    ru.azimut.app.core.protected.OverpassZones.Outcome.SERVER_BUSY -> msgZonesBusy
+                                    else -> msgZonesFail
+                                }
                         }
                     },
                 ) {
                     Text(
-                        if (overpassBusy) tr("Загрузка…", "Fetching…")
-                        else tr("Скачать зоны вокруг меня (OSM)", "Fetch zones around me (OSM)"),
+                        if (overpassBusy) {
+                            tr("Загрузка…", "Fetching…")
+                        } else {
+                            tr("Скачать зоны вокруг меня (OSM)", "Fetch zones around me (OSM)")
+                        },
                     )
                 }
                 Text(
@@ -1138,25 +1240,30 @@ fun SettingsScreen(
                         if (backupBusy) return@OutlinedButton
                         backupBusy = true
                         scope.launch {
-                            val name = withContext(Dispatchers.IO) {
-                                val created = Backup.create()
-                                // Retention: keep only the newest backupKeep snapshots.
-                                if (created != null) pruneBackups(settings.backupKeep)
-                                created
-                            }
+                            val name =
+                                withContext(Dispatchers.IO) {
+                                    val created = Backup.create()
+                                    // Retention: keep only the newest backupKeep snapshots.
+                                    if (created != null) pruneBackups(settings.backupKeep)
+                                    created
+                                }
                             backupBusy = false
-                            message = if (name != null) {
-                                backupCreatedPrefix + "backups/$name"
-                            } else {
-                                backupFailedMessage
-                            }
+                            message =
+                                if (name != null) {
+                                    backupCreatedPrefix + "backups/$name"
+                                } else {
+                                    backupFailedMessage
+                                }
                         }
                     },
                     enabled = !backupBusy,
                 ) {
                     Text(
-                        if (backupBusy) tr("Копирование…", "Copying…")
-                        else tr("Создать резервную копию", "Create backup"),
+                        if (backupBusy) {
+                            tr("Копирование…", "Copying…")
+                        } else {
+                            tr("Создать резервную копию", "Create backup")
+                        },
                     )
                 }
                 OutlinedButton(
@@ -1218,10 +1325,13 @@ fun SettingsScreen(
                     onValueChange = { webdavPassword = it },
                     label = { Text(tr("Пароль (в защищённом хранилище)", "Password (in the secure store)")) },
                     singleLine = true,
-                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    visualTransformation =
+                        androidx.compose.ui.text.input
+                            .PasswordVisualTransformation(),
                 )
                 TextButton(onClick = {
-                    ru.azimut.app.core.sync.SecretStore.saveSecret("webdav", webdavPassword)
+                    ru.azimut.app.core.sync.SecretStore
+                        .saveSecret("webdav", webdavPassword)
                     webdavPassword = ""
                     message = msgPasswordSaved
                 }) { Text(savePasswordLabel) }
@@ -1242,13 +1352,16 @@ fun SettingsScreen(
                             InfoRow(tr("Адрес для телефона", "Address for the phone"), info?.addressLine() ?: "—")
                             InfoRow(tr("Токен", "Token"), info?.token ?: "—")
                             OutlinedButton(onClick = {
-                                ru.azimut.app.core.sync.LanSyncService.stop()
+                                ru.azimut.app.core.sync.LanSyncService
+                                    .stop()
                                 lanInfo = null
                                 message = msgLanStopped
                             }) { Text(tr("Остановить сервер", "Stop server")) }
                         } else {
                             OutlinedButton(onClick = {
-                                val info = ru.azimut.app.core.sync.LanSyncService.start()
+                                val info =
+                                    ru.azimut.app.core.sync.LanSyncService
+                                        .start()
                                 lanInfo = info
                                 if (info == null) message = msgLanFailed
                             }) { Text(tr("Запустить сервер", "Start server")) }
@@ -1298,11 +1411,13 @@ fun SettingsScreen(
                 // Conflict copies left by two-sided edits: visible, listable, removable.
                 var conflictFiles by remember { mutableStateOf<List<String>>(emptyList()) }
                 var conflictsOpen by remember { mutableStateOf(false) }
+
                 fun reloadConflicts() {
                     scope.launch {
-                        conflictFiles = withContext(Dispatchers.IO) {
-                            PlatformFiles.listAllFiles("").filter { it.contains("conflict-") }
-                        }
+                        conflictFiles =
+                            withContext(Dispatchers.IO) {
+                                PlatformFiles.listAllFiles("").filter { it.contains("conflict-") }
+                            }
                     }
                 }
                 LaunchedEffect(Unit) { reloadConflicts() }
@@ -1318,11 +1433,13 @@ fun SettingsScreen(
                     }
                 }
                 OutlinedButton(
-                    enabled = !syncBusy && when (settings.syncKind) {
-                        "webdav" -> settings.syncWebdavUrl.isNotBlank()
-                        "lan" -> settings.syncFolderPath.isNotBlank()
-                        else -> settings.syncFolderPath.isNotBlank()
-                    },
+                    enabled =
+                        !syncBusy &&
+                            when (settings.syncKind) {
+                                "webdav" -> settings.syncWebdavUrl.isNotBlank()
+                                "lan" -> settings.syncFolderPath.isNotBlank()
+                                else -> settings.syncFolderPath.isNotBlank()
+                            },
                     onClick = {
                         syncBusy = true
                         scope.launch {
@@ -1332,56 +1449,72 @@ fun SettingsScreen(
                                 message = backupFailedMessage
                                 return@launch
                             }
-                            val tokenForLan = lanTokenForSync.ifBlank {
-                                ru.azimut.app.core.sync.SecretStore.loadSecret("lan").orEmpty()
-                            }
+                            val tokenForLan =
+                                lanTokenForSync.ifBlank {
+                                    ru.azimut.app.core.sync.SecretStore
+                                        .loadSecret("lan")
+                                        .orEmpty()
+                                }
                             if (lanTokenForSync.isNotBlank()) {
-                                ru.azimut.app.core.sync.SecretStore.saveSecret("lan", lanTokenForSync)
+                                ru.azimut.app.core.sync.SecretStore
+                                    .saveSecret("lan", lanTokenForSync)
                             }
-                            val storage: ru.azimut.app.core.sync.RemoteStorage? = when (settings.syncKind) {
-                                "webdav" -> if (settings.syncWebdavUrl.isNotBlank()) {
-                                    val password = ru.azimut.app.core.sync.SecretStore.loadSecret("webdav").orEmpty()
-                                    ru.azimut.app.core.sync.WebDavStorage(
-                                        settings.syncWebdavUrl,
-                                        settings.syncWebdavUser,
-                                        password,
-                                    )
-                                } else {
-                                    null
+                            val storage: ru.azimut.app.core.sync.RemoteStorage? =
+                                when (settings.syncKind) {
+                                    "webdav" ->
+                                        if (settings.syncWebdavUrl.isNotBlank()) {
+                                            val password =
+                                                ru.azimut.app.core.sync.SecretStore
+                                                    .loadSecret("webdav")
+                                                    .orEmpty()
+                                            ru.azimut.app.core.sync.WebDavStorage(
+                                                settings.syncWebdavUrl,
+                                                settings.syncWebdavUser,
+                                                password,
+                                            )
+                                        } else {
+                                            null
+                                        }
+                                    "lan" ->
+                                        if (settings.syncFolderPath.isNotBlank() && tokenForLan.isNotBlank()) {
+                                            ru.azimut.app.core.sync
+                                                .LanHttpStorage(settings.syncFolderPath, tokenForLan)
+                                        } else {
+                                            null
+                                        }
+                                    else ->
+                                        if (settings.syncFolderPath.isNotBlank()) {
+                                            ru.azimut.app.core.sync
+                                                .LocalFolderStorage(settings.syncFolderPath)
+                                        } else {
+                                            null
+                                        }
                                 }
-                                "lan" -> if (settings.syncFolderPath.isNotBlank() && tokenForLan.isNotBlank()) {
-                                    ru.azimut.app.core.sync.LanHttpStorage(settings.syncFolderPath, tokenForLan)
-                                } else {
-                                    null
-                                }
-                                else -> if (settings.syncFolderPath.isNotBlank()) {
-                                    ru.azimut.app.core.sync.LocalFolderStorage(settings.syncFolderPath)
-                                } else {
-                                    null
-                                }
-                            }
                             if (storage == null) {
                                 syncBusy = false
                                 message = msgNoSyncTarget
                                 return@launch
                             }
-                            val result = ru.azimut.app.core.sync.SyncEngine.run(storage, isCancelled = { false }) { done, total, phase ->
-                                syncProgress = when (phase) {
-                                    "download" -> msgSyncPhaseDownload + "$done/$total"
-                                    "upload" -> msgSyncPhaseUpload + "$done/$total"
-                                    else -> msgSyncPhaseConflicts + "$done/$total"
+                            val result =
+                                ru.azimut.app.core.sync.SyncEngine.run(storage, isCancelled = { false }) { done, total, phase ->
+                                    syncProgress =
+                                        when (phase) {
+                                            "download" -> msgSyncPhaseDownload + "$done/$total"
+                                            "upload" -> msgSyncPhaseUpload + "$done/$total"
+                                            else -> msgSyncPhaseConflicts + "$done/$total"
+                                        }
                                 }
-                            }
                             syncBusy = false
                             syncProgress = null
-                            message = when (result) {
-                                is ru.azimut.app.core.sync.SyncEngine.Result.Done ->
-                                    msgSyncDone + result.uploaded +
-                                        " ↓" + result.downloaded +
-                                        msgSyncConflicts + result.conflictCopies
-                                is ru.azimut.app.core.sync.SyncEngine.Result.Cancelled -> msgSyncStopped
-                                is ru.azimut.app.core.sync.SyncEngine.Result.Failed -> result.message
-                            }
+                            message =
+                                when (result) {
+                                    is ru.azimut.app.core.sync.SyncEngine.Result.Done ->
+                                        msgSyncDone + result.uploaded +
+                                            " ↓" + result.downloaded +
+                                            msgSyncConflicts + result.conflictCopies
+                                    is ru.azimut.app.core.sync.SyncEngine.Result.Cancelled -> msgSyncStopped
+                                    is ru.azimut.app.core.sync.SyncEngine.Result.Failed -> result.message
+                                }
                             if (result is ru.azimut.app.core.sync.SyncEngine.Result.Done) {
                                 onDataRestored()
                                 reloadConflicts()
@@ -1456,7 +1589,7 @@ fun SettingsScreen(
                         tr(
                             "Текущее состояние сначала сохранится в новую копию. Выберите копию:",
                             "The current state is saved as a new backup first. Choose a backup:",
-                        )
+                        ),
                     )
                     Spacer(Modifier.height(8.dp))
                     entries.forEach { entry ->
@@ -1502,7 +1635,11 @@ fun SettingsScreen(
 
 /** Fuel numeric field: blank = 0 (off); commits on every valid keystroke, comma accepted. */
 @Composable
-private fun FuelField(label: String, value: Double, onCommit: (Double) -> Unit) {
+private fun FuelField(
+    label: String,
+    value: Double,
+    onCommit: (Double) -> Unit,
+) {
     var text by remember(value) { mutableStateOf(if (value > 0) value.toString() else "") }
     OutlinedTextField(
         value = text,
@@ -1511,7 +1648,11 @@ private fun FuelField(label: String, value: Double, onCommit: (Double) -> Unit) 
             if (input.isBlank()) {
                 onCommit(0.0)
             } else {
-                input.replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 }?.let(onCommit)
+                input
+                    .replace(',', '.')
+                    .toDoubleOrNull()
+                    ?.takeIf { it >= 0 }
+                    ?.let(onCommit)
             }
         },
         label = { Text(label) },
@@ -1519,10 +1660,12 @@ private fun FuelField(label: String, value: Double, onCommit: (Double) -> Unit) 
     )
 }
 
-private fun formatClock(time: LocalTime): String =
-    time.hour.toString().padStart(2, '0') + ":" + time.minute.toString().padStart(2, '0')
+private fun formatClock(time: LocalTime): String = time.hour.toString().padStart(2, '0') + ":" + time.minute.toString().padStart(2, '0')
 
-private fun formatDaylight(daylight: Daylight, lang: String): String {
+private fun formatDaylight(
+    daylight: Daylight,
+    lang: String,
+): String {
     val en = lang == "en"
     return when (daylight.state) {
         SunState.POLAR_DAY -> if (en) "polar day" else "полярный день"
@@ -1534,18 +1677,22 @@ private fun formatDaylight(daylight: Daylight, lang: String): String {
                 if (en) "no data" else "нет данных"
             } else {
                 val minutes = daylight.durationMinutes ?: 0
-                val length = if (en) {
-                    "${minutes / 60} h ${minutes % 60} min"
-                } else {
-                    "${minutes / 60} ч ${minutes % 60} мин"
-                }
+                val length =
+                    if (en) {
+                        "${minutes / 60} h ${minutes % 60} min"
+                    } else {
+                        "${minutes / 60} ч ${minutes % 60} мин"
+                    }
                 "${formatClock(rise)}–${formatClock(set)} · $length"
             }
         }
     }
 }
 
-private fun formatStamp(epochMillis: Long, timeZone: TimeZone): String {
+private fun formatStamp(
+    epochMillis: Long,
+    timeZone: TimeZone,
+): String {
     val local = Instant.fromEpochMilliseconds(epochMillis).toLocalDateTime(timeZone)
     return "${formatClock(local.time)} ${local.date}"
 }

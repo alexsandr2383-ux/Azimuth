@@ -17,15 +17,18 @@ package ru.azimut.app.core.dem
  * the supported subset above covers every practical DEM export tool.
  */
 object GeoTiffReader {
-    class BadFormat(message: String) : Exception(message)
+    class BadFormat(
+        message: String,
+    ) : Exception(message)
 
     fun parse(bytes: ByteArray): DemTile? {
         if (bytes.size < 16) return null
-        val le = when {
-            bytes[0].toInt() == 0x49 && bytes[1].toInt() == 0x49 -> true // "II"
-            bytes[0].toInt() == 0x4D && bytes[1].toInt() == 0x4D -> false // "MM"
-            else -> throw BadFormat("not a TIFF file")
-        }
+        val le =
+            when {
+                bytes[0].toInt() == 0x49 && bytes[1].toInt() == 0x49 -> true // "II"
+                bytes[0].toInt() == 0x4D && bytes[1].toInt() == 0x4D -> false // "MM"
+                else -> throw BadFormat("not a TIFF file")
+            }
         val magic = shortAt(bytes, 2, le).toInt()
         if (magic != 42 && magic != 43) throw BadFormat("unsupported TIFF magic $magic")
         // BigTIFF (43) uses 8-byte offsets; not needed for DEM tiles in practice.
@@ -105,12 +108,15 @@ object GeoTiffReader {
                 val baseCol = tCol * tileWidth
                 val block = decodeBlock(bytes, tileOffsets[t], tileCounts[t], compression)
                 val expected = tileWidth.toLong() * tileHeight.toLong() * bytesPerSample
-                val blockBytes = if (block.size.toLong() >= expected) block else throw BadFormat("tile ${t} is shorter than expected")
+                val blockBytes = if (block.size.toLong() >= expected) block else throw BadFormat("tile $t is shorter than expected")
                 undoPredictor(blockBytes, tileWidth, tileHeight, bytesPerSample, predictor, le)
                 var pos = 0
                 for (r in 0 until tileHeight) {
                     val row = baseRow + r
-                    if (row >= height) { pos += tileWidth * bytesPerSample; continue }
+                    if (row >= height) {
+                        pos += tileWidth * bytesPerSample
+                        continue
+                    }
                     for (c in 0 until tileWidth) {
                         val col = baseCol + c
                         if (col < width) data[row * width + col] = sample(blockBytes, pos, bitsPerSample, sampleFormat, le)
@@ -125,7 +131,7 @@ object GeoTiffReader {
                 if (stripRows <= 0) break
                 val block = decodeBlock(bytes, stripOffsets[s], stripCounts[s], compression)
                 val expected = width.toLong() * stripRows.toLong() * bytesPerSample
-                if (block.size.toLong() < expected) throw BadFormat("strip ${s} is shorter than expected")
+                if (block.size.toLong() < expected) throw BadFormat("strip $s is shorter than expected")
                 undoPredictor(block, width, stripRows, bytesPerSample, predictor, le)
                 var pos = 0
                 for (r in 0 until stripRows) {
@@ -147,11 +153,12 @@ object GeoTiffReader {
         // Reading it only as DOUBLE kept every Copernicus/GDAL tile on the -32768 default,
         // so void cells stored as -32767 came back as a real height of -32767 m.
         val nodataTag = tags[42113]
-        val nodataValue = nodataTag?.let { tag ->
-            tag.firstAscii(bytes, le)?.toDoubleOrNull()
-                ?: tag.firstDouble(bytes, le)
-                ?: tag.firstInt(bytes, le)?.toDouble()
-        } ?: DemTile.DEFAULT_NODATA
+        val nodataValue =
+            nodataTag?.let { tag ->
+                tag.firstAscii(bytes, le)?.toDoubleOrNull()
+                    ?: tag.firstDouble(bytes, le)
+                    ?: tag.firstInt(bytes, le)?.toDouble()
+            } ?: DemTile.DEFAULT_NODATA
 
         return DemTile(
             latTop = latTop,
@@ -167,7 +174,10 @@ object GeoTiffReader {
         } ?: throw BadFormat("coordinates out of geographic range")
     }
 
-    private fun geoKey(geoKeys: ShortArray, keyId: Int): Int? {
+    private fun geoKey(
+        geoKeys: ShortArray,
+        keyId: Int,
+    ): Int? {
         var i = 4 // header: version, revision, minor, numKeys
         while (i + 3 < geoKeys.size) {
             if ((geoKeys[i].toInt() and 0xFFFF) == keyId) {
@@ -180,7 +190,12 @@ object GeoTiffReader {
         return null
     }
 
-    private fun decodeBlock(bytes: ByteArray, offset: Int, count: Int, compression: Int): ByteArray {
+    private fun decodeBlock(
+        bytes: ByteArray,
+        offset: Int,
+        count: Int,
+        compression: Int,
+    ): ByteArray {
         if (offset < 0 || count < 0 || offset + count > bytes.size) throw BadFormat("block out of range")
         val raw = bytes.copyOfRange(offset, offset + count)
         return when (compression) {
@@ -217,7 +232,14 @@ object GeoTiffReader {
     }
 
     /** Undo TIFF predictors (2: horizontal differencing, 3: floating-point predictor). */
-    private fun undoPredictor(buf: ByteArray, width: Int, height: Int, bps: Int, predictor: Int, le: Boolean) {
+    private fun undoPredictor(
+        buf: ByteArray,
+        width: Int,
+        height: Int,
+        bps: Int,
+        predictor: Int,
+        le: Boolean,
+    ) {
         if (predictor == 1) return
         val rowBytes = width * bps
         if (predictor == 2) {
@@ -264,7 +286,13 @@ object GeoTiffReader {
         throw BadFormat("unsupported TIFF predictor $predictor")
     }
 
-    private fun sample(bytes: ByteArray, pos: Int, bits: Int, format: Int, le: Boolean): Short {
+    private fun sample(
+        bytes: ByteArray,
+        pos: Int,
+        bits: Int,
+        format: Int,
+        le: Boolean,
+    ): Short {
         if (bits == 16) {
             val hi: Int
             val lo: Int
@@ -290,30 +318,50 @@ object GeoTiffReader {
         }
     }
 
-    private class Tag(val type: Int, val count: Long, val valueOffset: Int) {
+    private class Tag(
+        val type: Int,
+        val count: Long,
+        val valueOffset: Int,
+    ) {
         /** Value bytes live inline when they fit in 4, else at a file offset. */
-        fun position(bytes: ByteArray, le: Boolean, bytesNeeded: Long): Int {
-            return if (bytesNeeded <= 4) valueOffset else intAt(bytes, valueOffset, le)
-        }
+        fun position(
+            bytes: ByteArray,
+            le: Boolean,
+            bytesNeeded: Long,
+        ): Int = if (bytesNeeded <= 4) valueOffset else intAt(bytes, valueOffset, le)
 
-        fun firstInt(bytes: ByteArray, le: Boolean): Int? = allInts(bytes, le)?.firstOrNull()
+        fun firstInt(
+            bytes: ByteArray,
+            le: Boolean,
+        ): Int? = allInts(bytes, le)?.firstOrNull()
 
-        fun allInts(bytes: ByteArray, le: Boolean): IntArray? {
-            val sizes = when (type) {
-                3 -> 2L // SHORT
-                4 -> 4L // LONG
-                else -> return null
-            }
+        fun allInts(
+            bytes: ByteArray,
+            le: Boolean,
+        ): IntArray? {
+            val sizes =
+                when (type) {
+                    3 -> 2L // SHORT
+                    4 -> 4L // LONG
+                    else -> return null
+                }
             val pos = position(bytes, le, count * sizes)
             val out = IntArray(count.toInt())
             for (i in out.indices) {
-                out[i] = if (type == 3) shortAt(bytes, pos + i * 2, le).toInt() and 0xFFFF
-                else intAt(bytes, pos + i * 4, le)
+                out[i] =
+                    if (type == 3) {
+                        shortAt(bytes, pos + i * 2, le).toInt() and 0xFFFF
+                    } else {
+                        intAt(bytes, pos + i * 4, le)
+                    }
             }
             return out
         }
 
-        fun allShorts(bytes: ByteArray, le: Boolean): ShortArray? {
+        fun allShorts(
+            bytes: ByteArray,
+            le: Boolean,
+        ): ShortArray? {
             if (type != 3) return null
             val pos = position(bytes, le, count * 2)
             val out = ShortArray(count.toInt())
@@ -321,24 +369,36 @@ object GeoTiffReader {
             return out
         }
 
-        fun firstDouble(bytes: ByteArray, le: Boolean): Double? = allDoubles(bytes, le)?.firstOrNull()
+        fun firstDouble(
+            bytes: ByteArray,
+            le: Boolean,
+        ): Double? = allDoubles(bytes, le)?.firstOrNull()
 
         /** ASCII values (type 2) such as GDAL_NODATA "-32767", trimmed of NULs/spaces. */
-        fun firstAscii(bytes: ByteArray, le: Boolean): String? {
+        fun firstAscii(
+            bytes: ByteArray,
+            le: Boolean,
+        ): String? {
             if (type != 2 || count <= 0) return null
             val pos = position(bytes, le, count)
             if (pos < 0 || pos >= bytes.size) return null
             val end = minOf(bytes.size.toLong(), pos + count).toInt()
             if (end <= pos) return null
-            return bytes.copyOfRange(pos, end).toString(Charsets.UTF_8)
+            return bytes
+                .copyOfRange(pos, end)
+                .toString(Charsets.UTF_8)
                 .trim('\u0000', ' ', '\n', '\r', '\t')
         }
 
-        fun allDoubles(bytes: ByteArray, le: Boolean): DoubleArray? {
-            val size = when (type) {
-                12 -> 8L // DOUBLE
-                else -> return null
-            }
+        fun allDoubles(
+            bytes: ByteArray,
+            le: Boolean,
+        ): DoubleArray? {
+            val size =
+                when (type) {
+                    12 -> 8L // DOUBLE
+                    else -> return null
+                }
             val pos = position(bytes, le, count * size)
             val out = DoubleArray(count.toInt())
             for (i in out.indices) out[i] = doubleAt(bytes, pos + i * 8, le)
@@ -347,11 +407,25 @@ object GeoTiffReader {
     }
 
     /** Reads one sample word as an unsigned value, honouring the file byte order. */
-    private fun readWord(buf: ByteArray, pos: Int, bps: Int, le: Boolean): Long =
-        if (bps == 2) shortAt(buf, pos, le).toLong() and 0xFFFFL
-        else intAt(buf, pos, le).toLong() and 0xFFFFFFFFL
+    private fun readWord(
+        buf: ByteArray,
+        pos: Int,
+        bps: Int,
+        le: Boolean,
+    ): Long =
+        if (bps == 2) {
+            shortAt(buf, pos, le).toLong() and 0xFFFFL
+        } else {
+            intAt(buf, pos, le).toLong() and 0xFFFFFFFFL
+        }
 
-    private fun writeWord(buf: ByteArray, pos: Int, bps: Int, le: Boolean, value: Long) {
+    private fun writeWord(
+        buf: ByteArray,
+        pos: Int,
+        bps: Int,
+        le: Boolean,
+        value: Long,
+    ) {
         val v = value.toInt()
         if (bps == 2) {
             if (le) {
@@ -369,14 +443,22 @@ object GeoTiffReader {
         }
     }
 
-    private fun shortAt(b: ByteArray, pos: Int, le: Boolean): Short =
+    private fun shortAt(
+        b: ByteArray,
+        pos: Int,
+        le: Boolean,
+    ): Short =
         if (le) {
             ((b[pos].toInt() and 0xFF) or ((b[pos + 1].toInt() and 0xFF) shl 8)).toShort()
         } else {
             (((b[pos].toInt() and 0xFF) shl 8) or (b[pos + 1].toInt() and 0xFF)).toShort()
         }
 
-    private fun intAt(b: ByteArray, pos: Int, le: Boolean): Int =
+    private fun intAt(
+        b: ByteArray,
+        pos: Int,
+        le: Boolean,
+    ): Int =
         if (le) {
             (b[pos].toInt() and 0xFF) or
                 ((b[pos + 1].toInt() and 0xFF) shl 8) or
@@ -389,7 +471,11 @@ object GeoTiffReader {
                 (b[pos + 3].toInt() and 0xFF)
         }
 
-    private fun doubleAt(b: ByteArray, pos: Int, le: Boolean): Double {
+    private fun doubleAt(
+        b: ByteArray,
+        pos: Int,
+        le: Boolean,
+    ): Double {
         var bits = 0L
         if (le) {
             for (i in 7 downTo 0) bits = (bits shl 8) or (b[pos + i].toLong() and 0xFF)

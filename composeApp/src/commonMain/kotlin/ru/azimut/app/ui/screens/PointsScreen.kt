@@ -99,32 +99,34 @@ fun PointsScreen(
     // One capture for the whole list: launchers inside lazy items would be recreated on scroll.
     var photoTargetId by remember { mutableStateOf<String?>(null) }
     val currentPoints by rememberUpdatedState(points)
-    val capture = rememberPhotoCapture(
-        quality = photoQuality,
-        onSaved = { fileName, _ ->
-            val target = currentPoints.firstOrNull { it.id == photoTargetId }
-            if (target == null) deletePhoto(fileName) else onUpdatePoint(target.copy(photos = target.photos + fileName))
-        },
-        onError = { photoMessage = photoErrorMessage },
-    )
+    val capture =
+        rememberPhotoCapture(
+            quality = photoQuality,
+            onSaved = { fileName, _ ->
+                val target = currentPoints.firstOrNull { it.id == photoTargetId }
+                if (target == null) deletePhoto(fileName) else onUpdatePoint(target.copy(photos = target.photos + fileName))
+            },
+            onError = { photoMessage = photoErrorMessage },
+        )
     var voiceMessage by remember { mutableStateOf<String?>(null) }
     var voiceTargetId by remember { mutableStateOf<String?>(null) }
     val voiceErrorMessage = tr("Не удалось записать заметку.", "Could not record the note.")
-    val voice = rememberVoiceRecorder(
-        onSaved = { fileName ->
-            val target = currentPoints.firstOrNull { it.id == voiceTargetId }
-            if (target == null) {
-                deleteVoice(fileName)
-            } else {
-                onUpdatePoint(target.copy(voiceNotes = target.voiceNotes + fileName))
-            }
-            voiceTargetId = null
-        },
-        onError = {
-            voiceMessage = voiceErrorMessage
-            voiceTargetId = null
-        },
-    )
+    val voice =
+        rememberVoiceRecorder(
+            onSaved = { fileName ->
+                val target = currentPoints.firstOrNull { it.id == voiceTargetId }
+                if (target == null) {
+                    deleteVoice(fileName)
+                } else {
+                    onUpdatePoint(target.copy(voiceNotes = target.voiceNotes + fileName))
+                }
+                voiceTargetId = null
+            },
+            onError = {
+                voiceMessage = voiceErrorMessage
+                voiceTargetId = null
+            },
+        )
     val currentVoice by rememberUpdatedState(voice)
     DisposableEffect(Unit) {
         onDispose { if (currentVoice.recording) currentVoice.cancel() }
@@ -133,26 +135,32 @@ fun PointsScreen(
     val defaultPointName = tr("Точка", "Waypoint")
     // Sorting 10k imported POIs on every recomposition would stall the list.
     var sortByName by remember { mutableStateOf(false) }
-    val sortedPoints = remember(points, sortByName) {
-        if (sortByName) points.sortedBy { it.name.lowercase() } else points.sortedByDescending { it.createdAt }
-    }
+    val sortedPoints =
+        remember(points, sortByName) {
+            if (sortByName) points.sortedBy { it.name.lowercase() } else points.sortedByDescending { it.createdAt }
+        }
 
     // Favorites, recents and category "folders": chips filter the list; the star toggles favorite in place.
     val langEn = LocalLang.current == "en"
     var filter by remember { mutableStateOf("all") }
     var searchQuery by remember { mutableStateOf("") }
-    val filteredPoints = remember(sortedPoints, filter, searchQuery) {
-        val base = when {
-            filter == "fav" -> sortedPoints.filter { it.favorite }
-            filter == "recent" -> sortedPoints.take(10)
-            filter.startsWith("cat:") -> sortedPoints.filter { it.poiType == filter.removePrefix("cat:") }
-            filter.startsWith("src:") -> sortedPoints.filter { it.source == filter.removePrefix("src:") }
-            else -> sortedPoints
+    val filteredPoints =
+        remember(sortedPoints, filter, searchQuery) {
+            val base =
+                when {
+                    filter == "fav" -> sortedPoints.filter { it.favorite }
+                    filter == "recent" -> sortedPoints.take(10)
+                    filter.startsWith("cat:") -> sortedPoints.filter { it.poiType == filter.removePrefix("cat:") }
+                    filter.startsWith("src:") -> sortedPoints.filter { it.source == filter.removePrefix("src:") }
+                    else -> sortedPoints
+                }
+            val q = searchQuery.trim().lowercase()
+            if (q.isEmpty()) {
+                base
+            } else {
+                base.filter { it.name.lowercase().contains(q) || it.description.lowercase().contains(q) }
+            }
         }
-        val q = searchQuery.trim().lowercase()
-        if (q.isEmpty()) base
-        else base.filter { it.name.lowercase().contains(q) || it.description.lowercase().contains(q) }
-    }
     val favoriteCount = remember(points) { points.count { it.favorite } }
 
     val scope = rememberCoroutineScope()
@@ -161,41 +169,48 @@ fun PointsScreen(
     val importFailed = tr("Не удалось импортировать файл.", "Could not import the file.")
     val saveFailed = tr("Не удалось сохранить файл.", "Could not save the file.")
     val importNothing = tr("Импортировано точек: 0.", "Imported waypoints: 0.")
-    val pickImport = rememberTrackFilePicker(
-        onPicked = { fileName, content, bytes ->
-            scope.launch {
-                val imported = withContext(Dispatchers.IO) {
-                    runCatching { PointsIO.import(fileName, content, bytes) }.getOrDefault(emptyList())
-                        .map { w -> if (w.source.isBlank()) w.copy(source = fileName) else w }
-                }
-                if (imported.isEmpty()) {
-                    ioMessage = importFailed
-                } else {
-                    val existingIds = points.map { it.id }.toSet()
-                    val fresh = imported.filterNot { it.id in existingIds }
-                    ioMessage = if (langEn) {
-                        "Imported waypoints: ${fresh.size} (of ${imported.size})."
+    val pickImport =
+        rememberTrackFilePicker(
+            onPicked = { fileName, content, bytes ->
+                scope.launch {
+                    val imported =
+                        withContext(Dispatchers.IO) {
+                            runCatching { PointsIO.import(fileName, content, bytes) }
+                                .getOrDefault(emptyList())
+                                .map { w -> if (w.source.isBlank()) w.copy(source = fileName) else w }
+                        }
+                    if (imported.isEmpty()) {
+                        ioMessage = importFailed
                     } else {
-                        "Импортировано точек: ${fresh.size} (из ${imported.size})."
+                        val existingIds = points.map { it.id }.toSet()
+                        val fresh = imported.filterNot { it.id in existingIds }
+                        ioMessage =
+                            if (langEn) {
+                                "Imported waypoints: ${fresh.size} (of ${imported.size})."
+                            } else {
+                                "Импортировано точек: ${fresh.size} (из ${imported.size})."
+                            }
+                        if (fresh.isNotEmpty()) onAddPoints(fresh)
                     }
-                    if (fresh.isNotEmpty()) onAddPoints(fresh)
                 }
-            }
-        },
-        onError = { ioMessage = importFailed },
-    )
+            },
+            onError = { ioMessage = importFailed },
+        )
     val savedNowPrefix = tr("Сохранено: ", "Saved: ")
-    val saveBytes = rememberBytesSaver(
-        onSaved = { ioMessage = savedNowPrefix + it },
-        onError = { ioMessage = saveFailed },
-    )
+    val saveBytes =
+        rememberBytesSaver(
+            onSaved = { ioMessage = savedNowPrefix + it },
+            onError = { ioMessage = saveFailed },
+        )
     val exportTitle = tr("Точки Azimuth", "Azimuth waypoints")
+
     fun exportPoints(format: PointsIO.Format) {
         val title = exportTitle
         scope.launch {
-            val (ext, bytes) = withContext(Dispatchers.IO) {
-                PointsIO.export(format, points, title)
-            }
+            val (ext, bytes) =
+                withContext(Dispatchers.IO) {
+                    PointsIO.export(format, points, title)
+                }
             val stamp = Clock.System.now().toEpochMilliseconds()
             saveBytes("azimut-points-$stamp$ext", bytes, "application/octet-stream")
         }
@@ -207,7 +222,8 @@ fun PointsScreen(
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             BackHeader(tr("Коллекции", "Collections"), onBack)
-            ru.azimut.app.ui.components.CollectionsTabs(ru.azimut.app.Screen.Points, onSwitchTab)
+            ru.azimut.app.ui.components
+                .CollectionsTabs(ru.azimut.app.Screen.Points, onSwitchTab)
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
@@ -216,10 +232,11 @@ fun PointsScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
             )
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -240,9 +257,14 @@ fun PointsScreen(
                 )
                 // Import sets ("наборы") as their own chips: a file can bring hundreds of
                 // points and the user needs to hide them without deleting.
-                val sources = remember(points) {
-                    points.map { it.source }.filter { it.isNotBlank() }.distinct().sorted()
-                }
+                val sources =
+                    remember(points) {
+                        points
+                            .map { it.source }
+                            .filter { it.isNotBlank() }
+                            .distinct()
+                            .sorted()
+                    }
                 sources.take(8).forEach { src ->
                     val tag = "src:$src"
                     FilterChip(
@@ -286,7 +308,9 @@ fun PointsScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+                    contentPadding =
+                        androidx.compose.foundation.layout
+                            .PaddingValues(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(filteredPoints) { point ->
@@ -357,8 +381,12 @@ fun PointsScreen(
                                     Icon(
                                         if (point.favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
                                         contentDescription = tr("Избранное", "Favorite"),
-                                        tint = if (point.favorite) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        tint =
+                                            if (point.favorite) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
                                     )
                                 }
                                 // One ⋮ menu instead of five icons: they squeezed the title
@@ -394,8 +422,11 @@ fun PointsScreen(
                                             DropdownMenuItem(
                                                 text = {
                                                     Text(
-                                                        if (recordingThis) tr("Остановить запись", "Stop recording")
-                                                        else tr("Голосовая заметка", "Voice note"),
+                                                        if (recordingThis) {
+                                                            tr("Остановить запись", "Stop recording")
+                                                        } else {
+                                                            tr("Голосовая заметка", "Voice note")
+                                                        },
                                                     )
                                                 },
                                                 enabled = recordingThis || !voice.recording,
@@ -614,7 +645,7 @@ fun PointsScreen(
                                 category = type,
                                 photos = photos,
                                 voiceNotes = voiceNotes,
-                            )
+                            ),
                         )
                         showAdd = false
                     }

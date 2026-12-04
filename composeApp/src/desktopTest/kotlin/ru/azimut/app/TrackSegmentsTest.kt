@@ -13,12 +13,13 @@ import kotlin.test.assertTrue
 class TrackSegmentsTest {
     @Test
     fun gpxRoundTripKeepsSegments() {
-        val pts = listOf(
-            TrackPoint(55.0, 37.0, timeMillis = 1000),
-            TrackPoint(55.001, 37.0, timeMillis = 2000),
-            TrackPoint(55.5, 37.5, timeMillis = 90000, segStart = true),
-            TrackPoint(55.501, 37.5, timeMillis = 91000),
-        )
+        val pts =
+            listOf(
+                TrackPoint(55.0, 37.0, timeMillis = 1000),
+                TrackPoint(55.001, 37.0, timeMillis = 2000),
+                TrackPoint(55.5, 37.5, timeMillis = 90000, segStart = true),
+                TrackPoint(55.501, 37.5, timeMillis = 91000),
+            )
         val xml = Gpx.writeTrack(Track(id = "t", name = "t", profile = "enduro", startedAt = 1000, points = pts))
         assertEquals(2, Regex("<trkseg>").findAll(xml).count())
         val back = Gpx.parseTracks(xml).single()

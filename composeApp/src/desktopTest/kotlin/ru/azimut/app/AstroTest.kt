@@ -13,11 +13,9 @@ import ru.azimut.app.core.dem.DemStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AstroTest {
-
     @Test
     fun solarPositionAtNoonIsHighInTheSky() {
         // Moscow (lon 37.62): local solar noon is ~9:30 UTC; at solar noon on the
@@ -64,12 +62,21 @@ class AstroTest {
             val h = if (lat > 55.02) 300.0 else 0.0
             for (c in 0 until cols) data[r * cols + c] = h.toInt().toShort()
         }
-        val tile = DemTile(
-            latTop = latTop, lonLeft = 37.0, stepDeg = step, rows = rows, cols = cols,
-            nodata = -32768.0, data = data,
-        )
+        val tile =
+            DemTile(
+                latTop = latTop,
+                lonLeft = 37.0,
+                stepDeg = step,
+                rows = rows,
+                cols = cols,
+                nodata = -32768.0,
+                data = data,
+            )
         return object : DemStore() {
-            override fun heightAt(lat: Double, lon: Double): Double? = tile.sample(lat, lon)
+            override fun heightAt(
+                lat: Double,
+                lon: Double,
+            ): Double? = tile.sample(lat, lon)
         }.also { /* keep simple: heightAt override */ }
     }
 
@@ -92,13 +99,17 @@ class AstroTest {
         // 100 m ridge 1.3-1.9 km east of the observer: ~4.5 deg of horizon exactly in
         // the equinox sunrise azimuth. This is the case the old self-calibration
         // cancelled out, so the shift here guards the P1 fix.
-        val dem = object : DemStore() {
-            override fun heightAt(lat: Double, lon: Double): Double? {
-                val dLon = lon - 38.5
-                val dLat = lat - 55.0
-                return if (dLon in 0.02..0.03 && kotlin.math.abs(dLat) < 0.02) 100.0 else 0.0
+        val dem =
+            object : DemStore() {
+                override fun heightAt(
+                    lat: Double,
+                    lon: Double,
+                ): Double? {
+                    val dLon = lon - 38.5
+                    val dLat = lat - 55.0
+                    return if (dLon in 0.02..0.03 && kotlin.math.abs(dLat) < 0.02) 100.0 else 0.0
+                }
             }
-        }
         val tz = TimeZone.of("Europe/Moscow")
         val date = LocalDate(2025, 3, 20)
         val nominal = SunTimes.forDate(date, 55.0, 38.5, tz)
@@ -123,13 +134,23 @@ class AstroTest {
         // Flat zero-height grid.
         val rows = 901
         val cols = 901
-        val tile = DemTile(
-            latTop = 56.0, lonLeft = 38.0, stepDeg = 1.0 / 900.0, rows = rows, cols = cols,
-            nodata = -32768.0, data = ShortArray(rows * cols),
-        )
-        val dem = object : DemStore() {
-            override fun heightAt(lat: Double, lon: Double): Double? = tile.sample(lat, lon)
-        }
+        val tile =
+            DemTile(
+                latTop = 56.0,
+                lonLeft = 38.0,
+                stepDeg = 1.0 / 900.0,
+                rows = rows,
+                cols = cols,
+                nodata = -32768.0,
+                data = ShortArray(rows * cols),
+            )
+        val dem =
+            object : DemStore() {
+                override fun heightAt(
+                    lat: Double,
+                    lon: Double,
+                ): Double? = tile.sample(lat, lon)
+            }
         val tz = TimeZone.of("Europe/Moscow")
         val date = LocalDate(2025, 3, 20)
         val terrain = TerrainSunTimes.forDate(date, 55.9, 38.5, tz, dem)
@@ -138,8 +159,9 @@ class AstroTest {
         val nominal = terrain.nominal
         val effective = terrain.effective
         if (nominal.sunset != null && effective.sunset != null) {
-            val diff = (nominal.sunset.hour * 60 + nominal.sunset.minute) -
-                (effective.sunset.hour * 60 + effective.sunset.minute)
+            val diff =
+                (nominal.sunset.hour * 60 + nominal.sunset.minute) -
+                    (effective.sunset.hour * 60 + effective.sunset.minute)
             assertTrue(kotlin.math.abs(diff) <= 3, "sunset diff $diff min")
         }
     }

@@ -27,7 +27,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -82,7 +81,12 @@ enum class Screen {
 }
 
 /** One file pending import: from NavData/import/ (navKey) or anywhere on the phone (absPath). */
-private data class ScanItem(val name: String, val navKey: String?, val absPath: String?, val fingerprint: String)
+private data class ScanItem(
+    val name: String,
+    val navKey: String?,
+    val absPath: String?,
+    val fingerprint: String,
+)
 
 @Composable
 fun App() {
@@ -115,17 +119,26 @@ fun App() {
     var shownTrack by remember { mutableStateOf<Track?>(null) }
     var backgroundTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
     var following by remember { mutableStateOf(false) }
-    var followSetup by remember { mutableStateOf(ru.azimut.app.core.routing.FollowSetup()) }
+    var followSetup by remember {
+        mutableStateOf(
+            ru.azimut.app.core.routing
+                .FollowSetup(),
+        )
+    }
     var startupScanMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         val t0 = System.currentTimeMillis()
-        fun mark(label: String) = ru.azimut.app.core.log.AppLog.debug("SPLASH", "$label ${System.currentTimeMillis() - t0} ms")
+
+        fun mark(label: String) =
+            ru.azimut.app.core.log.AppLog
+                .debug("SPLASH", "$label ${System.currentTimeMillis() - t0} ms")
         PlatformFiles.ensureDirs()
         mark("ensureDirs")
         UserMaps.refresh()
         mark("userMaps")
-        ru.azimut.app.core.map.UserXyz.refresh()
+        ru.azimut.app.core.map.UserXyz
+            .refresh()
         mark("userXyz")
         // points.json can hold thousands of imported POIs; keep decoding off the UI thread.
         settings = withContext(Dispatchers.Default) { settingsStore.load() }
@@ -138,18 +151,24 @@ fun App() {
         mark("tracks ${summaries.size}")
         // Restore the tracks the user had on the map; ids may point at deleted files.
         if (settings.shownTrackIds.isNotEmpty()) {
-            backgroundTracks = withContext(Dispatchers.Default) {
-                settings.shownTrackIds.mapNotNull { id -> runCatching { trackStore.load(id) }.getOrNull() }
-            }
+            backgroundTracks =
+                withContext(Dispatchers.Default) {
+                    settings.shownTrackIds.mapNotNull { id -> runCatching { trackStore.load(id) }.getOrNull() }
+                }
         }
-        trash = withContext(Dispatchers.Default) { runCatching { trackStore.purgeExpired() }; trackStore.listTrash() }
+        trash =
+            withContext(Dispatchers.Default) {
+                runCatching { trackStore.purgeExpired() }
+                trackStore.listTrash()
+            }
         mark("trash")
         // The autosave belongs to the live recording if the service is still running.
-        pendingRecovery = if (TrackRecorder.state.value.recording) {
-            null
-        } else {
-            withContext(Dispatchers.Default) { trackStore.loadAutosave() }
-        }
+        pendingRecovery =
+            if (TrackRecorder.state.value.recording) {
+                null
+            } else {
+                withContext(Dispatchers.Default) { trackStore.loadAutosave() }
+            }
         mark("autosave")
         ready = true
     }
@@ -219,10 +238,11 @@ fun App() {
     val updateSettings: (AppSettings) -> Unit = { next ->
         settings = next
         settingsSaveJob.value?.cancel()
-        settingsSaveJob.value = appScope.launch(Dispatchers.IO) {
-            kotlinx.coroutines.delay(300)
-            runCatching { settingsStore.save(next) }
-        }
+        settingsSaveJob.value =
+            appScope.launch(Dispatchers.IO) {
+                kotlinx.coroutines.delay(300)
+                runCatching { settingsStore.save(next) }
+            }
     }
 
     fun navigate(next: Screen) {
@@ -260,7 +280,10 @@ fun App() {
         }
     }
 
-    fun renameTrack(track: Track, name: String) {
+    fun renameTrack(
+        track: Track,
+        name: String,
+    ) {
         runCatching { trackStore.save(track.copy(name = name)) }
         summaries = trackStore.list()
         if (shownTrack?.id == track.id) shownTrack = track.copy(name = name)
@@ -304,9 +327,10 @@ fun App() {
         point.voiceNotes.forEach(::deleteVoice)
     }
     val importGpx: suspend (String, String) -> GpxImportOutcome = { fileName, xml ->
-        val parsed = withContext(Dispatchers.Default) {
-            GpxImporter.parse(fileName, xml, settings.transportProfile, settings.language)
-        }
+        val parsed =
+            withContext(Dispatchers.Default) {
+                GpxImporter.parse(fileName, xml, settings.transportProfile, settings.language)
+            }
         if (parsed.outcome.failed || parsed.outcome.empty) {
             parsed.outcome
         } else {
@@ -318,10 +342,11 @@ fun App() {
             }
             var savedWaypoints = 0
             if (parsed.waypoints.isNotEmpty()) {
-                val next = withContext(Dispatchers.Default) {
-                    val importedIds = parsed.waypoints.map { it.id }.toSet()
-                    points.filterNot { it.id in importedIds } + parsed.waypoints
-                }
+                val next =
+                    withContext(Dispatchers.Default) {
+                        val importedIds = parsed.waypoints.map { it.id }.toSet()
+                        points.filterNot { it.id in importedIds } + parsed.waypoints
+                    }
                 if (savePoints(next)) {
                     points = next
                     savedWaypoints = parsed.waypoints.size
@@ -343,7 +368,8 @@ fun App() {
             points = withContext(Dispatchers.Default) { pointsStore.load() }
             summaries = withContext(Dispatchers.Default) { trackStore.list() }
             UserMaps.refresh()
-            ru.azimut.app.core.map.UserXyz.refresh()
+            ru.azimut.app.core.map.UserXyz
+                .refresh()
             shownTrack = null
             backgroundTracks = emptyList()
             following = false
@@ -356,26 +382,39 @@ fun App() {
     // the first pass runs on defaults before settings.json finishes loading.
     LaunchedEffect(settings.autoScan, settings.phoneScan, rescanRequest) {
         if (!settings.autoScan) return@LaunchedEffect
-        suspend fun readText(item: ScanItem): String? = withContext(Dispatchers.Default) {
-            if (item.navKey != null) AutoScan.readText(item.navKey)
-            else PlatformFiles.readExternalFile(item.absPath!!)?.decodeToString()
-        }
-        suspend fun readBytes(item: ScanItem): ByteArray? = withContext(Dispatchers.Default) {
-            if (item.navKey != null) AutoScan.readBytes(item.navKey)
-            else PlatformFiles.readExternalFile(item.absPath!!)
-        }
-        // Maps/DEM importers work on NavData paths: stage a phone file there first.
-        suspend fun stage(item: ScanItem): Boolean = withContext(Dispatchers.Default) {
-            item.navKey != null || PlatformFiles.copyExternalToNavData(item.absPath!!, "import/${item.name}")
-        }
-        val items = withContext(Dispatchers.Default) {
-            buildList {
-                AutoScan.pending().forEach { add(ScanItem(it.name, it.name, null, it.fingerprint)) }
-                if (settings.phoneScan && PlatformFiles.hasScanFolders()) {
-                    PhoneScan.pending().forEach { add(ScanItem(it.name, null, it.path, it.fingerprint)) }
+
+        suspend fun readText(item: ScanItem): String? =
+            withContext(Dispatchers.Default) {
+                if (item.navKey != null) {
+                    AutoScan.readText(item.navKey)
+                } else {
+                    PlatformFiles.readExternalFile(item.absPath!!)?.decodeToString()
                 }
             }
-        }
+
+        suspend fun readBytes(item: ScanItem): ByteArray? =
+            withContext(Dispatchers.Default) {
+                if (item.navKey != null) {
+                    AutoScan.readBytes(item.navKey)
+                } else {
+                    PlatformFiles.readExternalFile(item.absPath!!)
+                }
+            }
+
+        // Maps/DEM importers work on NavData paths: stage a phone file there first.
+        suspend fun stage(item: ScanItem): Boolean =
+            withContext(Dispatchers.Default) {
+                item.navKey != null || PlatformFiles.copyExternalToNavData(item.absPath!!, "import/${item.name}")
+            }
+        val items =
+            withContext(Dispatchers.Default) {
+                buildList {
+                    AutoScan.pending().forEach { add(ScanItem(it.name, it.name, null, it.fingerprint)) }
+                    if (settings.phoneScan && PlatformFiles.hasScanFolders()) {
+                        PhoneScan.pending().forEach { add(ScanItem(it.name, null, it.path, it.fingerprint)) }
+                    }
+                }
+            }
         // No folder picked yet: the settings switch explains it, no startup dialog on every launch.
         if (items.isEmpty()) return@LaunchedEffect
         var tracks = 0
@@ -388,8 +427,11 @@ fun App() {
         for (file in items) {
             val lower = file.name.lowercase()
             when {
-                lower.endsWith(".gpx") || lower.endsWith(".kml") || lower.endsWith(".tcx") ||
-                    lower.endsWith(".geojson") || lower.endsWith(".json") -> {
+                lower.endsWith(".gpx") ||
+                    lower.endsWith(".kml") ||
+                    lower.endsWith(".tcx") ||
+                    lower.endsWith(".geojson") ||
+                    lower.endsWith(".json") -> {
                     val content = readText(file)
                     if (content == null) {
                         failed += file.name
@@ -397,16 +439,19 @@ fun App() {
                     }
                     // Our own GPX exports land in Download and were re-imported as new
                     // tracks on the next launch. A file we wrote is not external data.
-                    if (lower.endsWith(".gpx") && content.startsWith("<?xml") &&
+                    if (lower.endsWith(".gpx") &&
+                        content.startsWith("<?xml") &&
                         content.contains("creator=\"Azimuth\"", ignoreCase = true)
                     ) {
                         done += file
                         continue
                     }
                     if (TrackImportDetect.isOopt(content)) {
-                        val result = withContext(Dispatchers.Default) {
-                            ru.azimut.app.core.import.TrackImport.importOopt(file.name, content)
-                        }
+                        val result =
+                            withContext(Dispatchers.Default) {
+                                ru.azimut.app.core.import.TrackImport
+                                    .importOopt(file.name, content)
+                            }
                         if (result == ru.azimut.app.core.protected.ProtectedImportResult.OK) {
                             zones++
                             done += file
@@ -414,30 +459,36 @@ fun App() {
                             failed += file.name
                         }
                     } else {
-                        val parsed = withContext(Dispatchers.Default) {
-                            ru.azimut.app.core.import.TrackImport.parse(
-                                file.name,
-                                content,
-                                settings.transportProfile,
-                                settings.language,
-                            )
-                        }
+                        val parsed =
+                            withContext(Dispatchers.Default) {
+                                ru.azimut.app.core.import.TrackImport.parse(
+                                    file.name,
+                                    content,
+                                    settings.transportProfile,
+                                    settings.language,
+                                )
+                            }
                         if (parsed.outcome.failed || parsed.outcome.empty) {
                             failed += file.name
                         } else {
-                            val savedTracks = withContext(Dispatchers.Default) {
-                                parsed.tracks.mapNotNull { track ->
-                                    runCatching { trackStore.save(track); track }.getOrNull()
+                            val savedTracks =
+                                withContext(Dispatchers.Default) {
+                                    parsed.tracks.mapNotNull { track ->
+                                        runCatching {
+                                            trackStore.save(track)
+                                            track
+                                        }.getOrNull()
+                                    }
                                 }
-                            }
                             tracks += savedTracks.size
                             importedTracks += savedTracks
                             var saved = true
                             if (parsed.waypoints.isNotEmpty()) {
-                                val next = withContext(Dispatchers.Default) {
-                                    val ids = parsed.waypoints.map { it.id }.toSet()
-                                    points.filterNot { it.id in ids } + parsed.waypoints.map { w -> if (w.source.isBlank()) w.copy(source = file.name) else w }
-                                }
+                                val next =
+                                    withContext(Dispatchers.Default) {
+                                        val ids = parsed.waypoints.map { it.id }.toSet()
+                                        points.filterNot { it.id in ids } + parsed.waypoints.map { w -> if (w.source.isBlank()) w.copy(source = file.name) else w }
+                                    }
                                 if (savePoints(next)) {
                                     points = next
                                     waypoints += parsed.waypoints.size
@@ -451,23 +502,32 @@ fun App() {
                 }
                 lower.endsWith(".kmz") -> {
                     val bytes = readBytes(file)
-                    val kml = bytes?.let { ru.azimut.app.core.import.ZipKml.extract(it) }
-                    val parsed = kml?.let {
-                        ru.azimut.app.core.import.TrackImport.parse(
-                            file.name.substringBeforeLast('.') + ".kml",
-                            it,
-                            settings.transportProfile,
-                            settings.language,
-                        )
-                    }
+                    val kml =
+                        bytes?.let {
+                            ru.azimut.app.core.import.ZipKml
+                                .extract(it)
+                        }
+                    val parsed =
+                        kml?.let {
+                            ru.azimut.app.core.import.TrackImport.parse(
+                                file.name.substringBeforeLast('.') + ".kml",
+                                it,
+                                settings.transportProfile,
+                                settings.language,
+                            )
+                        }
                     if (parsed == null || parsed.outcome.empty || parsed.outcome.failed) {
                         failed += file.name
                     } else {
-                        val savedTracks = withContext(Dispatchers.Default) {
-                            parsed.tracks.mapNotNull { track ->
-                                runCatching { trackStore.save(track); track }.getOrNull()
+                        val savedTracks =
+                            withContext(Dispatchers.Default) {
+                                parsed.tracks.mapNotNull { track ->
+                                    runCatching {
+                                        trackStore.save(track)
+                                        track
+                                    }.getOrNull()
+                                }
                             }
-                        }
                         tracks += savedTracks.size
                         importedTracks += savedTracks
                         var saved = true
@@ -486,16 +546,21 @@ fun App() {
                 lower.endsWith(".wpt") -> {
                     // OziExplorer: windows-1251 text, so parse from bytes, not the UTF-8 text.
                     val bytes = readBytes(file)
-                    val parsed = bytes?.let {
-                        withContext(Dispatchers.Default) { ru.azimut.app.core.import.WptReader.parse(it, file.name) }
-                    }
+                    val parsed =
+                        bytes?.let {
+                            withContext(Dispatchers.Default) {
+                                ru.azimut.app.core.import.WptReader
+                                    .parse(it, file.name)
+                            }
+                        }
                     if (parsed.isNullOrEmpty()) {
                         failed += file.name
                     } else {
-                        val next = withContext(Dispatchers.Default) {
-                            val ids = parsed.map { it.id }.toSet()
-                            points.filterNot { it.id in ids } + parsed.map { w -> if (w.source.isBlank()) w.copy(source = file.name) else w }
-                        }
+                        val next =
+                            withContext(Dispatchers.Default) {
+                                val ids = parsed.map { it.id }.toSet()
+                                points.filterNot { it.id in ids } + parsed.map { w -> if (w.source.isBlank()) w.copy(source = file.name) else w }
+                            }
                         if (savePoints(next)) {
                             points = next
                             waypoints += parsed.size
@@ -508,26 +573,33 @@ fun App() {
                 lower.endsWith(".osf") -> {
                     // OsmAnd profile export: a zip with favorites.gpx and track files.
                     val bytes = readBytes(file)
-                    val parsed = bytes?.let {
-                        withContext(Dispatchers.Default) {
-                            ru.azimut.app.core.import.OsmandExport.parse(it, settings.transportProfile, settings.language)
+                    val parsed =
+                        bytes?.let {
+                            withContext(Dispatchers.Default) {
+                                ru.azimut.app.core.import.OsmandExport
+                                    .parse(it, settings.transportProfile, settings.language)
+                            }
                         }
-                    }
                     if (parsed == null || (parsed.tracks.isEmpty() && parsed.waypoints.isEmpty())) {
                         failed += file.name
                     } else {
-                        val savedTracks = withContext(Dispatchers.Default) {
-                            parsed.tracks.mapNotNull { track ->
-                                runCatching { trackStore.save(track); track }.getOrNull()
+                        val savedTracks =
+                            withContext(Dispatchers.Default) {
+                                parsed.tracks.mapNotNull { track ->
+                                    runCatching {
+                                        trackStore.save(track)
+                                        track
+                                    }.getOrNull()
+                                }
                             }
-                        }
                         tracks += savedTracks.size
                         importedTracks += savedTracks
                         if (parsed.waypoints.isNotEmpty()) {
-                            val next = withContext(Dispatchers.Default) {
-                                val ids = parsed.waypoints.map { it.id }.toSet()
-                                points.filterNot { it.id in ids } + parsed.waypoints.map { w -> if (w.source.isBlank()) w.copy(source = file.name) else w }
-                            }
+                            val next =
+                                withContext(Dispatchers.Default) {
+                                    val ids = parsed.waypoints.map { it.id }.toSet()
+                                    points.filterNot { it.id in ids } + parsed.waypoints.map { w -> if (w.source.isBlank()) w.copy(source = file.name) else w }
+                                }
                             if (savePoints(next)) {
                                 points = next
                                 waypoints += parsed.waypoints.size
@@ -537,7 +609,10 @@ fun App() {
                     }
                 }
                 lower.endsWith(".mbtiles") -> {
-                    if (!stage(file)) { failed += file.name; continue }
+                    if (!stage(file)) {
+                        failed += file.name
+                        continue
+                    }
                     val imported = withContext(Dispatchers.Default) { AutoScan.importMap(file.name) }
                     if (file.navKey == null) PlatformFiles.delete("import/${file.name}")
                     if (imported) {
@@ -548,7 +623,10 @@ fun App() {
                     }
                 }
                 lower.endsWith(".sqlitedb") || lower.endsWith(".gpkg") -> {
-                    if (!stage(file)) { failed += file.name; continue }
+                    if (!stage(file)) {
+                        failed += file.name
+                        continue
+                    }
                     val converted = withContext(Dispatchers.Default) { AutoScan.importTileDb(file.name) }
                     if (file.navKey == null) PlatformFiles.delete("import/${file.name}")
                     if (converted) {
@@ -559,10 +637,15 @@ fun App() {
                     }
                 }
                 lower.endsWith(".hgt") || lower.endsWith(".tif") || lower.endsWith(".tiff") -> {
-                    if (!stage(file)) { failed += file.name; continue }
-                    val result = withContext(Dispatchers.Default) {
-                        ru.azimut.app.core.dem.DemImport.moveImported(file.name)
+                    if (!stage(file)) {
+                        failed += file.name
+                        continue
                     }
+                    val result =
+                        withContext(Dispatchers.Default) {
+                            ru.azimut.app.core.dem.DemImport
+                                .moveImported(file.name)
+                        }
                     if (result == ru.azimut.app.core.dem.DemImportResult.OK) {
                         done += file
                     } else if (result != ru.azimut.app.core.dem.DemImportResult.DUPLICATE) {
@@ -601,23 +684,26 @@ fun App() {
         if (maps > 0) UserMaps.refresh()
         if (done.isNotEmpty()) dataVersion++
         val en = settings.language == "en"
-        val summary = if (done.isNotEmpty()) {
-            if (en) {
-                "Tracks: $tracks, waypoints: $waypoints, maps: $maps, DEM/zones: $zones."
+        val summary =
+            if (done.isNotEmpty()) {
+                if (en) {
+                    "Tracks: $tracks, waypoints: $waypoints, maps: $maps, DEM/zones: $zones."
+                } else {
+                    "Треков: $tracks, точек: $waypoints, карт: $maps, DEM/зон: $zones."
+                }
             } else {
-                "Треков: $tracks, точек: $waypoints, карт: $maps, DEM/зон: $zones."
+                ""
             }
-        } else {
-            ""
-        }
-        val problems = buildList {
-            if (failed.isNotEmpty()) {
-                add((if (en) "Could not import: " else "Не удалось импортировать: ") + failed.joinToString(", "))
-            }
-        }.joinToString("\n")
-        val text = listOf(summary, problems)
-            .filter { it.isNotBlank() }
-            .joinToString("\n")
+        val problems =
+            buildList {
+                if (failed.isNotEmpty()) {
+                    add((if (en) "Could not import: " else "Не удалось импортировать: ") + failed.joinToString(", "))
+                }
+            }.joinToString("\n")
+        val text =
+            listOf(summary, problems)
+                .filter { it.isNotBlank() }
+                .joinToString("\n")
         if (text.isNotBlank()) startupScanMessage = text
     }
 
@@ -628,191 +714,202 @@ fun App() {
                 color = MaterialTheme.colorScheme.background,
                 contentColor = MaterialTheme.colorScheme.onBackground,
             ) {
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-                // Navigation lives in the map's right rail menu; non-map screens keep clear of the system bar.
-                Column(
-                    Modifier.fillMaxSize().then(
-                        if (screen == Screen.Map) Modifier else Modifier.navigationBarsPadding()
-                    )
-                ) {
-                    Box(Modifier.weight(1f)) {
-                        when (screen) {
-                Screen.Map -> MapScreen(
-                    settings = settings,
-                    onSettingsChange = updateSettings,
-                    points = points,
-                    onAddPoint = addPoint,
-                    onDeletePoint = deletePoint,
-                    onOpenPoints = { navigate(Screen.Points) },
-                    onOpenJournal = { navigate(Screen.Journal) },
-                    onShowAllTracks = {
-                        scope.launch {
-                            // Never load the whole journal: dozens of long tracks would
-                            // exhaust memory and stall the first frame.
-                            val recent = summaries.take(12)
-                            val all = withContext(Dispatchers.IO) {
-                                recent.mapNotNull { s ->
-                                    runCatching { trackStore.load(s.id) }.getOrNull()
-                                }
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                    // Navigation lives in the map's right rail menu; non-map screens keep clear of the system bar.
+                    Column(
+                        Modifier.fillMaxSize().then(
+                            if (screen == Screen.Map) Modifier else Modifier.navigationBarsPadding(),
+                        ),
+                    ) {
+                        Box(Modifier.weight(1f)) {
+                            when (screen) {
+                                Screen.Map ->
+                                    MapScreen(
+                                        settings = settings,
+                                        onSettingsChange = updateSettings,
+                                        points = points,
+                                        onAddPoint = addPoint,
+                                        onDeletePoint = deletePoint,
+                                        onOpenPoints = { navigate(Screen.Points) },
+                                        onOpenJournal = { navigate(Screen.Journal) },
+                                        onShowAllTracks = {
+                                            scope.launch {
+                                                // Never load the whole journal: dozens of long tracks would
+                                                // exhaust memory and stall the first frame.
+                                                val recent = summaries.take(12)
+                                                val all =
+                                                    withContext(Dispatchers.IO) {
+                                                        recent.mapNotNull { s ->
+                                                            runCatching { trackStore.load(s.id) }.getOrNull()
+                                                        }
+                                                    }
+                                                showTracks(all)
+                                            }
+                                        },
+                                        onHideAllTracks = {
+                                            shownTrack = null
+                                            following = false
+                                            showTracks(emptyList())
+                                        },
+                                        onOpenRoutes = { navigate(Screen.Routes) },
+                                        trackSummaries = summaries,
+                                        onShowSaved = { summary, follow ->
+                                            scope.launch {
+                                                val track = withContext(Dispatchers.IO) { trackStore.load(summary.id) }
+                                                if (track != null) {
+                                                    shownTrack = track
+                                                    backgroundTracks = backgroundTracks.filterNot { it.id == track.id }
+                                                    following = follow
+                                                    followSetup =
+                                                        ru.azimut.app.core.routing
+                                                            .FollowSetup()
+                                                }
+                                            }
+                                        },
+                                        onOpenSettings = { navigate(Screen.Settings) },
+                                        onOpenHelp = { navigate(Screen.Help) },
+                                        onOpenAbout = { navigate(Screen.About) },
+                                        onOpenTools = if (PlatformInfo.isDesktop) ({ navigate(Screen.Tools) }) else null,
+                                        shownTrack = shownTrack,
+                                        backgroundTracks = backgroundTracks,
+                                        following = following,
+                                        onShowTrack = { track, follow, setup ->
+                                            shownTrack = track
+                                            backgroundTracks = backgroundTracks.filterNot { track != null && it.id == track.id }
+                                            following = follow && track != null
+                                            followSetup = setup
+                                        },
+                                        onSavePlan = { plan ->
+                                            // GPX serialization + index rewrite — off the UI thread.
+                                            withContext(Dispatchers.IO) {
+                                                val result = runCatching { trackStore.save(plan) }
+                                                summaries = trackStore.list()
+                                                result
+                                            }
+                                        },
+                                        onToggleTrackShown = ::toggleTrackShown,
+                                        onRenameTrack = ::renameTrack,
+                                        onDeleteTrack = ::deleteTrack,
+                                        dataVersion = dataVersion,
+                                    )
+
+                                Screen.Points ->
+                                    PointsScreen(
+                                        points = points,
+                                        photoQuality = settings.photoQuality,
+                                        voiceEnabled = settings.voiceNotes,
+                                        onAddPoint = addPoint,
+                                        onUpdatePoint = updatePoint,
+                                        onDeletePoint = deletePoint,
+                                        onAddPoints = { fresh ->
+                                            val next = PointMerge.merge(points, fresh)
+                                            points = next
+                                            scope.launch { savePoints(next) }
+                                        },
+                                        onSwitchTab = ::switchTab,
+                                        onBack = { goBack() },
+                                    )
+
+                                Screen.Journal, Screen.Routes ->
+                                    JournalScreen(
+                                        routesOnly = screen == Screen.Routes,
+                                        summaries = summaries,
+                                        loadTrack = { id -> trackStore.load(id) },
+                                        onShow = { track, follow, setup ->
+                                            shownTrack = track
+                                            backgroundTracks = backgroundTracks.filterNot { it.id == track.id }
+                                            following = follow
+                                            followSetup = setup
+                                            screen = Screen.Map
+                                        },
+                                        shownTrackIds =
+                                            buildSet {
+                                                shownTrack?.let { add(it.id) }
+                                                backgroundTracks.forEach { add(it.id) }
+                                            },
+                                        onToggleShown = { track -> toggleTrackShown(track) },
+                                        onShowComparison = { recorded, planned ->
+                                            shownTrack = recorded
+                                            following = false
+                                            // The plan is always a background line: drop both from backgrounds, keep the plan.
+                                            backgroundTracks = backgroundTracks
+                                                .filterNot { it.id == recorded.id || it.id == planned.id } + planned
+                                            screen = Screen.Map
+                                        },
+                                        onDelete = { id -> deleteTrack(id) },
+                                        trash = trash,
+                                        onRestore = { id ->
+                                            runCatching { trackStore.restore(id) }
+                                            summaries = trackStore.list()
+                                            trash = trackStore.listTrash()
+                                        },
+                                        onPurge = { id ->
+                                            runCatching { trackStore.purge(id) }
+                                            trash = trackStore.listTrash()
+                                        },
+                                        onSwitchTab = ::switchTab,
+                                        onBack = { goBack() },
+                                    )
+
+                                Screen.Settings ->
+                                    SettingsScreen(
+                                        settings = settings,
+                                        onSettingsChange = updateSettings,
+                                        onImportGpx = importGpx,
+                                        onOpenAbout = { navigate(Screen.About) },
+                                        onOpenHelp = { navigate(Screen.Help) },
+                                        onDataRestored = { reloadData() },
+                                        onBack = { goBack() },
+                                    )
+
+                                Screen.Tools ->
+                                    ToolsScreen(
+                                        points = points,
+                                        summaries = summaries,
+                                        profile = settings.transportProfile,
+                                        onImportTracks = { imported ->
+                                            if (imported.isNotEmpty()) {
+                                                scope.launch {
+                                                    val saved =
+                                                        withContext(Dispatchers.IO) {
+                                                            imported.filter { runCatching { trackStore.save(it) }.isSuccess }
+                                                        }
+                                                    summaries = withContext(Dispatchers.IO) { trackStore.list() }
+                                                    if (saved.isNotEmpty()) {
+                                                        // Same feedback as the auto-import: show what just arrived.
+                                                        val nextShown = (backgroundTracks + saved).distinctBy { it.id }.takeLast(12)
+                                                        backgroundTracks = nextShown
+                                                        updateSettings(settings.copy(shownTrackIds = nextShown.map { it.id }.toSet()))
+                                                        dataVersion++
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        onImportPoints = { imported ->
+                                            if (imported.isNotEmpty()) {
+                                                scope.launch {
+                                                    val fresh =
+                                                        imported.map { point ->
+                                                            if (point.source.isBlank()) point.copy(source = "import") else point
+                                                        }
+                                                    val next = PointMerge.merge(points, fresh)
+                                                    points = next
+                                                    savePoints(next)
+                                                }
+                                            }
+                                        },
+                                        // Parsing the GPX happens in this coroutine: keep it off the UI thread.
+                                        onLoadTrack = { id -> withContext(Dispatchers.IO) { trackStore.load(id) } },
+                                        onBack = { goBack() },
+                                    )
+
+                                Screen.Help -> HelpScreen(onBack = { goBack() })
+
+                                Screen.About -> AboutScreen(onBack = { goBack() })
                             }
-                            showTracks(all)
                         }
-                    },
-                    onHideAllTracks = {
-                        shownTrack = null
-                        following = false
-                        showTracks(emptyList())
-                    },
-                    onOpenRoutes = { navigate(Screen.Routes) },
-                    trackSummaries = summaries,
-                    onShowSaved = { summary, follow ->
-                        scope.launch {
-                            val track = withContext(Dispatchers.IO) { trackStore.load(summary.id) }
-                            if (track != null) {
-                                shownTrack = track
-                                backgroundTracks = backgroundTracks.filterNot { it.id == track.id }
-                                following = follow
-                                followSetup = ru.azimut.app.core.routing.FollowSetup()
-                            }
-                        }
-                    },
-                    onOpenSettings = { navigate(Screen.Settings) },
-                    onOpenHelp = { navigate(Screen.Help) },
-                    onOpenAbout = { navigate(Screen.About) },
-                    onOpenTools = if (PlatformInfo.isDesktop) ({ navigate(Screen.Tools) }) else null,
-                    shownTrack = shownTrack,
-                    backgroundTracks = backgroundTracks,
-                    following = following,
-                    onShowTrack = { track, follow, setup ->
-                        shownTrack = track
-                        backgroundTracks = backgroundTracks.filterNot { track != null && it.id == track.id }
-                        following = follow && track != null
-                        followSetup = setup
-                    },
-                    onSavePlan = { plan ->
-                        // GPX serialization + index rewrite — off the UI thread.
-                        withContext(Dispatchers.IO) {
-                            val result = runCatching { trackStore.save(plan) }
-                            summaries = trackStore.list()
-                            result
-                        }
-                    },
-                    onToggleTrackShown = ::toggleTrackShown,
-                    onRenameTrack = ::renameTrack,
-                    onDeleteTrack = ::deleteTrack,
-                    dataVersion = dataVersion,
-                )
-
-                Screen.Points -> PointsScreen(
-                    points = points,
-                    photoQuality = settings.photoQuality,
-                    voiceEnabled = settings.voiceNotes,
-                    onAddPoint = addPoint,
-                    onUpdatePoint = updatePoint,
-                    onDeletePoint = deletePoint,
-                    onAddPoints = { fresh ->
-                        val next = PointMerge.merge(points, fresh)
-                        points = next
-                        scope.launch { savePoints(next) }
-                    },
-                    onSwitchTab = ::switchTab,
-                    onBack = { goBack() },
-                )
-
-                Screen.Journal, Screen.Routes -> JournalScreen(
-                    routesOnly = screen == Screen.Routes,
-                    summaries = summaries,
-                    loadTrack = { id -> trackStore.load(id) },
-                    onShow = { track, follow, setup ->
-                        shownTrack = track
-                        backgroundTracks = backgroundTracks.filterNot { it.id == track.id }
-                        following = follow
-                        followSetup = setup
-                        screen = Screen.Map
-                    },
-                    shownTrackIds = buildSet {
-                        shownTrack?.let { add(it.id) }
-                        backgroundTracks.forEach { add(it.id) }
-                    },
-                    onToggleShown = { track -> toggleTrackShown(track) },
-                    onShowComparison = { recorded, planned ->
-                        shownTrack = recorded
-                        following = false
-                        // The plan is always a background line: drop both from backgrounds, keep the plan.
-                        backgroundTracks = backgroundTracks
-                            .filterNot { it.id == recorded.id || it.id == planned.id } + planned
-                        screen = Screen.Map
-                    },
-                    onDelete = { id -> deleteTrack(id) },
-                    trash = trash,
-                    onRestore = { id ->
-                        runCatching { trackStore.restore(id) }
-                        summaries = trackStore.list()
-                        trash = trackStore.listTrash()
-                    },
-                    onPurge = { id ->
-                        runCatching { trackStore.purge(id) }
-                        trash = trackStore.listTrash()
-                    },
-                    onSwitchTab = ::switchTab,
-                    onBack = { goBack() },
-                )
-
-                Screen.Settings -> SettingsScreen(
-                    settings = settings,
-                    onSettingsChange = updateSettings,
-                    onImportGpx = importGpx,
-                    onOpenAbout = { navigate(Screen.About) },
-                    onOpenHelp = { navigate(Screen.Help) },
-                    onDataRestored = { reloadData() },
-                    onBack = { goBack() },
-                )
-
-                Screen.Tools -> ToolsScreen(
-                    points = points,
-                    summaries = summaries,
-                    profile = settings.transportProfile,
-                    onImportTracks = { imported ->
-                        if (imported.isNotEmpty()) {
-                            scope.launch {
-                                val saved = withContext(Dispatchers.IO) {
-                                    imported.filter { runCatching { trackStore.save(it) }.isSuccess }
-                                }
-                                summaries = withContext(Dispatchers.IO) { trackStore.list() }
-                                if (saved.isNotEmpty()) {
-                                    // Same feedback as the auto-import: show what just arrived.
-                                    val nextShown = (backgroundTracks + saved).distinctBy { it.id }.takeLast(12)
-                                    backgroundTracks = nextShown
-                                    updateSettings(settings.copy(shownTrackIds = nextShown.map { it.id }.toSet()))
-                                    dataVersion++
-                                }
-                            }
-                        }
-                    },
-                    onImportPoints = { imported ->
-                        if (imported.isNotEmpty()) {
-                            scope.launch {
-                                val fresh = imported.map { point ->
-                                    if (point.source.isBlank()) point.copy(source = "import") else point
-                                }
-                                val next = PointMerge.merge(points, fresh)
-                                points = next
-                                savePoints(next)
-                            }
-                        }
-                    },
-                    // Parsing the GPX happens in this coroutine: keep it off the UI thread.
-                    onLoadTrack = { id -> withContext(Dispatchers.IO) { trackStore.load(id) } },
-                    onBack = { goBack() },
-                )
-
-                Screen.Help -> HelpScreen(onBack = { goBack() })
-
-                Screen.About -> AboutScreen(onBack = { goBack() })
-                    }
                     }
                 }
-            }
             }
 
             // «Назад» closes the app-level dialogs too: they are declared after the global
@@ -842,7 +939,7 @@ fun App() {
                                     "${formatDistance(track.distanceMeters)}.",
                                 "Found autosave \"${track.name}\": ${track.points.size} points, " +
                                     "${formatDistance(track.distanceMeters)}.",
-                            )
+                            ),
                         )
                     },
                     confirmButton = {

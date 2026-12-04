@@ -15,12 +15,13 @@ actual fun rememberGpxFilePicker(
     val failed = rememberUpdatedState(onError)
     return remember {
         {
-            val chooser = JFileChooser().apply {
-                dialogTitle = "Импорт GPX / Import GPX"
-                fileSelectionMode = JFileChooser.FILES_ONLY
-                isAcceptAllFileFilterUsed = true
-                fileFilter = FileNameExtensionFilter("GPX (*.gpx)", "gpx")
-            }
+            val chooser =
+                JFileChooser().apply {
+                    dialogTitle = "Импорт GPX / Import GPX"
+                    fileSelectionMode = JFileChooser.FILES_ONLY
+                    isAcceptAllFileFilterUsed = true
+                    fileFilter = FileNameExtensionFilter("GPX (*.gpx)", "gpx")
+                }
             if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
                 val file = chooser.selectedFile
                 runCatching { file.readText() }

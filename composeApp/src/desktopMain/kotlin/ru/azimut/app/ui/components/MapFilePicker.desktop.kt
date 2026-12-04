@@ -24,13 +24,14 @@ actual fun rememberMapFilePicker(
     val scope = rememberCoroutineScope()
     return remember {
         {
-            val chooser = JFileChooser().apply {
-                dialogTitle = "Импорт карты / Import map"
-                fileSelectionMode = JFileChooser.FILES_ONLY
-                isMultiSelectionEnabled = true
-                isAcceptAllFileFilterUsed = false
-                fileFilter = FileNameExtensionFilter("MBTiles (*.mbtiles)", "mbtiles")
-            }
+            val chooser =
+                JFileChooser().apply {
+                    dialogTitle = "Импорт карты / Import map"
+                    fileSelectionMode = JFileChooser.FILES_ONLY
+                    isMultiSelectionEnabled = true
+                    isAcceptAllFileFilterUsed = false
+                    fileFilter = FileNameExtensionFilter("MBTiles (*.mbtiles)", "mbtiles")
+                }
             if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
                 val sources = chooser.selectedFiles.toList()
                 scope.launch {

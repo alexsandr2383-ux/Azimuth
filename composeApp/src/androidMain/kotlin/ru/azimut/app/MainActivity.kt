@@ -21,48 +21,50 @@ import ru.azimut.app.core.platform.applyBarIcons
 import ru.azimut.app.core.platform.applySystemBars
 
 class MainActivity : ComponentActivity() {
-
-    private val backgroundPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { }
+    private val backgroundPermissionLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.RequestMultiplePermissions(),
+        ) { }
 
     /** Folder picked for the whole-phone scan: the grant is persisted, then the scan re-runs. */
-    private val scanFolderLauncher = registerForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        if (uri != null) {
-            PlatformFiles.addScanTree(uri)
-            AppCommands.requestRescan()
-        }
-    }
-
-    private val permissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { result ->
-        if (result[Manifest.permission.ACCESS_FINE_LOCATION] == true) PlatformLocation.startPreview()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-            result[Manifest.permission.ACCESS_FINE_LOCATION] == true &&
-            ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.ACCESS_BACKGROUND_LOCATION,
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                // Android 11+: a second runtime dialog for background location is never
-                // shown — the grant lives only in app settings ("Allow all the time").
-                runCatching {
-                    startActivity(
-                        Intent(
-                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            android.net.Uri.fromParts("package", packageName, null),
-                        ),
-                    )
-                }
-            } else {
-                backgroundPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+    private val scanFolderLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.OpenDocumentTree(),
+        ) { uri ->
+            if (uri != null) {
+                PlatformFiles.addScanTree(uri)
+                AppCommands.requestRescan()
             }
         }
-    }
+
+    private val permissionLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.RequestMultiplePermissions(),
+        ) { result ->
+            if (result[Manifest.permission.ACCESS_FINE_LOCATION] == true) PlatformLocation.startPreview()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                result[Manifest.permission.ACCESS_FINE_LOCATION] == true &&
+                ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    // Android 11+: a second runtime dialog for background location is never
+                    // shown — the grant lives only in app settings ("Allow all the time").
+                    runCatching {
+                        startActivity(
+                            Intent(
+                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.fromParts("package", packageName, null),
+                            ),
+                        )
+                    }
+                } else {
+                    backgroundPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+                }
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -92,17 +94,23 @@ class MainActivity : ComponentActivity() {
         // does not allow a foreground service to be started from a widget broadcast.
         if (intent?.getBooleanExtra(ru.azimut.app.widget.RecordingWidgetProvider.EXTRA_START_RECORDING, false) == true) {
             if (!ru.azimut.app.core.location.TrackRecorder.state.value.recording) {
-                runCatching { ru.azimut.app.core.location.RecordingControl.startWithSavedSettings() }
+                runCatching {
+                    ru.azimut.app.core.location.RecordingControl
+                        .startWithSavedSettings()
+                }
             }
             intent.removeExtra(ru.azimut.app.widget.RecordingWidgetProvider.EXTRA_START_RECORDING)
         }
         // "Share" from OsmAnd/Guru/etc: the file is copied into NavData/import and the
         // activity restarts, so the normal startup scan imports it.
-        val uri = when (intent?.action) {
-            Intent.ACTION_SEND -> @Suppress("DEPRECATION") intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM)
-            Intent.ACTION_VIEW -> intent.data
-            else -> null
-        }
+        val uri =
+            when (intent?.action) {
+                Intent.ACTION_SEND ->
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM)
+                Intent.ACTION_VIEW -> intent.data
+                else -> null
+            }
         if (uri != null && importShared(uri, intent?.type)) {
             setIntent(Intent(Intent.ACTION_MAIN))
             // No recreate(): the app asks the scan to run again, so an open screen or
@@ -112,7 +120,10 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Copies a shared/opened file into NavData/import; true when something was written. */
-    private fun importShared(uri: android.net.Uri, mime: String?): Boolean {
+    private fun importShared(
+        uri: android.net.Uri,
+        mime: String?,
+    ): Boolean {
         return try {
             val dir = java.io.File(getExternalFilesDir(null), "NavData/import").apply { mkdirs() }
             val name = displayName(uri, mime)
@@ -149,33 +160,43 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Provider display name (lastPathSegment is often just a numeric id). */
-    private fun displayName(uri: android.net.Uri, mime: String?): String {
-        val fromProvider = runCatching {
-            contentResolver.query(
-                uri,
-                arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
-                null,
-                null,
-                null,
-            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-        }.getOrNull()
-        var name = (fromProvider ?: uri.lastPathSegment ?: "shared")
-            .substringAfterLast('/')
-            .substringAfterLast(':')
+    private fun displayName(
+        uri: android.net.Uri,
+        mime: String?,
+    ): String {
+        val fromProvider =
+            runCatching {
+                contentResolver
+                    .query(
+                        uri,
+                        arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                        null,
+                        null,
+                        null,
+                    )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+            }.getOrNull()
+        var name =
+            (fromProvider ?: uri.lastPathSegment ?: "shared")
+                .substringAfterLast('/')
+                .substringAfterLast(':')
         if (name.isBlank()) name = "shared"
         if (!name.contains('.')) {
-            name += when {
-                mime?.contains("gpx") == true -> ".gpx"
-                mime?.contains("kml") == true -> ".kml"
-                mime?.contains("kmz") == true -> ".kmz"
-                mime?.contains("zip") == true -> ".osf"
-                else -> ".gpx"
-            }
+            name +=
+                when {
+                    mime?.contains("gpx") == true -> ".gpx"
+                    mime?.contains("kml") == true -> ".kml"
+                    mime?.contains("kmz") == true -> ".kmz"
+                    mime?.contains("zip") == true -> ".osf"
+                    else -> ".gpx"
+                }
         }
         return name
     }
 
-    private fun uniqueTarget(dir: java.io.File, name: String): java.io.File {
+    private fun uniqueTarget(
+        dir: java.io.File,
+        name: String,
+    ): java.io.File {
         var candidate = java.io.File(dir, name)
         if (!candidate.exists()) return candidate
         val base = name.substringBeforeLast('.', name)
@@ -211,10 +232,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestPermissions() {
-        val permissions = mutableListOf(
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION,
-        )
+        val permissions =
+            mutableListOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+            )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             permissions.add(Manifest.permission.POST_NOTIFICATIONS)
         }

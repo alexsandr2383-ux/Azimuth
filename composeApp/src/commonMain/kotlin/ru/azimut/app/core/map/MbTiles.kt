@@ -15,7 +15,12 @@ data class MbTilesInfo(
     val isRaster: Boolean get() = format != "pbf"
 
     companion object {
-        fun from(metadata: Map<String, String>, fallbackName: String, minZoom: Int?, maxZoom: Int?): MbTilesInfo =
+        fun from(
+            metadata: Map<String, String>,
+            fallbackName: String,
+            minZoom: Int?,
+            maxZoom: Int?,
+        ): MbTilesInfo =
             MbTilesInfo(
                 name = metadata["name"]?.takeIf { it.isNotBlank() } ?: fallbackName,
                 format = metadata["format"]?.lowercase()?.takeIf { it.isNotBlank() } ?: "png",
@@ -45,41 +50,46 @@ object UserMaps {
     val stylesFlow: StateFlow<List<MapStyle>> get() = _styles
     var styles: List<MapStyle>
         get() = _styles.value
-        private set(v) { _styles.value = v }
+        private set(v) {
+            _styles.value = v
+        }
 
     fun pathOf(fileName: String): String = "${PlatformFiles.navDataRoot()}/$DIR/$fileName"
 
     fun refresh() {
-        styles = PlatformFiles.listFiles(DIR)
-            .filter { it.endsWith(".mbtiles", ignoreCase = true) }
-            .sortedBy { it.lowercase() }
-            .mapNotNull { fileName ->
-                val path = pathOf(fileName)
-                val info = MbTiles.readInfo(path)?.takeIf { it.isRaster } ?: return@mapNotNull null
-                MapStyle(
-                    id = PREFIX + fileName,
-                    titleRu = info.name,
-                    titleEn = info.name,
-                    tileUrl = "mbtiles://$path",
-                    cacheLayer = PREFIX + fileName,
-                    maxZoom = info.maxZoom,
-                    androidMaxZoom = info.maxZoom,
-                    attribution = info.attribution.ifBlank { info.name },
-                    minTileBytes = 1,
-                    bulkDownload = false,
-                    localPath = path,
-                )
-            }
+        styles =
+            PlatformFiles
+                .listFiles(DIR)
+                .filter { it.endsWith(".mbtiles", ignoreCase = true) }
+                .sortedBy { it.lowercase() }
+                .mapNotNull { fileName ->
+                    val path = pathOf(fileName)
+                    val info = MbTiles.readInfo(path)?.takeIf { it.isRaster } ?: return@mapNotNull null
+                    MapStyle(
+                        id = PREFIX + fileName,
+                        titleRu = info.name,
+                        titleEn = info.name,
+                        tileUrl = "mbtiles://$path",
+                        cacheLayer = PREFIX + fileName,
+                        maxZoom = info.maxZoom,
+                        androidMaxZoom = info.maxZoom,
+                        attribution = info.attribution.ifBlank { info.name },
+                        minTileBytes = 1,
+                        bulkDownload = false,
+                        localPath = path,
+                    )
+                }
     }
 
     /** Checks a file just copied into maps/; unusable files are removed again. */
     fun checkImported(fileName: String): MapImportResult {
         val info = MbTiles.readInfo(pathOf(fileName))
-        val result = when {
-            info == null -> MapImportResult.NOT_MBTILES
-            !info.isRaster -> MapImportResult.VECTOR
-            else -> MapImportResult.OK
-        }
+        val result =
+            when {
+                info == null -> MapImportResult.NOT_MBTILES
+                !info.isRaster -> MapImportResult.VECTOR
+                else -> MapImportResult.OK
+            }
         if (result != MapImportResult.OK) PlatformFiles.delete("$DIR/$fileName")
         return result
     }

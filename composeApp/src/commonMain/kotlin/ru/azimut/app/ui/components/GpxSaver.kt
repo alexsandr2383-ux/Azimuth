@@ -14,7 +14,8 @@ expect fun rememberGpxSaver(
 
 /** File name without characters Windows/Android reject. */
 fun gpxFileName(name: String): String =
-    name.replace(Regex("[\\u0000-\\u001F]"), "")
+    name
+        .replace(Regex("[\\u0000-\\u001F]"), "")
         .replace(Regex("[\\\\/:*?\"<>|]"), "_")
         .trim()
         .trimEnd('.', ' ')

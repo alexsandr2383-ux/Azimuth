@@ -52,12 +52,13 @@ actual object PlatformHeading : SensorEventListener {
         SensorManager.getRotationMatrixFromVector(rotation, event.values)
         val remapped = FloatArray(9)
         // Keep "up" of the screen as the reference direction in landscape too.
-        val (axisX, axisY) = when (displayRotation()) {
-            Surface.ROTATION_90 -> SensorManager.AXIS_Y to SensorManager.AXIS_MINUS_X
-            Surface.ROTATION_180 -> SensorManager.AXIS_MINUS_X to SensorManager.AXIS_MINUS_Y
-            Surface.ROTATION_270 -> SensorManager.AXIS_MINUS_Y to SensorManager.AXIS_X
-            else -> SensorManager.AXIS_X to SensorManager.AXIS_Y
-        }
+        val (axisX, axisY) =
+            when (displayRotation()) {
+                Surface.ROTATION_90 -> SensorManager.AXIS_Y to SensorManager.AXIS_MINUS_X
+                Surface.ROTATION_180 -> SensorManager.AXIS_MINUS_X to SensorManager.AXIS_MINUS_Y
+                Surface.ROTATION_270 -> SensorManager.AXIS_MINUS_Y to SensorManager.AXIS_X
+                else -> SensorManager.AXIS_X to SensorManager.AXIS_Y
+            }
         SensorManager.remapCoordinateSystem(rotation, axisX, axisY, remapped)
         val orientation = FloatArray(3)
         SensorManager.getOrientation(remapped, orientation)
@@ -72,7 +73,10 @@ actual object PlatformHeading : SensorEventListener {
         _heading.value = degrees.toFloat()
     }
 
-    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    override fun onAccuracyChanged(
+        sensor: Sensor?,
+        accuracy: Int,
+    ) = Unit
 
     /** Magnetic declination for the last known position, refreshed every 10 minutes. */
     private fun currentDeclination(): Float {
@@ -80,12 +84,13 @@ actual object PlatformHeading : SensorEventListener {
         if (now - declinationAt > 10 * 60_000L) {
             val fix = TrackRecorder.state.value.lastFix
             if (fix != null) {
-                declination = GeomagneticField(
-                    fix.lat.toFloat(),
-                    fix.lon.toFloat(),
-                    (fix.altitude ?: 0.0).toFloat(),
-                    now,
-                ).declination
+                declination =
+                    GeomagneticField(
+                        fix.lat.toFloat(),
+                        fix.lon.toFloat(),
+                        (fix.altitude ?: 0.0).toFloat(),
+                        now,
+                    ).declination
                 declinationAt = now
             }
         }
@@ -95,5 +100,6 @@ actual object PlatformHeading : SensorEventListener {
     /** Works with the application context (Context.getDisplay() would throw there). */
     private fun displayRotation(): Int =
         (AndroidApp.context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager)
-            .getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
+            .getDisplay(Display.DEFAULT_DISPLAY)
+            ?.rotation ?: Surface.ROTATION_0
 }

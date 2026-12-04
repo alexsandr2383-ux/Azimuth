@@ -48,25 +48,31 @@ import kotlin.random.Random
 
 const val PHOTOS_DIR = "photos"
 
-fun newPhotoFileName(): String =
-    "photo-${Clock.System.now().toEpochMilliseconds()}-${Random.nextInt(1000, 9999)}.jpg"
+fun newPhotoFileName(): String = "photo-${Clock.System.now().toEpochMilliseconds()}-${Random.nextInt(1000, 9999)}.jpg"
 
 /** Longest side in px and JPEG quality for the "Photo quality" setting. */
-fun photoLimits(quality: String): Pair<Int, Int> = when (quality) {
-    "low" -> 1280 to 75
-    "medium" -> 2048 to 85
-    else -> 4096 to 92
-}
+fun photoLimits(quality: String): Pair<Int, Int> =
+    when (quality) {
+        "low" -> 1280 to 75
+        "medium" -> 2048 to 85
+        else -> 4096 to 92
+    }
 
 fun deletePhoto(fileName: String) {
     runCatching { PlatformFiles.delete("$PHOTOS_DIR/$fileName") }
 }
 
 /** Decodes a stored photo scaled down to roughly [maxSize] px on the long side. */
-expect fun loadPhoto(fileName: String, maxSize: Int): ImageBitmap?
+expect fun loadPhoto(
+    fileName: String,
+    maxSize: Int,
+): ImageBitmap?
 
 /** [takePhoto] is null where there is no camera (desktop). */
-class PhotoCapture(val pick: () -> Unit, val takePhoto: (() -> Unit)?)
+class PhotoCapture(
+    val pick: () -> Unit,
+    val takePhoto: (() -> Unit)?,
+)
 
 /** Saves picked/taken photos into NavData/photos/ (scaled per [quality]) and reports
  *  the file name plus the EXIF GPS coordinates of the ORIGINAL file (null when absent). */
@@ -78,7 +84,11 @@ expect fun rememberPhotoCapture(
 ): PhotoCapture
 
 @Composable
-fun PhotoThumb(fileName: String, size: Dp = 64.dp, onClick: () -> Unit) {
+fun PhotoThumb(
+    fileName: String,
+    size: Dp = 64.dp,
+    onClick: () -> Unit,
+) {
     val bitmap by produceState<ImageBitmap?>(null, fileName) {
         value = withContext(Dispatchers.Default) { loadPhoto(fileName, 256) }
     }
@@ -98,7 +108,10 @@ fun PhotoThumb(fileName: String, size: Dp = 64.dp, onClick: () -> Unit) {
 
 /** Thumbnails; tap opens the photo full screen, the cross (if [onRemove] is set) removes it. */
 @Composable
-fun PhotoStrip(photos: List<String>, onRemove: ((String) -> Unit)? = null) {
+fun PhotoStrip(
+    photos: List<String>,
+    onRemove: ((String) -> Unit)? = null,
+) {
     if (photos.isEmpty()) return
     var open by remember { mutableStateOf<String?>(null) }
     Row(
@@ -129,7 +142,10 @@ fun PhotoStrip(photos: List<String>, onRemove: ((String) -> Unit)? = null) {
 }
 
 @Composable
-fun PhotoViewer(fileName: String, onDismiss: () -> Unit) {
+fun PhotoViewer(
+    fileName: String,
+    onDismiss: () -> Unit,
+) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val bitmap by produceState<ImageBitmap?>(null, fileName) {
             value = withContext(Dispatchers.Default) { loadPhoto(fileName, 2048) }
@@ -161,7 +177,11 @@ fun PhotoEditor(
 ) {
     var error by remember { mutableStateOf<String?>(null) }
     val errorText = tr("Не удалось сохранить фото.", "Could not save the photo.")
-    val capture = rememberPhotoCapture(quality, onSaved = { f, geo -> error = null; onAdded(f, geo) }, onError = { error = errorText })
+    val capture =
+        rememberPhotoCapture(quality, onSaved = { f, geo ->
+            error = null
+            onAdded(f, geo)
+        }, onError = { error = errorText })
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         PhotoStrip(photos, onRemove = onRemoved)
         Row {

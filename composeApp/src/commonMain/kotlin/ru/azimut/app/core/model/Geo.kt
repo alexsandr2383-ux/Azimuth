@@ -11,13 +11,17 @@ import kotlin.math.sqrt
 
 private const val EARTH_RADIUS_M = 6_371_000.0
 
-fun distanceMeters(a: GeoPoint, b: GeoPoint): Double {
+fun distanceMeters(
+    a: GeoPoint,
+    b: GeoPoint,
+): Double {
     val lat1 = a.lat * PI / 180.0
     val lat2 = b.lat * PI / 180.0
     val dLat = (b.lat - a.lat) * PI / 180.0
     val dLon = (b.lon - a.lon) * PI / 180.0
-    val h = sin(dLat / 2) * sin(dLat / 2) +
-        cos(lat1) * cos(lat2) * sin(dLon / 2) * sin(dLon / 2)
+    val h =
+        sin(dLat / 2) * sin(dLat / 2) +
+            cos(lat1) * cos(lat2) * sin(dLon / 2) * sin(dLon / 2)
     return 2 * EARTH_RADIUS_M * atan2(sqrt(h), sqrt(1 - h))
 }
 
@@ -25,7 +29,10 @@ fun distanceMeters(a: GeoPoint, b: GeoPoint): Double {
  * Shortest distance from [point] to the polyline [line] in meters.
  * A local planar approximation is enough for hit-testing a tap against track lines.
  */
-fun distanceToPolylineMeters(point: GeoPoint, line: List<GeoPoint>): Double {
+fun distanceToPolylineMeters(
+    point: GeoPoint,
+    line: List<GeoPoint>,
+): Double {
     if (line.isEmpty()) return Double.MAX_VALUE
     if (line.size == 1) return distanceMeters(point, line.first())
     val metersPerDegree = PI * EARTH_RADIUS_M / 180.0
@@ -53,7 +60,10 @@ fun distanceToPolylineMeters(point: GeoPoint, line: List<GeoPoint>): Double {
     return best
 }
 
-fun bearingDegrees(a: GeoPoint, b: GeoPoint): Double {
+fun bearingDegrees(
+    a: GeoPoint,
+    b: GeoPoint,
+): Double {
     val lat1 = a.lat * PI / 180.0
     val lat2 = b.lat * PI / 180.0
     val dLon = (b.lon - a.lon) * PI / 180.0
@@ -62,14 +72,15 @@ fun bearingDegrees(a: GeoPoint, b: GeoPoint): Double {
     return ((atan2(y, x) * 180.0 / PI) + 360.0) % 360.0
 }
 
-fun formatDistance(meters: Double): String = when {
-    meters < 1000 -> "${meters.toInt()} м"
-    else -> {
-        val km = meters / 1000.0
-        val rounded = (km * 10).toInt() / 10.0
-        "$rounded км"
+fun formatDistance(meters: Double): String =
+    when {
+        meters < 1000 -> "${meters.toInt()} м"
+        else -> {
+            val km = meters / 1000.0
+            val rounded = (km * 10).toInt() / 10.0
+            "$rounded км"
+        }
     }
-}
 
 fun formatSpeed(metersPerSecond: Float?): String {
     if (metersPerSecond == null || metersPerSecond < 0f) return "—"
@@ -77,15 +88,25 @@ fun formatSpeed(metersPerSecond: Float?): String {
     return "${(kmh * 10).toInt() / 10.0} км/ч"
 }
 
-fun formatCoord(lat: Double, lon: Double, dms: Boolean = false): String {
+fun formatCoord(
+    lat: Double,
+    lon: Double,
+    dms: Boolean = false,
+): String {
     if (!dms) return "${fixed(lat, 5)}, ${fixed(lon, 5)}"
     return "${formatDms(lat, true)} ${formatDms(lon, false)}"
 }
 
 /** Plain decimal notation (never "1.0E-4"), as GPX and other parsers expect. */
-fun formatFixed(value: Double, decimals: Int): String = fixed(value, decimals)
+fun formatFixed(
+    value: Double,
+    decimals: Int,
+): String = fixed(value, decimals)
 
-private fun fixed(value: Double, decimals: Int): String {
+private fun fixed(
+    value: Double,
+    decimals: Int,
+): String {
     if (value.isNaN() || value.isInfinite()) return "—"
     val factor = 10.0.pow(decimals).toLong()
     val scaled = (value * factor).roundToLong()
@@ -96,14 +117,17 @@ private fun fixed(value: Double, decimals: Int): String {
     return "$sign$whole.${fraction.toString().padStart(decimals, '0')}"
 }
 
-private fun formatDms(value: Double, isLat: Boolean): String {
+private fun formatDms(
+    value: Double,
+    isLat: Boolean,
+): String {
     val abs = abs(value)
     val deg = abs.toInt()
     val minFull = (abs - deg) * 60
     val min = minFull.toInt()
     val sec = (minFull - min) * 60
     val hemi = if (isLat) (if (value >= 0) "N" else "S") else (if (value >= 0) "E" else "W")
-    return "${deg}°${min}'${fixed(sec, 1)}\"$hemi"
+    return "$deg°$min'${fixed(sec, 1)}\"$hemi"
 }
 
 /**
@@ -116,11 +140,12 @@ fun parseCoordPair(text: String): Pair<Double, Double>? {
     if (clean.isEmpty()) return null
 
     // DMS: two hemisphere-lettered components (Latin and Cyrillic С/Ю/В/З).
-    val dmsRegex = Regex(
-        "(\\d{1,3})[\\u00B0d\\s]+(?:(\\d{1,2})['\\u2032m\\s]+)?" +
-            "(?:(\\d{1,2}(?:[.,]\\d+)?)[\"\\u2033\"\\s]+)?([NSEW\\u0421\\u042E\\u0412\\u0417nsew\\u0441\\u044E\\u0432\\u0437])",
-        RegexOption.IGNORE_CASE,
-    )
+    val dmsRegex =
+        Regex(
+            "(\\d{1,3})[\\u00B0d\\s]+(?:(\\d{1,2})['\\u2032m\\s]+)?" +
+                "(?:(\\d{1,2}(?:[.,]\\d+)?)[\"\\u2033\"\\s]+)?([NSEW\\u0421\\u042E\\u0412\\u0417nsew\\u0441\\u044E\\u0432\\u0437])",
+            RegexOption.IGNORE_CASE,
+        )
     val dmsMatches = dmsRegex.findAll(clean).toList()
     if (dmsMatches.size >= 2) {
         fun value(m: kotlin.text.MatchResult): Double {
@@ -129,11 +154,19 @@ fun parseCoordPair(text: String): Pair<Double, Double>? {
             val sec = m.groupValues[3].replace(',', '.').toDoubleOrNull() ?: 0.0
             return deg + min / 60.0 + sec / 3600.0
         }
-        fun hemisphere(m: kotlin.text.MatchResult): Char = when (m.groupValues[4].uppercase().first()) {
-            'N' -> 'N'; 'S' -> 'S'; 'E' -> 'E'; 'W' -> 'W'
-            '\u0421' -> 'N'; '\u042E' -> 'S'; '\u0412' -> 'E'; '\u0417' -> 'W'
-            else -> '?'
-        }
+
+        fun hemisphere(m: kotlin.text.MatchResult): Char =
+            when (m.groupValues[4].uppercase().first()) {
+                'N' -> 'N'
+                'S' -> 'S'
+                'E' -> 'E'
+                'W' -> 'W'
+                '\u0421' -> 'N'
+                '\u042E' -> 'S'
+                '\u0412' -> 'E'
+                '\u0417' -> 'W'
+                else -> '?'
+            }
         val lat = dmsMatches.firstOrNull { hemisphere(it) == 'N' || hemisphere(it) == 'S' }
         val lon = dmsMatches.firstOrNull { hemisphere(it) == 'E' || hemisphere(it) == 'W' }
         if (lat != null && lon != null) {
@@ -145,9 +178,10 @@ fun parseCoordPair(text: String): Pair<Double, Double>? {
     }
 
     // Decimal pair: "55.123, 37.456", "55,5,37,6" (comma decimals), "55.123 37.456".
-    val pairRegex = Regex(
-        "^\\s*(-?\\d+(?:[.,]\\d+)?)\\s*[;,\\s]\\s*(-?\\d+(?:[.,]\\d+)?)\\s*$",
-    )
+    val pairRegex =
+        Regex(
+            "^\\s*(-?\\d+(?:[.,]\\d+)?)\\s*[;,\\s]\\s*(-?\\d+(?:[.,]\\d+)?)\\s*$",
+        )
     val pair = pairRegex.find(clean) ?: return null
     val first = pair.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return null
     val second = pair.groupValues[2].replace(',', '.').toDoubleOrNull() ?: return null

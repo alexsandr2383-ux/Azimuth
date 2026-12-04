@@ -46,11 +46,12 @@ data class Waypoint(
     val favorite: Boolean = false,
 ) {
     val poiType: String
-        get() = when {
-            category in PoiTypes.ALL -> category
-            kind == "imported" -> PoiTypes.OTHER
-            else -> PoiTypes.OWN
-        }
+        get() =
+            when {
+                category in PoiTypes.ALL -> category
+                kind == "imported" -> PoiTypes.OTHER
+                else -> PoiTypes.OWN
+            }
 }
 
 @Serializable
@@ -88,24 +89,30 @@ data class TrackSummary(
     val durationSeconds: Long? = null,
 )
 
-fun Track.toSummary(): TrackSummary = TrackSummary(
-    id = id,
-    name = name,
-    profile = profile,
-    startedAt = startedAt,
-    distanceMeters = distanceMeters,
-    pointCount = points.size,
-    susanin = susanin,
-    kind = kind,
-    fordCount = fordCount,
-    durationSeconds = if (kind == KIND_ROUTE) {
-        plannedTimeSeconds?.toLong()
-    } else {
-        // 0 for GPX without point timestamps: null here would re-trigger the
-        // index duration-upgrade (and a full re-parse) on every app start.
-        points.lastOrNull()?.timeMillis?.takeIf { it > startedAt }?.let { (it - startedAt) / 1000 } ?: 0L
-    },
-)
+fun Track.toSummary(): TrackSummary =
+    TrackSummary(
+        id = id,
+        name = name,
+        profile = profile,
+        startedAt = startedAt,
+        distanceMeters = distanceMeters,
+        pointCount = points.size,
+        susanin = susanin,
+        kind = kind,
+        fordCount = fordCount,
+        durationSeconds =
+            if (kind == KIND_ROUTE) {
+                plannedTimeSeconds?.toLong()
+            } else {
+                // 0 for GPX without point timestamps: null here would re-trigger the
+                // index duration-upgrade (and a full re-parse) on every app start.
+                points
+                    .lastOrNull()
+                    ?.timeMillis
+                    ?.takeIf { it > startedAt }
+                    ?.let { (it - startedAt) / 1000 } ?: 0L
+            },
+    )
 
 @Serializable
 data class AppSettings(

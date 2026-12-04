@@ -15,14 +15,15 @@ import androidx.core.content.ContextCompat
  */
 object GeoidNmea {
     @Volatile private var separation: Double? = null
+
     @Volatile private var updatedAt = 0L
     private var listener: OnNmeaMessageListener? = null
+
     /** Preview and the recording service both use it; the listener lives while either does. */
     private var users = 0
 
     /** Latest geoid separation, or null when no GGA arrived in the last 10 minutes. */
-    fun current(): Double? =
-        separation?.takeIf { System.currentTimeMillis() - updatedAt < 10 * 60_000L }
+    fun current(): Double? = separation?.takeIf { System.currentTimeMillis() - updatedAt < 10 * 60_000L }
 
     @Synchronized
     fun register(manager: LocationManager) {
@@ -31,7 +32,9 @@ object GeoidNmea {
         if (listener != null) return
         if (ContextCompat.checkSelfPermission(AndroidApp.context, Manifest.permission.ACCESS_FINE_LOCATION) !=
             PackageManager.PERMISSION_GRANTED
-        ) return
+        ) {
+            return
+        }
         val l = OnNmeaMessageListener { message, _ -> parse(message) }
         runCatching {
             manager.addNmeaListener(l, Handler(Looper.getMainLooper()))

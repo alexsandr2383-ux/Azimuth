@@ -18,22 +18,25 @@ actual fun rememberGpxFilePicker(
     val context = LocalContext.current
     val picked = rememberUpdatedState(onPicked)
     val failed = rememberUpdatedState(onError)
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            runCatching {
-                val name = context.displayName(uri) ?: "import.gpx"
-                val xml = context.contentResolver.openInputStream(uri)
-                    ?.bufferedReader()
-                    ?.use { it.readText() }
-                    ?: error("Cannot open GPX")
-                name to xml
-            }.onSuccess { (name, xml) ->
-                picked.value(name, xml)
-            }.onFailure {
-                failed.value()
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                runCatching {
+                    val name = context.displayName(uri) ?: "import.gpx"
+                    val xml =
+                        context.contentResolver
+                            .openInputStream(uri)
+                            ?.bufferedReader()
+                            ?.use { it.readText() }
+                            ?: error("Cannot open GPX")
+                    name to xml
+                }.onSuccess { (name, xml) ->
+                    picked.value(name, xml)
+                }.onFailure {
+                    failed.value()
+                }
             }
         }
-    }
     return remember(launcher) {
         {
             launcher.launch(
@@ -43,12 +46,13 @@ actual fun rememberGpxFilePicker(
                     "text/xml",
                     "text/plain",
                     "*/*",
-                )
+                ),
             )
         }
     }
 }
 
 private fun Context.displayName(uri: Uri): String? =
-    contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+    contentResolver
+        .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
         ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }

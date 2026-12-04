@@ -19,36 +19,39 @@ actual object PlatformHttp {
         headers: Map<String, String>,
         body: ByteArray?,
         rangeFrom: Long,
-    ): HttpResp? = withContext(Dispatchers.IO) {
-        runCatching {
-            val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                requestMethod = method
-                connectTimeout = 20_000
-                readTimeout = 30_000
-                setRequestProperty("User-Agent", "Azimuth/0.1 (offline navigation)")
-                if (rangeFrom > 0) setRequestProperty("Range", "bytes=$rangeFrom-")
-                headers.forEach { (name, value) -> setRequestProperty(name, value) }
-                if (body != null) {
-                    doOutput = true
-                    setRequestProperty("Content-Length", body.size.toString())
-                    body.inputStream().use { input -> outputStream.use { input.copyTo(it) } }
+    ): HttpResp? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val connection =
+                    (URL(url).openConnection() as HttpURLConnection).apply {
+                        requestMethod = method
+                        connectTimeout = 20_000
+                        readTimeout = 30_000
+                        setRequestProperty("User-Agent", "Azimuth/0.1 (offline navigation)")
+                        if (rangeFrom > 0) setRequestProperty("Range", "bytes=$rangeFrom-")
+                        headers.forEach { (name, value) -> setRequestProperty(name, value) }
+                        if (body != null) {
+                            doOutput = true
+                            setRequestProperty("Content-Length", body.size.toString())
+                            body.inputStream().use { input -> outputStream.use { input.copyTo(it) } }
+                        }
+                    }
+                try {
+                    val status = connection.responseCode
+                    val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                    val bytes = ByteArrayOutputStream().also { out -> stream?.use { it.copyTo(out) } }.toByteArray()
+                    val headerNames = connection.headerFields ?: emptyMap()
+                    val flat =
+                        headerNames.entries
+                            .filter { it.key != null }
+                            .associate { it.key.lowercase() to (it.value.firstOrNull() ?: "") }
+                    HttpResp(status, flat, bytes)
+                } finally {
+                    connection.disconnect()
                 }
-            }
-            try {
-                val status = connection.responseCode
-                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-                val bytes = ByteArrayOutputStream().also { out -> stream?.use { it.copyTo(out) } }.toByteArray()
-                val headerNames = connection.headerFields ?: emptyMap()
-                val flat = headerNames.entries
-                    .filter { it.key != null }
-                    .associate { it.key.lowercase() to (it.value.firstOrNull() ?: "") }
-                HttpResp(status, flat, bytes)
-            } finally {
-                connection.disconnect()
-            }
-        }.onFailure {
-            // Silent nulls look like "no network" in callers; keep the real cause visible.
-            android.util.Log.w("AzimuthHttp", "request $method $url failed", it)
-        }.getOrNull()
-    }
+            }.onFailure {
+                // Silent nulls look like "no network" in callers; keep the real cause visible.
+                android.util.Log.w("AzimuthHttp", "request $method $url failed", it)
+            }.getOrNull()
+        }
 }

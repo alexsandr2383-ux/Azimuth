@@ -60,10 +60,14 @@ internal fun MapSearchSheet(
     PlatformBackHandler(enabled = true) { onDismiss() }
     val q = query.trim()
     val coords = remember(q) { if (q.isEmpty()) null else parseCoordPair(q) }
-    val matches = remember(points, q) {
-        if (q.isEmpty()) emptyList()
-        else points.filter { it.name.contains(q, ignoreCase = true) || it.description.contains(q, ignoreCase = true) }.take(50)
-    }
+    val matches =
+        remember(points, q) {
+            if (q.isEmpty()) {
+                emptyList()
+            } else {
+                points.filter { it.name.contains(q, ignoreCase = true) || it.description.contains(q, ignoreCase = true) }.take(50)
+            }
+        }
     // Online lookup runs only for plain text queries, debounced; typing again cancels it
     // (Nominatim asks for a real User-Agent and low request rates).
     LaunchedEffect(q, lang) {
@@ -100,7 +104,9 @@ internal fun MapSearchSheet(
             if (q.isEmpty()) {
                 // Show the saved points right away instead of an empty hint.
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 ) {
                     LazyColumn(Modifier.heightIn(max = 420.dp)) {
@@ -115,7 +121,10 @@ internal fun MapSearchSheet(
                                 Icons.Filled.Place,
                                 point.name.ifBlank { tr("Без названия", "Unnamed") },
                                 point.description.ifBlank { "${point.lat}, ${point.lon}" },
-                            ) { onGo(GeoPoint(point.lat, point.lon)); onDismiss() }
+                            ) {
+                                onGo(GeoPoint(point.lat, point.lon))
+                                onDismiss()
+                            }
                         }
                     }
                 }
@@ -139,7 +148,9 @@ internal fun MapSearchSheet(
                 }
             } else {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 ) {
                     if (coords != null) {
@@ -147,7 +158,10 @@ internal fun MapSearchSheet(
                             Icons.Filled.Navigation,
                             tr("Перейти к координатам", "Go to coordinates"),
                             "${coords.first}, ${coords.second}",
-                        ) { onGo(GeoPoint(coords.first, coords.second)); onDismiss() }
+                        ) {
+                            onGo(GeoPoint(coords.first, coords.second))
+                            onDismiss()
+                        }
                     }
                     LazyColumn(Modifier.heightIn(max = 420.dp)) {
                         items(matches, key = { it.id }) { point ->
@@ -161,7 +175,10 @@ internal fun MapSearchSheet(
                                 Icons.Filled.Place,
                                 point.name.ifBlank { tr("Без названия", "Unnamed") },
                                 point.description.ifBlank { "${point.lat}, ${point.lon}" },
-                            ) { onGo(GeoPoint(point.lat, point.lon)); onDismiss() }
+                            ) {
+                                onGo(GeoPoint(point.lat, point.lon))
+                                onDismiss()
+                            }
                         }
                         if (online.isNotEmpty()) {
                             item {
@@ -178,7 +195,10 @@ internal fun MapSearchSheet(
                                     Icons.Filled.Place,
                                     hit.name,
                                     hit.details.ifBlank { "${hit.lat}, ${hit.lon}" },
-                                ) { onGo(GeoPoint(hit.lat, hit.lon)); onDismiss() }
+                                ) {
+                                    onGo(GeoPoint(hit.lat, hit.lon))
+                                    onDismiss()
+                                }
                             }
                         }
                         if (searching) {
@@ -207,7 +227,12 @@ internal fun MapSearchSheet(
 }
 
 @Composable
-private fun ResultRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+private fun ResultRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

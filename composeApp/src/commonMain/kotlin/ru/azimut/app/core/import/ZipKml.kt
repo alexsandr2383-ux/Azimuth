@@ -9,5 +9,9 @@ expect object ZipKml {
      * cannot exhaust memory. Used for OsmAnd `.osf` profile exports, which are zips with
      * `favorites.gpx`, track files and settings inside.
      */
-    fun entries(bytes: ByteArray, maxTotalBytes: Long, onlyExtensions: Set<String> = emptySet()): Map<String, ByteArray>
+    fun entries(
+        bytes: ByteArray,
+        maxTotalBytes: Long,
+        onlyExtensions: Set<String> = emptySet(),
+    ): Map<String, ByteArray>
 }

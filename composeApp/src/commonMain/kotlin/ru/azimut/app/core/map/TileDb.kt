@@ -15,7 +15,11 @@ expect object TileDb {
      * (mbtiles); .sqlitedb is assumed TMS already (flipY=false). Callers may pass
      * flipY=true for .sqlitedb sources that turn out vertically mirrored.
      */
-    fun convertToMbtiles(path: String, destPath: String, flipY: Boolean): Boolean
+    fun convertToMbtiles(
+        path: String,
+        destPath: String,
+        flipY: Boolean,
+    ): Boolean
 }
 
 data class TileDbInfo(

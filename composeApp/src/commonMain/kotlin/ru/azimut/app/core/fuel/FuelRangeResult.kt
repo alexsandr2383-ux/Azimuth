@@ -40,11 +40,12 @@ fun fuelRange(
         totalMeters += distanceMeters(routePoints[i - 1], routePoints[i])
     }
     val emptyMeters = tankLiters / consumptionL100 * 100.0 * 1000.0
-    val reserveMeters = if (reserveLiters > 0.0) {
-        ((tankLiters - reserveLiters).coerceAtLeast(0.0)) / consumptionL100 * 100.0 * 1000.0
-    } else {
-        -1.0
-    }
+    val reserveMeters =
+        if (reserveLiters > 0.0) {
+            ((tankLiters - reserveLiters).coerceAtLeast(0.0)) / consumptionL100 * 100.0 * 1000.0
+        } else {
+            -1.0
+        }
 
     var acc = 0.0
     var reserveCut: GeoPoint? = null

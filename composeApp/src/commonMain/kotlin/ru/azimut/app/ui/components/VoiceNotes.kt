@@ -34,29 +34,36 @@ import kotlin.random.Random
 const val VOICE_DIR = "voice"
 const val VOICE_SAMPLE_RATE = 16_000
 
-fun newVoiceFileName(): String =
-    "voice-${Clock.System.now().toEpochMilliseconds()}-${Random.nextInt(1000, 9999)}.wav"
+fun newVoiceFileName(): String = "voice-${Clock.System.now().toEpochMilliseconds()}-${Random.nextInt(1000, 9999)}.wav"
 
 fun deleteVoice(fileName: String) {
     runCatching { PlatformFiles.delete("$VOICE_DIR/$fileName") }
 }
 
 /** 44-byte PCM WAV header for 16-bit mono audio. */
-fun wavHeader(dataLength: Int, sampleRate: Int = VOICE_SAMPLE_RATE): ByteArray {
+fun wavHeader(
+    dataLength: Int,
+    sampleRate: Int = VOICE_SAMPLE_RATE,
+): ByteArray {
     val channels = 1
     val bits = 16
     val byteRate = sampleRate * channels * bits / 8
     val blockAlign = channels * bits / 8
-    fun le16(value: Int) = byteArrayOf(
-        (value and 0xFF).toByte(),
-        ((value shr 8) and 0xFF).toByte(),
-    )
-    fun le32(value: Int) = byteArrayOf(
-        (value and 0xFF).toByte(),
-        ((value shr 8) and 0xFF).toByte(),
-        ((value shr 16) and 0xFF).toByte(),
-        ((value shr 24) and 0xFF).toByte(),
-    )
+
+    fun le16(value: Int) =
+        byteArrayOf(
+            (value and 0xFF).toByte(),
+            ((value shr 8) and 0xFF).toByte(),
+        )
+
+    fun le32(value: Int) =
+        byteArrayOf(
+            (value and 0xFF).toByte(),
+            ((value shr 8) and 0xFF).toByte(),
+            ((value shr 16) and 0xFF).toByte(),
+            ((value shr 24) and 0xFF).toByte(),
+        )
+
     fun ascii(value: String) = value.toByteArray(Charsets.US_ASCII)
     return ascii("RIFF") + le32(36 + dataLength) + ascii("WAVE") +
         ascii("fmt ") + le32(16) + le16(1) + le16(channels) + le32(sampleRate) +
@@ -84,7 +91,10 @@ expect fun playVoiceNote(fileName: String)
 
 /** Playback row for waypoint cards and dialogs. */
 @Composable
-fun VoiceNoteStrip(notes: List<String>, onRemove: ((String) -> Unit)? = null) {
+fun VoiceNoteStrip(
+    notes: List<String>,
+    onRemove: ((String) -> Unit)? = null,
+) {
     if (notes.isEmpty()) return
     Row(
         Modifier.horizontalScroll(rememberScrollState()),
@@ -118,13 +128,14 @@ fun VoiceEditor(
 ) {
     var error by remember { mutableStateOf<String?>(null) }
     val errorText = tr("Не удалось записать заметку.", "Could not record the note.")
-    val recorder = rememberVoiceRecorder(
-        onSaved = {
-            error = null
-            onAdded(it)
-        },
-        onError = { error = errorText },
-    )
+    val recorder =
+        rememberVoiceRecorder(
+            onSaved = {
+                error = null
+                onAdded(it)
+            },
+            onError = { error = errorText },
+        )
     val currentRecorder by rememberUpdatedState(recorder)
     DisposableEffect(Unit) {
         onDispose { if (currentRecorder.recording) currentRecorder.cancel() }
@@ -141,11 +152,12 @@ fun VoiceEditor(
                     Modifier.size(18.dp),
                 )
                 Text(
-                    " " + if (recorder.recording) {
-                        tr("Стоп", "Stop")
-                    } else {
-                        tr("Голосовая заметка", "Voice note")
-                    },
+                    " " +
+                        if (recorder.recording) {
+                            tr("Стоп", "Stop")
+                        } else {
+                            tr("Голосовая заметка", "Voice note")
+                        },
                 )
             }
             if (recorder.recording) {

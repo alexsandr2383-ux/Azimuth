@@ -7,7 +7,8 @@ import java.awt.datatransfer.StringSelection
 actual object Share {
     actual fun shareText(text: String) {
         runCatching {
-            Toolkit.getDefaultToolkit()
+            Toolkit
+                .getDefaultToolkit()
                 .systemClipboard
                 .setContents(StringSelection(text), null)
         }

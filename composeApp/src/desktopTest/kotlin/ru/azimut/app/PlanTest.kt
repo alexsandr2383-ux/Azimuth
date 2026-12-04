@@ -33,15 +33,17 @@ class PlanTest {
 
     @Test
     fun plannedRouteSurvivesGpxRoundTripWithTrails() {
-        val route = RouteResult(
-            distanceMeters = 333,
-            points = listOf(a, b, c, d),
-            sections = listOf(
-                RouteSection(RouteSectionKind.ROAD, listOf(a, b)),
-                RouteSection(RouteSectionKind.TRAIL, listOf(b, c)),
-                RouteSection(RouteSectionKind.ROAD, listOf(c, d)),
-            ),
-        )
+        val route =
+            RouteResult(
+                distanceMeters = 333,
+                points = listOf(a, b, c, d),
+                sections =
+                    listOf(
+                        RouteSection(RouteSectionKind.ROAD, listOf(a, b)),
+                        RouteSection(RouteSectionKind.TRAIL, listOf(b, c)),
+                        RouteSection(RouteSectionKind.ROAD, listOf(c, d)),
+                    ),
+            )
         val track = route.toPlannedTrack("plan-1", "К озеру", "enduro", 1_000L)
         assertEquals(listOf(false, false, true, false), track.points.map { it.trail })
 
@@ -101,10 +103,11 @@ class PlanTest {
             val to = corners[s + 1]
             for (k in 1..8) {
                 val t = k / 8.0
-                val point = GeoPoint(
-                    from.lat + (to.lat - from.lat) * t,
-                    from.lon + (to.lon - from.lon) * t,
-                )
+                val point =
+                    GeoPoint(
+                        from.lat + (to.lat - from.lat) * t,
+                        from.lon + (to.lon - from.lon) * t,
+                    )
                 val progress = follower.update(point)!!
                 assertTrue(progress.remainingMeters <= lastRemaining + 60.0, "remaining grew on a loop")
                 lastRemaining = progress.remainingMeters

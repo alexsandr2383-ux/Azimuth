@@ -15,20 +15,27 @@ object PhoneScan {
 
     private val EXTS = ru.azimut.app.core.import.ImportExts.ALL
 
-    data class Found(val name: String, val path: String, val fingerprint: String)
+    data class Found(
+        val name: String,
+        val path: String,
+        val fingerprint: String,
+    )
 
-    fun pending(): List<Found> = runCatching {
-        val known = loadState().files.associate { it.path to it.fingerprint }
-        PlatformFiles.scanExternalFiles().mapNotNull { path ->
-            val name = PlatformFiles.externalName(path)
-            if (name == "phone-scan.json") return@mapNotNull null // our own state file
-            val ext = name.substringAfterLast('.', "").lowercase()
-            if (ext !in EXTS) return@mapNotNull null
-            val fingerprint = PlatformFiles.externalSize(path).toString()
-            if (fingerprint == "-1") return@mapNotNull null
-            if (known[path] == fingerprint) null else Found(name, path, fingerprint)
-        }.sortedBy { it.name.lowercase() }
-    }.getOrDefault(emptyList())
+    fun pending(): List<Found> =
+        runCatching {
+            val known = loadState().files.associate { it.path to it.fingerprint }
+            PlatformFiles
+                .scanExternalFiles()
+                .mapNotNull { path ->
+                    val name = PlatformFiles.externalName(path)
+                    if (name == "phone-scan.json") return@mapNotNull null // our own state file
+                    val ext = name.substringAfterLast('.', "").lowercase()
+                    if (ext !in EXTS) return@mapNotNull null
+                    val fingerprint = PlatformFiles.externalSize(path).toString()
+                    if (fingerprint == "-1") return@mapNotNull null
+                    if (known[path] == fingerprint) null else Found(name, path, fingerprint)
+                }.sortedBy { it.name.lowercase() }
+        }.getOrDefault(emptyList())
 
     fun mark(files: List<Found>) {
         if (files.isEmpty()) return
@@ -47,12 +54,18 @@ object PhoneScan {
 }
 
 @Serializable
-private data class PFile(val path: String, val fingerprint: String)
+private data class PFile(
+    val path: String,
+    val fingerprint: String,
+)
 
 @Serializable
-private data class PState(val files: List<PFile> = emptyList())
+private data class PState(
+    val files: List<PFile> = emptyList(),
+)
 
-private val json = Json {
-    ignoreUnknownKeys = true
-    encodeDefaults = true
-}
+private val json =
+    Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }

@@ -7,7 +7,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class TrashPolicyTest {
-    private fun item(id: String, deletedAt: Long) = TrashedTrack(
+    private fun item(
+        id: String,
+        deletedAt: Long,
+    ) = TrashedTrack(
         TrackSummary(id = id, name = id, profile = "foot", startedAt = 0, distanceMeters = 1.0, pointCount = 2),
         deletedAt,
     )

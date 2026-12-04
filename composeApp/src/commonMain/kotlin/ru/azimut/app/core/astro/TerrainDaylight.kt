@@ -18,7 +18,10 @@ class HorizonProfile(
 ) {
     private val angles = DoubleArray(360 / stepDeg)
 
-    internal fun set(index: Int, value: Double) {
+    internal fun set(
+        index: Int,
+        value: Double,
+    ) {
         if (index in angles.indices) angles[index] = value
     }
 
@@ -37,8 +40,7 @@ class HorizonProfile(
         const val SAMPLE_STEP_M = 150.0
 
         /** Horizon dip below the horizontal from earth curvature at range d, degrees. */
-        fun dipDegrees(distanceMeters: Double): Double =
-            (distanceMeters / (2.0 * 6_371_000.0)) * 180.0 / PI
+        fun dipDegrees(distanceMeters: Double): Double = (distanceMeters / (2.0 * 6_371_000.0)) * 180.0 / PI
     }
 }
 
@@ -60,8 +62,9 @@ fun buildHorizon(
     var anyData = false
     for (i in 0 until 360 / step) {
         val azimuth = i * step
-        val inSector = centerAzimuth == null ||
-            angularDiff(azimuth.toDouble(), centerAzimuth) <= sectorHalfWidth
+        val inSector =
+            centerAzimuth == null ||
+                angularDiff(azimuth.toDouble(), centerAzimuth) <= sectorHalfWidth
         var maxAngle = -90.0
         if (inSector) {
             var d = HorizonProfile.SAMPLE_STEP_M
@@ -71,8 +74,9 @@ fun buildHorizon(
                 val h = dem.heightAt(lat + dLat, lon + dLon)
                 if (h != null) {
                     anyData = true
-                    val angle = atan((h - height0) / d) * 180.0 / PI -
-                        HorizonProfile.dipDegrees(d)
+                    val angle =
+                        atan((h - height0) / d) * 180.0 / PI -
+                            HorizonProfile.dipDegrees(d)
                     if (angle > maxAngle) maxAngle = angle
                 }
                 d += HorizonProfile.SAMPLE_STEP_M
@@ -84,7 +88,10 @@ fun buildHorizon(
 }
 
 /** Smallest absolute difference between two azimuths, degrees. */
-fun angularDiff(a: Double, b: Double): Double {
+fun angularDiff(
+    a: Double,
+    b: Double,
+): Double {
     val d = ((a - b) % 360.0 + 360.0) % 360.0
     return if (d > 180.0) 360.0 - d else d
 }
@@ -107,11 +114,12 @@ object TerrainSunTimes {
     ) {
         /** The daylight to plan around: corrected values where known, nominal otherwise. */
         val effective: Daylight
-            get() = Daylight(
-                sunrise = sunrise ?: nominal.sunrise,
-                sunset = sunset ?: nominal.sunset,
-                state = nominal.state,
-            )
+            get() =
+                Daylight(
+                    sunrise = sunrise ?: nominal.sunrise,
+                    sunset = sunset ?: nominal.sunset,
+                    state = nominal.state,
+                )
     }
 
     private const val SEARCH_WINDOW_MIN = 120
@@ -131,12 +139,14 @@ object TerrainSunTimes {
             return TerrainDaylight(nominal, null, null, false)
         }
 
-        val sunsetCorrection = nominal.sunset?.let { set ->
-            correctEvent(date, lat, lon, set, timeZone, dem, sunrise = false)
-        }
-        val sunriseCorrection = nominal.sunrise?.let { rise ->
-            correctEvent(date, lat, lon, rise, timeZone, dem, sunrise = true)
-        }
+        val sunsetCorrection =
+            nominal.sunset?.let { set ->
+                correctEvent(date, lat, lon, set, timeZone, dem, sunrise = false)
+            }
+        val sunriseCorrection =
+            nominal.sunrise?.let { rise ->
+                correctEvent(date, lat, lon, rise, timeZone, dem, sunrise = true)
+            }
         val adjusted = sunsetCorrection?.second == true || sunriseCorrection?.second == true
         return TerrainDaylight(
             nominal = nominal,
@@ -182,13 +192,14 @@ object TerrainSunTimes {
         }
         if (visibility.isEmpty()) return null
 
-        val correctedMillis: Long = if (sunrise) {
-            // Sun climbs: the first minute it is actually visible.
-            visibility.firstOrNull { it.second }?.first
-        } else {
-            // Sun sinks: the last minute still visible.
-            visibility.lastOrNull { it.second }?.first
-        } ?: return null
+        val correctedMillis: Long =
+            if (sunrise) {
+                // Sun climbs: the first minute it is actually visible.
+                visibility.firstOrNull { it.second }?.first
+            } else {
+                // Sun sinks: the last minute still visible.
+                visibility.lastOrNull { it.second }?.first
+            } ?: return null
 
         val adjusted = correctedMillis != nominalMillis
         return TimeUtil.localTime(correctedMillis, timeZone) to adjusted

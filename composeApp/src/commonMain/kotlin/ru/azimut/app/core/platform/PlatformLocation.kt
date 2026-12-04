@@ -15,18 +15,28 @@ expect object PlatformLocation {
     val satellites: StateFlow<Int?>
 
     fun start()
+
     fun stop()
+
     fun startPreview()
+
     fun stopPreview()
 
     /** Serial ports for an external NMEA receiver; null where the platform uses its own GPS. */
     fun externalPorts(): List<String>?
 
     /** Selects the position source: [SIMULATOR_SOURCE] or a serial port name. */
-    fun configure(source: String, baud: Int)
+    fun configure(
+        source: String,
+        baud: Int,
+    )
 
     /** Applies recording power settings to the platform GPS update loop. */
-    fun applySettings(recordingIntervalSec: Int, batterySaver: Boolean, backgroundRecording: Boolean)
+    fun applySettings(
+        recordingIntervalSec: Int,
+        batterySaver: Boolean,
+        backgroundRecording: Boolean,
+    )
 }
 
 const val SIMULATOR_SOURCE = "sim"

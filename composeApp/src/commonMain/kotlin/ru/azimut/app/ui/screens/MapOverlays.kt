@@ -30,10 +30,11 @@ internal fun GotoDialog(
     onGo: (GeoPoint) -> Unit,
     onInvalid: (String) -> Unit,
 ) {
-    val invalidGoto = tr(
-        "Не удалось разобрать координаты. Примеры: 55.75, 37.62 или 55°07'23\"N 37°27'18\"E",
-        "Could not parse the coordinates. Examples: 55.75, 37.62 or 55°07'23\"N 37°27'18\"E",
-    )
+    val invalidGoto =
+        tr(
+            "Не удалось разобрать координаты. Примеры: 55.75, 37.62 или 55°07'23\"N 37°27'18\"E",
+            "Could not parse the coordinates. Examples: 55.75, 37.62 or 55°07'23\"N 37°27'18\"E",
+        )
     PlatformBackHandler(enabled = true) { onDismiss() }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -87,7 +88,10 @@ internal fun ExitHintOverlay(hint: String) {
 }
 
 @Composable
-internal fun MessageDialog(text: String, onDismiss: () -> Unit) {
+internal fun MessageDialog(
+    text: String,
+    onDismiss: () -> Unit,
+) {
     // The map's exit hint uses the message slot too; it is not shown through this dialog.
     PlatformBackHandler(enabled = true) { onDismiss() }
     AlertDialog(

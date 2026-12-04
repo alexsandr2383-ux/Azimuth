@@ -46,39 +46,56 @@ enum class ProtectedImportResult { OK, BAD_FILE, NO_SPACE, EMPTY }
  * A segment/point position relative to one zone.
  * [inside] covers both fully-inside and crossing: any contact is what matters.
  */
-data class ZoneHit(val file: ProtectedAreaFile, val polygon: ProtectedPolygon)
+data class ZoneHit(
+    val file: ProtectedAreaFile,
+    val polygon: ProtectedPolygon,
+)
 
 /** GeoJSON import + storage of the protected-areas layer (NavData/protected/). */
 object ProtectedAreas {
     const val DIR = "protected"
-    private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
-
-    fun list(): List<ProtectedAreaFile> = PlatformFiles.listFiles(DIR)
-        .filter { it.endsWith(".json", ignoreCase = true) && it != "state.json" }
-        .mapNotNull { name ->
-            val text = PlatformFiles.readText("$DIR/$name") ?: return@mapNotNull null
-            runCatching { json.decodeFromString<ProtectedAreaFile>(text.removePrefix("\uFEFF")) }.getOrNull()
+    private val json =
+        Json {
+            ignoreUnknownKeys = true
+            prettyPrint = true
         }
+
+    fun list(): List<ProtectedAreaFile> =
+        PlatformFiles
+            .listFiles(DIR)
+            .filter { it.endsWith(".json", ignoreCase = true) && it != "state.json" }
+            .mapNotNull { name ->
+                val text = PlatformFiles.readText("$DIR/$name") ?: return@mapNotNull null
+                runCatching { json.decodeFromString<ProtectedAreaFile>(text.removePrefix("\uFEFF")) }.getOrNull()
+            }
 
     fun allPolygons(): List<ProtectedPolygon> = list().flatMap { it.polygons }
 
     fun remove(fileName: String): Boolean = PlatformFiles.delete("$DIR/$fileName")
 
     /** Parses a GeoJSON document and stores it. Skips non-polygon features gracefully. */
-    fun import(fileName: String, geoJson: String, sourceLabel: String): ProtectedImportResult {
-        val safe = fileName.substringAfterLast('/').substringAfterLast('\\')
-            .let { if (it.endsWith(".json", true)) it else "$it.json" }
+    fun import(
+        fileName: String,
+        geoJson: String,
+        sourceLabel: String,
+    ): ProtectedImportResult {
+        val safe =
+            fileName
+                .substringAfterLast('/')
+                .substringAfterLast('\\')
+                .let { if (it.endsWith(".json", true)) it else "$it.json" }
         val polygons = runCatching { parseGeoJson(geoJson, sourceLabel) }.getOrDefault(emptyList())
         if (polygons.isEmpty()) return ProtectedImportResult.BAD_FILE
         val free = PlatformFiles.freeSpaceBytes()
         if (free in 0 until geoJson.length.toLong()) return ProtectedImportResult.NO_SPACE
         val existing = list().firstOrNull { it.fileName == safe }
-        val file = ProtectedAreaFile(
-            fileName = safe,
-            importedAt = System.currentTimeMillis(),
-            source = sourceLabel,
-            polygons = polygons,
-        )
+        val file =
+            ProtectedAreaFile(
+                fileName = safe,
+                importedAt = System.currentTimeMillis(),
+                source = sourceLabel,
+                polygons = polygons,
+            )
         return runCatching {
             PlatformFiles.writeText("$DIR/$safe", json.encodeToString(file))
             if (existing != null && existing.fileName != safe) PlatformFiles.delete("$DIR/${existing.fileName}")
@@ -87,7 +104,10 @@ object ProtectedAreas {
     }
 
     /** Parses FeatureCollection/Feature/Polygon/MultiPolygon; bad geometries are skipped. */
-    fun parseGeoJson(geoJson: String, sourceLabel: String): List<ProtectedPolygon> {
+    fun parseGeoJson(
+        geoJson: String,
+        sourceLabel: String,
+    ): List<ProtectedPolygon> {
         val root = runCatching { Json.parseToJsonElement(geoJson) }.getOrNull() as? JsonObject ?: return emptyList()
         val out = mutableListOf<ProtectedPolygon>()
         val geometryLists = mutableListOf<Pair<JsonElement, JsonObject>>() // geometry + properties
@@ -104,27 +124,38 @@ object ProtectedAreas {
         }
         for ((geometry, props) in geometryLists) {
             when (geometry.jsonObject["type"]?.jsonPrimitive?.contentOrNullSafe()) {
-                "Polygon" -> geometry.jsonObject["coordinates"]?.jsonArray?.let { rings ->
-                    val parsed = parseRings(rings)
-                    if (parsed != null) out.add(build(parsed, props, sourceLabel))
-                }
-                "MultiPolygon" -> geometry.jsonObject["coordinates"]?.jsonArray?.forEach { polyEl ->
-                    val poly = polyEl as? JsonArray ?: return@forEach
-                    val parsed = parseRings(poly)
-                    if (parsed != null) out.add(build(parsed, props, sourceLabel))
-                }
+                "Polygon" ->
+                    geometry.jsonObject["coordinates"]?.jsonArray?.let { rings ->
+                        val parsed = parseRings(rings)
+                        if (parsed != null) out.add(build(parsed, props, sourceLabel))
+                    }
+                "MultiPolygon" ->
+                    geometry.jsonObject["coordinates"]?.jsonArray?.forEach { polyEl ->
+                        val poly = polyEl as? JsonArray ?: return@forEach
+                        val parsed = parseRings(poly)
+                        if (parsed != null) out.add(build(parsed, props, sourceLabel))
+                    }
             }
         }
         return out
     }
 
-    private fun build(rings: List<List<List<Double>>>, props: JsonObject, sourceLabel: String): ProtectedPolygon {
-        var lonMin = 180.0; var latMin = 90.0; var lonMax = -180.0; var latMax = -90.0
-        for (ring in rings) for (p in ring) {
-            if (p[0] < lonMin) lonMin = p[0]
-            if (p[0] > lonMax) lonMax = p[0]
-            if (p[1] < latMin) latMin = p[1]
-            if (p[1] > latMax) latMax = p[1]
+    private fun build(
+        rings: List<List<List<Double>>>,
+        props: JsonObject,
+        sourceLabel: String,
+    ): ProtectedPolygon {
+        var lonMin = 180.0
+        var latMin = 90.0
+        var lonMax = -180.0
+        var latMax = -90.0
+        for (ring in rings) {
+            for (p in ring) {
+                if (p[0] < lonMin) lonMin = p[0]
+                if (p[0] > lonMax) lonMax = p[0]
+                if (p[1] < latMin) latMin = p[1]
+                if (p[1] > latMax) latMax = p[1]
+            }
         }
         return ProtectedPolygon(
             rings = rings,
@@ -133,7 +164,10 @@ object ProtectedAreas {
             access = props.string("access") ?: "",
             owner = props.string("owner") ?: "",
             source = props.string("source") ?: sourceLabel,
-            lonMin = lonMin, latMin = latMin, lonMax = lonMax, latMax = latMax,
+            lonMin = lonMin,
+            latMin = latMin,
+            lonMax = lonMax,
+            latMax = latMax,
         )
     }
 
@@ -156,11 +190,9 @@ object ProtectedAreas {
         return if (rings.isEmpty()) null else rings
     }
 
-    private fun JsonObject.string(key: String): String? =
-        this[key]?.jsonPrimitive?.contentOrNullSafe()?.takeIf { it.isNotBlank() }
+    private fun JsonObject.string(key: String): String? = this[key]?.jsonPrimitive?.contentOrNullSafe()?.takeIf { it.isNotBlank() }
 
-    private fun JsonElement?.contentOrNullSafe(): String? =
-        (this as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.content
+    private fun JsonElement?.contentOrNullSafe(): String? = (this as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.content
 
     private fun kotlinx.serialization.json.JsonPrimitive.doubleOrNullSafe(): Double? = runCatching { content.toDoubleOrNull() }.getOrNull()
 }
@@ -168,7 +200,11 @@ object ProtectedAreas {
 /** Geometry checks against zone polygons. */
 object ProtectedGeometry {
     /** Ray-casting point-in-polygon with holes: inside the outline and not inside a hole. */
-    fun inside(polygon: ProtectedPolygon, lat: Double, lon: Double): Boolean {
+    fun inside(
+        polygon: ProtectedPolygon,
+        lat: Double,
+        lon: Double,
+    ): Boolean {
         if (!polygon.bboxHit(lat, lon)) return false
         if (polygon.rings.isEmpty()) return false
         if (!ringInside(polygon.rings[0], lat, lon)) return false
@@ -178,14 +214,21 @@ object ProtectedGeometry {
         return true
     }
 
-    private fun ringInside(ring: List<List<Double>>, lat: Double, lon: Double): Boolean {
+    private fun ringInside(
+        ring: List<List<Double>>,
+        lat: Double,
+        lon: Double,
+    ): Boolean {
         var inside = false
         var j = ring.size - 1
         for (i in ring.indices) {
-            val xi = ring[i][0]; val yi = ring[i][1]
-            val xj = ring[j][0]; val yj = ring[j][1]
-            val intersects = (yi > lat) != (yj > lat) &&
-                lon < (xj - xi) * (lat - yi) / (yj - yi + 1e-12) + xi
+            val xi = ring[i][0]
+            val yi = ring[i][1]
+            val xj = ring[j][0]
+            val yj = ring[j][1]
+            val intersects =
+                (yi > lat) != (yj > lat) &&
+                    lon < (xj - xi) * (lat - yi) / (yj - yi + 1e-12) + xi
             if (intersects) inside = !inside
             j = i
         }
@@ -197,30 +240,54 @@ object ProtectedGeometry {
      * or a proper crossing with the outline (holes included, since crossing a hole edge
      * from inside to outside is still leaving through a fence line).
      */
-    fun segmentHits(polygon: ProtectedPolygon, a: GeoPoint, b: GeoPoint): Boolean {
-        val lonMin = minOf(a.lon, b.lon); val lonMax = maxOf(a.lon, b.lon)
-        val latMin = minOf(a.lat, b.lat); val latMax = maxOf(a.lat, b.lat)
+    fun segmentHits(
+        polygon: ProtectedPolygon,
+        a: GeoPoint,
+        b: GeoPoint,
+    ): Boolean {
+        val lonMin = minOf(a.lon, b.lon)
+        val lonMax = maxOf(a.lon, b.lon)
+        val latMin = minOf(a.lat, b.lat)
+        val latMax = maxOf(a.lat, b.lat)
         if (lonMax < polygon.lonMin || lonMin > polygon.lonMax) return false
         if (latMax < polygon.latMin || latMin > polygon.latMax) return false
         if (inside(polygon, a.lat, a.lon) || inside(polygon, b.lat, b.lon)) return true
         return polygon.rings.any { ring -> segmentIntersectsRing(ring, a, b) }
     }
 
-    private fun segmentIntersectsRing(ring: List<List<Double>>, a: GeoPoint, b: GeoPoint): Boolean {
+    private fun segmentIntersectsRing(
+        ring: List<List<Double>>,
+        a: GeoPoint,
+        b: GeoPoint,
+    ): Boolean {
         for (i in 1 until ring.size) {
             if (segmentsCross(
-                    a.lon, a.lat, b.lon, b.lat,
-                    ring[i - 1][0], ring[i - 1][1], ring[i][0], ring[i][1],
+                    a.lon,
+                    a.lat,
+                    b.lon,
+                    b.lat,
+                    ring[i - 1][0],
+                    ring[i - 1][1],
+                    ring[i][0],
+                    ring[i][1],
                 )
-            ) return true
+            ) {
+                return true
+            }
         }
         return false
     }
 
     /** Standard orientation-based segment intersection, degenerate collinear overlaps count. */
     private fun segmentsCross(
-        ax: Double, ay: Double, bx: Double, by: Double,
-        cx: Double, cy: Double, dx: Double, dy: Double,
+        ax: Double,
+        ay: Double,
+        bx: Double,
+        by: Double,
+        cx: Double,
+        cy: Double,
+        dx: Double,
+        dy: Double,
     ): Boolean {
         val d1 = cross(cx, cy, dx, dy, ax, ay)
         val d2 = cross(cx, cy, dx, dy, bx, by)
@@ -234,18 +301,32 @@ object ProtectedGeometry {
         return false
     }
 
-    private fun cross(ax: Double, ay: Double, bx: Double, by: Double, cx: Double, cy: Double): Double =
-        (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+    private fun cross(
+        ax: Double,
+        ay: Double,
+        bx: Double,
+        by: Double,
+        cx: Double,
+        cy: Double,
+    ): Double = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
 
-    private fun onSegment(ax: Double, ay: Double, bx: Double, by: Double, px: Double, py: Double): Boolean =
-        px in minOf(ax, bx)..maxOf(ax, bx) && py in minOf(ay, by)..maxOf(ay, by)
+    private fun onSegment(
+        ax: Double,
+        ay: Double,
+        bx: Double,
+        by: Double,
+        px: Double,
+        py: Double,
+    ): Boolean = px in minOf(ax, bx)..maxOf(ax, bx) && py in minOf(ay, by)..maxOf(ay, by)
 }
 
 /**
  * Episode watch: fires once per zone while the position stays in contact, resets
  * when the user leaves every zone. Returns the zone just entered, if any.
  */
-class ProtectedWatch(private val polygons: List<ProtectedPolygon>) {
+class ProtectedWatch(
+    private val polygons: List<ProtectedPolygon>,
+) {
     private val alerted = HashSet<ProtectedPolygon>()
 
     fun reset() {
@@ -253,7 +334,10 @@ class ProtectedWatch(private val polygons: List<ProtectedPolygon>) {
     }
 
     /** Returns a zone the position just entered (not alerted before in this episode). */
-    fun onPosition(lat: Double, lon: Double): ZoneHit? {
+    fun onPosition(
+        lat: Double,
+        lon: Double,
+    ): ZoneHit? {
         var contact: ProtectedPolygon? = null
         for (polygon in polygons) {
             if (ProtectedGeometry.inside(polygon, lat, lon)) {
@@ -262,10 +346,11 @@ class ProtectedWatch(private val polygons: List<ProtectedPolygon>) {
             }
         }
         // Outside every zone: the episode ends, a later re-entry may alert again.
-        val zone = contact ?: run {
-            alerted.clear()
-            return null
-        }
+        val zone =
+            contact ?: run {
+                alerted.clear()
+                return null
+            }
         if (zone in alerted) return null
         alerted.add(zone)
         return ZoneHit(ProtectedAreaFile("watch", source = zone.source), zone)
@@ -275,7 +360,10 @@ class ProtectedWatch(private val polygons: List<ProtectedPolygon>) {
      * Checks a planned line against all zones; returns every zone touched (deduped).
      * For long tracks, samples every [sampleEveryNth] point to keep it cheap.
      */
-    fun onRoute(points: List<GeoPoint>, sampleEveryNth: Int = 1): List<ZoneHit> {
+    fun onRoute(
+        points: List<GeoPoint>,
+        sampleEveryNth: Int = 1,
+    ): List<ZoneHit> {
         // Keyed by polygon index: `polygon in hits` would deep-compare all rings
         // (equals/hashCode) on every sampled point of every zone.
         val hits = LinkedHashMap<Int, ZoneHit>()
@@ -284,8 +372,9 @@ class ProtectedWatch(private val polygons: List<ProtectedPolygon>) {
             val prev = points.getOrNull(index - 1)
             for ((pi, polygon) in polygons.withIndex()) {
                 if (pi in hits) continue
-                val touched = ProtectedGeometry.inside(polygon, point.lat, point.lon) ||
-                    (prev != null && ProtectedGeometry.segmentHits(polygon, prev, point))
+                val touched =
+                    ProtectedGeometry.inside(polygon, point.lat, point.lon) ||
+                        (prev != null && ProtectedGeometry.segmentHits(polygon, prev, point))
                 if (touched) hits[pi] = ZoneHit(ProtectedAreaFile("plan", source = polygon.source), polygon)
             }
         }

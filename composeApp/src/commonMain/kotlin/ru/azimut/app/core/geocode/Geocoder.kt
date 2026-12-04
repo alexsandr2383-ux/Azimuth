@@ -4,8 +4,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonPrimitive
 import ru.azimut.app.core.platform.PlatformHttp
 
 /** A place found by an online geocoder. */
@@ -23,11 +21,14 @@ data class PlaceHit(
  * the UI debounces typing and cancels the previous request.
  */
 object Geocoder {
-
     private const val ENDPOINT = "https://nominatim.openstreetmap.org/search"
     private const val USER_AGENT = "Azimuth/0.5.7 (offline navigation; alexsandr23.83@mail.ru)"
 
-    suspend fun search(query: String, lang: String = "ru", limit: Int = 8): List<PlaceHit> {
+    suspend fun search(
+        query: String,
+        lang: String = "ru",
+        limit: Int = 8,
+    ): List<PlaceHit> {
         val q = query.trim()
         if (q.length < 3) return emptyList()
         val url = buildUrl(q, lang, limit)
@@ -37,7 +38,11 @@ object Geocoder {
     }
 
     /** Nominatim search URL with properly encoded query and language preference. */
-    fun buildUrl(query: String, lang: String, limit: Int): String {
+    fun buildUrl(
+        query: String,
+        lang: String,
+        limit: Int,
+    ): String {
         val encoded = encode(query)
         return "$ENDPOINT?format=jsonv2&addressdetails=0&limit=${limit.coerceIn(1, 20)}" +
             "&accept-language=${encode(lang)}&q=$encoded"
@@ -52,29 +57,38 @@ object Geocoder {
             val lon = obj.double("lon") ?: return@mapNotNull null
             val display = obj.str("display_name") ?: obj.str("name") ?: return@mapNotNull null
             val name = obj.str("name")?.takeIf { it.isNotBlank() } ?: display.substringBefore(',')
-            val details = display.removePrefix("$name,").trim().trimStart(',').trim()
+            val details =
+                display
+                    .removePrefix("$name,")
+                    .trim()
+                    .trimStart(',')
+                    .trim()
             PlaceHit(name = name, details = details, lat = lat, lon = lon)
         }
     }
 
-    private fun JsonObject.str(key: String): String? =
-        (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-    private fun JsonObject.double(key: String): Double? =
-        (this[key] as? JsonPrimitive)?.content?.toDoubleOrNull()
+    private fun JsonObject.double(key: String): Double? = (this[key] as? JsonPrimitive)?.content?.toDoubleOrNull()
 
     /** Percent-encoding for query parameters (UTF-8, space as %20). */
-    private fun encode(value: String): String = buildString {
-        value.encodeToByteArray().forEach { byte ->
-            val c = byte.toInt() and 0xFF
-            when {
-                c == 0x20 -> append("%20")
-                c in 0x30..0x39 || c in 0x41..0x5A || c in 0x61..0x7A ||
-                    c == '-'.code || c == '_'.code || c == '.'.code || c == '~'.code -> append(c.toChar())
-                else -> append('%').append(HEX[c shr 4]).append(HEX[c and 0x0F])
+    private fun encode(value: String): String =
+        buildString {
+            value.encodeToByteArray().forEach { byte ->
+                val c = byte.toInt() and 0xFF
+                when {
+                    c == 0x20 -> append("%20")
+                    c in 0x30..0x39 ||
+                        c in 0x41..0x5A ||
+                        c in 0x61..0x7A ||
+                        c == '-'.code ||
+                        c == '_'.code ||
+                        c == '.'.code ||
+                        c == '~'.code -> append(c.toChar())
+                    else -> append('%').append(HEX[c shr 4]).append(HEX[c and 0x0F])
+                }
             }
         }
-    }
 
     private val HEX = "0123456789ABCDEF".toCharArray()
 }

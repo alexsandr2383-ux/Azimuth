@@ -16,7 +16,6 @@ import kotlin.test.assertTrue
  * only checks the decoder against those literals, not against its own arithmetic.
  */
 class ObfReaderTest {
-
     @Test
     fun parsesNamesCoordinatesAndCategory() {
         val result = ObfReader.readPois(campMap())
@@ -37,7 +36,13 @@ class ObfReaderTest {
         assertEquals(43.500005328, second.lat, 1e-4)
         assertEquals(39.999997616, second.lon, 1e-4)
 
-        assertEquals(2, result.waypoints.map { it.id }.distinct().size)
+        assertEquals(
+            2,
+            result.waypoints
+                .map { it.id }
+                .distinct()
+                .size,
+        )
         assertTrue(result.waypoints.all { it.id.startsWith("obf-") })
         assertEquals(mapOf(PoiTypes.CAMP to 2), result.categories)
     }
@@ -55,11 +60,12 @@ class ObfReaderTest {
 
     @Test
     fun topPerCategoryPicksMostProminentByElo() {
-        val map = poisOf(
-            atom(0, 0, name = "Camp 10", elo = 10),
-            atom(0, 0, name = "Camp 30", elo = 30),
-            atom(0, 0, name = "Camp 20", elo = 20),
-        )
+        val map =
+            poisOf(
+                atom(0, 0, name = "Camp 10", elo = 10),
+                atom(0, 0, name = "Camp 30", elo = 30),
+                atom(0, 0, name = "Camp 20", elo = 20),
+            )
 
         val result = ObfReader.readPois(map, topPerCategory = 2)
 
@@ -71,11 +77,12 @@ class ObfReaderTest {
 
     @Test
     fun duplicateNameAndCoordinatesCollapse() {
-        val map = poisOf(
-            atom(0, 0, name = "Дубликат"),
-            atom(0, 0, name = "Дубликат"),
-            atom(0, 0, name = "Другое"),
-        )
+        val map =
+            poisOf(
+                atom(0, 0, name = "Дубликат"),
+                atom(0, 0, name = "Дубликат"),
+                atom(0, 0, name = "Другое"),
+            )
 
         val result = ObfReader.readPois(map)
 
@@ -93,19 +100,21 @@ class ObfReaderTest {
 
     @Test
     fun mapsOsmCategoriesToPoiTypesUsingCategoryBits() {
-        val map = poisOf(
-            atom(0, 0, name = "Camp", categoryId = 0),
-            // cat = cid & 0x7F, sub = cid >> 7: 128 is tourism/viewpoint.
-            atom(0, 0, name = "Viewpoint", categoryId = 128),
-            atom(0, 0, name = "Waterfall", categoryId = 1),
-            atom(0, 0, name = "Spring", categoryId = 129),
-            atom(0, 0, name = "Fuel", categoryId = 2),
-            categories = listOf(
-                "tourism" to listOf("camp_site", "viewpoint"),
-                "natural" to listOf("waterfall", "spring"),
-                "amenity" to listOf("fuel"),
-            ),
-        )
+        val map =
+            poisOf(
+                atom(0, 0, name = "Camp", categoryId = 0),
+                // cat = cid & 0x7F, sub = cid >> 7: 128 is tourism/viewpoint.
+                atom(0, 0, name = "Viewpoint", categoryId = 128),
+                atom(0, 0, name = "Waterfall", categoryId = 1),
+                atom(0, 0, name = "Spring", categoryId = 129),
+                atom(0, 0, name = "Fuel", categoryId = 2),
+                categories =
+                    listOf(
+                        "tourism" to listOf("camp_site", "viewpoint"),
+                        "natural" to listOf("waterfall", "spring"),
+                        "amenity" to listOf("fuel"),
+                    ),
+            )
 
         val result = ObfReader.readPois(map)
 
@@ -126,9 +135,10 @@ class ObfReaderTest {
     @Test
     fun lengthDelimitedAtomsAreAcceptedLikeRealMaps() {
         // Real OsmAnd data stores atoms as protobuf wire type 2, not the fixed framing.
-        val result = ObfReader.readPois(
-            poisOf(atom(0, 0, name = "Wire 2"), atomWire = 2),
-        )
+        val result =
+            ObfReader.readPois(
+                poisOf(atom(0, 0, name = "Wire 2"), atomWire = 2),
+            )
 
         assertEquals("Wire 2", result.waypoints.single().name)
     }
@@ -150,65 +160,78 @@ class ObfReaderTest {
     // ---- synthetic .obf builder ---------------------------------------------
 
     /** Two camp sites: one exact tile point, one in a neighbouring tile with dx/dy = -1. */
-    private fun campMap(): ByteArray = bytes(
-        header(),
-        poiPart(
-            listOf(
-                block(PX_A, PY_A, listOf(atom(0, 0, name = "Camp A"))),
-                block(PX_OFFSET, PY_OFFSET, listOf(atom(-1, -1, name = "Camp B"))),
+    private fun campMap(): ByteArray =
+        bytes(
+            header(),
+            poiPart(
+                listOf(
+                    block(PX_A, PY_A, listOf(atom(0, 0, name = "Camp A"))),
+                    block(PX_OFFSET, PY_OFFSET, listOf(atom(-1, -1, name = "Camp B"))),
+                ),
             ),
-        ),
-    )
+        )
 
     private fun poisOf(
         vararg atoms: ByteArray,
         categories: List<Pair<String, List<String>>> = listOf("tourism" to listOf("camp_site")),
         atomWire: Int = 6,
-    ): ByteArray = bytes(
-        header(),
-        poiPart(listOf(block(PX_A, PY_A, atoms.toList(), atomWire)), categories),
-    )
+    ): ByteArray =
+        bytes(
+            header(),
+            poiPart(listOf(block(PX_A, PY_A, atoms.toList(), atomWire)), categories),
+        )
 
-    private fun header(): ByteArray = bytes(
-        varintField(1, 1),
-        varintField(18, 1_700_000_000),
-        varintField(32, 1),
-        bytesField(33, "obf-reader-test".encodeToByteArray()),
-    )
+    private fun header(): ByteArray =
+        bytes(
+            varintField(1, 1),
+            varintField(18, 1_700_000_000),
+            varintField(32, 1),
+            bytesField(33, "obf-reader-test".encodeToByteArray()),
+        )
 
     private fun poiPart(
         blocks: List<ByteArray>,
         categories: List<Pair<String, List<String>>> = listOf("tourism" to listOf("camp_site")),
-    ): ByteArray = part(
-        8,
+    ): ByteArray =
+        part(
+            8,
+            bytes(
+                categoryFields(categories),
+                subtypeField("name"),
+                *blocks.toTypedArray(),
+            ),
+        )
+
+    private fun categoryFields(categories: List<Pair<String, List<String>>>): ByteArray =
         bytes(
-            categoryFields(categories),
-            subtypeField("name"),
-            *blocks.toTypedArray(),
-        ),
-    )
+            *categories
+                .map { (name, subs) ->
+                    bytesField(
+                        3,
+                        bytes(
+                            bytesField(1, name.encodeToByteArray()),
+                            *subs.map { bytesField(3, it.encodeToByteArray()) }.toTypedArray(),
+                        ),
+                    )
+                }.toTypedArray(),
+        )
 
-    private fun categoryFields(categories: List<Pair<String, List<String>>>): ByteArray = bytes(
-        *categories.map { (name, subs) ->
-            bytesField(
-                3,
-                bytes(
-                    bytesField(1, name.encodeToByteArray()),
-                    *subs.map { bytesField(3, it.encodeToByteArray()) }.toTypedArray(),
-                ),
-            )
-        }.toTypedArray(),
-    )
+    private fun subtypeField(name: String): ByteArray =
+        bytesField(
+            5,
+            bytesField(4, bytesField(1, name.encodeToByteArray())),
+        )
 
-    private fun subtypeField(name: String): ByteArray = bytesField(
-        5,
-        bytesField(4, bytesField(1, name.encodeToByteArray())),
-    )
-
-    private fun block(px: Int, py: Int, atoms: List<ByteArray>, atomWire: Int = 6): ByteArray {
-        val atomFields = atoms.map { payload ->
-            if (atomWire == 6) fixedField(5, payload) else bytesField(5, payload)
-        }
+    private fun block(
+        px: Int,
+        py: Int,
+        atoms: List<ByteArray>,
+        atomWire: Int = 6,
+    ): ByteArray {
+        val atomFields =
+            atoms.map { payload ->
+                if (atomWire == 6) fixedField(5, payload) else bytesField(5, payload)
+            }
         return fixedField(
             9,
             bytes(
@@ -227,26 +250,35 @@ class ObfReaderTest {
         categoryId: Int = 0,
         textCategoryId: Int = 0,
         elo: Int = 0,
-    ): ByteArray = bytes(
-        varintField(2, zigzag(dx)),
-        varintField(3, zigzag(dy)),
-        varintField(4, categoryId),
-        varintField(14, textCategoryId),
-        bytesField(15, name.encodeToByteArray()),
-        varintField(12, elo),
-    )
+    ): ByteArray =
+        bytes(
+            varintField(2, zigzag(dx)),
+            varintField(3, zigzag(dy)),
+            varintField(4, categoryId),
+            varintField(14, textCategoryId),
+            bytesField(15, name.encodeToByteArray()),
+            varintField(12, elo),
+        )
 
-    private fun part(number: Int, payload: ByteArray): ByteArray =
-        bytes(varint(number shl 3 or 6), be32(payload.size), payload)
+    private fun part(
+        number: Int,
+        payload: ByteArray,
+    ): ByteArray = bytes(varint(number shl 3 or 6), be32(payload.size), payload)
 
-    private fun varintField(number: Int, value: Int): ByteArray =
-        bytes(varint(number shl 3), varint(value))
+    private fun varintField(
+        number: Int,
+        value: Int,
+    ): ByteArray = bytes(varint(number shl 3), varint(value))
 
-    private fun bytesField(number: Int, payload: ByteArray): ByteArray =
-        bytes(varint(number shl 3 or 2), varint(payload.size), payload)
+    private fun bytesField(
+        number: Int,
+        payload: ByteArray,
+    ): ByteArray = bytes(varint(number shl 3 or 2), varint(payload.size), payload)
 
-    private fun fixedField(number: Int, payload: ByteArray): ByteArray =
-        bytes(varint(number shl 3 or 6), be32(payload.size), payload)
+    private fun fixedField(
+        number: Int,
+        payload: ByteArray,
+    ): ByteArray = bytes(varint(number shl 3 or 6), be32(payload.size), payload)
 
     private fun varint(value: Int): ByteArray {
         var rest = value
@@ -262,12 +294,13 @@ class ObfReaderTest {
         }
     }
 
-    private fun be32(value: Int): ByteArray = byteArrayOf(
-        (value ushr 24).toByte(),
-        (value ushr 16).toByte(),
-        (value ushr 8).toByte(),
-        value.toByte(),
-    )
+    private fun be32(value: Int): ByteArray =
+        byteArrayOf(
+            (value ushr 24).toByte(),
+            (value ushr 16).toByte(),
+            (value ushr 8).toByte(),
+            value.toByte(),
+        )
 
     private fun bytes(vararg parts: ByteArray): ByteArray {
         val out = ByteArray(parts.sumOf { it.size })

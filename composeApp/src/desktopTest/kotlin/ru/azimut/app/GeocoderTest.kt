@@ -10,8 +10,8 @@ import kotlin.test.assertTrue
  * up a village or a ridge needed another device.
  */
 class GeocoderTest {
-
-    private val nominatimJson = """
+    private val nominatimJson =
+        """
         [
           {
             "place_id": 123,
@@ -32,7 +32,7 @@ class GeocoderTest {
             "display_name": "Без координат"
           }
         ]
-    """.trimIndent()
+        """.trimIndent()
 
     @Test
     fun parsesPlacesAndSkipsBrokenEntries() {

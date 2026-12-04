@@ -29,27 +29,34 @@ data class DemTile(
         private const val VOID_LOW = -32000.0
         private const val VOID_HIGH = 32000.0
 
-        fun isVoid(value: Double): Boolean =
-            value.isNaN() || value <= VOID_LOW || value >= VOID_HIGH
+        fun isVoid(value: Double): Boolean = value.isNaN() || value <= VOID_LOW || value >= VOID_HIGH
     }
 
     val latBottom: Double get() = latTop - (rows - 1) * stepDeg
     val lonRight: Double get() = lonLeft + (cols - 1) * stepDeg
 
-    fun covers(lat: Double, lon: Double): Boolean =
-        lat >= latBottom && lat < latTop && lon >= lonLeft && lon < lonRight
+    fun covers(
+        lat: Double,
+        lon: Double,
+    ): Boolean = lat >= latBottom && lat < latTop && lon >= lonLeft && lon < lonRight
 
     fun contains(tile: String): Boolean = tile == tileName
 
     val tileName: String
         get() = DemIndex.tileLabel(floor(latBottom + 1e-6).toInt(), floor(lonLeft + 1e-6).toInt())
 
-    fun raw(row: Int, col: Int): Double {
+    fun raw(
+        row: Int,
+        col: Int,
+    ): Double {
         if (row !in 0 until rows || col !in 0 until cols) return nodata
         return data[row * cols + col].toDouble()
     }
 
-    fun valid(row: Int, col: Int): Boolean {
+    fun valid(
+        row: Int,
+        col: Int,
+    ): Boolean {
         if (row !in 0 until rows || col !in 0 until cols) return false
         // Exact compare with the declared nodata plus the impossible-height window:
         // a tile that declares -32768 while storing -32767 void cells (or the other
@@ -63,7 +70,10 @@ data class DemTile(
      * or the point falls outside the grid. Plain nearest-neighbour fallback
      * would smear cliffs, so void corners honestly void the sample.
      */
-    fun sample(lat: Double, lon: Double): Double? {
+    fun sample(
+        lat: Double,
+        lon: Double,
+    ): Double? {
         if (!covers(lat, lon)) return null
         val fy = (latTop - lat) / stepDeg
         val fx = (lon - lonLeft) / stepDeg
@@ -91,21 +101,27 @@ object DemIndex {
     /** SW corner of the 1x1-degree tile named like "N47E041"; the tile spans [lat, lat+1) x [lon, lon+1). */
     fun tileBounds(name: String): Pair<Double, Double>? {
         val m = Regex("([NS])(\\d{1,2})([EW])(\\d{1,3})").find(name.trim().uppercase()) ?: return null
-        val (lat, lon) = Pair(
-            (if (m.groupValues[1] == "N") 1 else -1) * m.groupValues[2].toInt(),
-            (if (m.groupValues[3] == "E") 1 else -1) * m.groupValues[4].toInt(),
-        )
+        val (lat, lon) =
+            Pair(
+                (if (m.groupValues[1] == "N") 1 else -1) * m.groupValues[2].toInt(),
+                (if (m.groupValues[3] == "E") 1 else -1) * m.groupValues[4].toInt(),
+            )
         return lat.toDouble() to lon.toDouble()
     }
 
     /** Degrees per cell for the tile size: 1201 -> 1/1200 (SRTM 1"), 3601 -> 1/3600 (SRTM 3"). */
     fun stepForSize(rows: Int): Double = 1.0 / (rows - 1)
 
-    fun tileOf(lat: Double, lon: Double): String =
-        tileLabel(floor(lat).toInt(), floor(lon).toInt())
+    fun tileOf(
+        lat: Double,
+        lon: Double,
+    ): String = tileLabel(floor(lat).toInt(), floor(lon).toInt())
 
     /** Zero-padded SRTM/Copernicus label, e.g. "N47E041", "S12W073". */
-    fun tileLabel(latIdx: Int, lonIdx: Int): String {
+    fun tileLabel(
+        latIdx: Int,
+        lonIdx: Int,
+    ): String {
         val latLabel = if (latIdx >= 0) "N%02d".format(latIdx) else "S%02d".format(-latIdx)
         val lonLabel = if (lonIdx >= 0) "E%03d".format(lonIdx) else "W%03d".format(-lonIdx)
         return "$latLabel$lonLabel"
@@ -113,14 +129,19 @@ object DemIndex {
 }
 
 /** Result of a DEM lookup for one point. */
-data class DemSample(val heightMeters: Double?, val fromTile: String?)
+data class DemSample(
+    val heightMeters: Double?,
+    val fromTile: String?,
+)
 
 /**
  * In-memory DEM provider: imports .hgt/.tif into NavData/dem, indexes them,
  * samples with bilinear interpolation. One tile per 1-degree cell is cached;
  * tiles are dropped when the cache exceeds [maxCached] to bound memory.
  */
-open class DemStore(private val dir: String = "dem") {
+open class DemStore(
+    private val dir: String = "dem",
+) {
     private val cache = HashMap<String, DemTile>()
     private val cacheOrder = ArrayDeque<String>()
 
@@ -141,53 +162,70 @@ open class DemStore(private val dir: String = "dem") {
     fun cachedTileNames(): List<String> = cache.keys.toList()
 
     /** True when a DEM file for the 1-degree tile of this point exists or is cached. */
-    fun hasTileFor(lat: Double, lon: Double): Boolean {
+    fun hasTileFor(
+        lat: Double,
+        lon: Double,
+    ): Boolean {
         val name = DemIndex.tileOf(lat, lon)
         if (cache.containsKey(name)) return true
         val files = PlatformFiles.listFiles(dir)
         return files.any { f -> f.substringBeforeLast('.').uppercase() == name.uppercase() }
     }
 
-    open fun heightAt(lat: Double, lon: Double): Double? = sampleAt(lat, lon).heightMeters
+    open fun heightAt(
+        lat: Double,
+        lon: Double,
+    ): Double? = sampleAt(lat, lon).heightMeters
 
-    fun sampleAt(lat: Double, lon: Double): DemSample {
+    fun sampleAt(
+        lat: Double,
+        lon: Double,
+    ): DemSample {
         lastMiss = false
         val name = DemIndex.tileOf(lat, lon)
-        val tile = tileFor(name, lat, lon) ?: run {
-            lastMiss = true
-            return DemSample(null, null)
-        }
+        val tile =
+            tileFor(name, lat, lon) ?: run {
+                lastMiss = true
+                return DemSample(null, null)
+            }
         return DemSample(tile.sample(lat, lon), name)
     }
 
     /** Height of the tile grid for [name], loading the file on demand. */
-    private fun tileFor(name: String, lat: Double, lon: Double): DemTile? {
+    private fun tileFor(
+        name: String,
+        lat: Double,
+        lon: Double,
+    ): DemTile? {
         cache[name]?.let { if (it.covers(lat, lon)) return it else return null }
         if (name in missing) return null
         val files = PlatformFiles.listFiles(dir)
-        val match = files.firstOrNull { f ->
-            val base = f.substringBeforeLast('.')
-            DemIndex.tileBounds(base)?.let { (lat0, lon0) ->
-                lat >= lat0 && lat < lat0 + 1 && lon >= lon0 && lon < lon0 + 1
-            } == true
-        } ?: run {
-            missing.add(name)
-            return null
-        }
-        val bytes = PlatformFiles.readBytes("$dir/$match") ?: run {
-            missing.add(name)
-            return null
-        }
-        val tile = runCatching {
-            if (match.endsWith(".hgt", ignoreCase = true)) {
-                HgtReader.parse(match, bytes)
-            } else {
-                GeoTiffReader.parse(bytes)
+        val match =
+            files.firstOrNull { f ->
+                val base = f.substringBeforeLast('.')
+                DemIndex.tileBounds(base)?.let { (lat0, lon0) ->
+                    lat >= lat0 && lat < lat0 + 1 && lon >= lon0 && lon < lon0 + 1
+                } == true
+            } ?: run {
+                missing.add(name)
+                return null
             }
-        }.getOrNull() ?: run {
-            missing.add(name)
-            return null
-        }
+        val bytes =
+            PlatformFiles.readBytes("$dir/$match") ?: run {
+                missing.add(name)
+                return null
+            }
+        val tile =
+            runCatching {
+                if (match.endsWith(".hgt", ignoreCase = true)) {
+                    HgtReader.parse(match, bytes)
+                } else {
+                    GeoTiffReader.parse(bytes)
+                }
+            }.getOrNull() ?: run {
+                missing.add(name)
+                return null
+            }
         cache[name] = tile
         cacheOrder.addLast(name)
         while (cacheOrder.size > MAX_CACHED_TILES) {
@@ -203,27 +241,41 @@ open class DemStore(private val dir: String = "dem") {
 }
 
 /** Angle from an observer to the terrain horizon, used by sun-times correction. */
-fun horizonAngleMeters(heightDifference: Double, distanceMeters: Double): Double =
-    kotlin.math.atan2(heightDifference, distanceMeters) * 180.0 / PI
+fun horizonAngleMeters(
+    heightDifference: Double,
+    distanceMeters: Double,
+): Double = kotlin.math.atan2(heightDifference, distanceMeters) * 180.0 / PI
 
 /** Great-circle distance in metres between two lat/lon points (same model as core/model/Geo). */
-fun demDistanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+fun demDistanceMeters(
+    lat1: Double,
+    lon1: Double,
+    lat2: Double,
+    lon2: Double,
+): Double {
     val r = 6_371_000.0
     val dLat = (lat2 - lat1) * PI / 180.0
     val dLon = (lon2 - lon1) * PI / 180.0
-    val h = kotlin.math.sin(dLat / 2).let { it * it } +
-        cos(lat1 * PI / 180) * cos(lat2 * PI / 180) * kotlin.math.sin(dLon / 2).let { it * it }
+    val h =
+        kotlin.math.sin(dLat / 2).let { it * it } +
+            cos(lat1 * PI / 180) * cos(lat2 * PI / 180) * kotlin.math.sin(dLon / 2).let { it * it }
     return 2 * r * kotlin.math.atan2(kotlin.math.sqrt(h), kotlin.math.sqrt(1.0 - h))
 }
 
 /** Local compass bearing from point 1 to point 2, degrees clockwise from north. */
-fun demBearingDegrees(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+fun demBearingDegrees(
+    lat1: Double,
+    lon1: Double,
+    lat2: Double,
+    lon2: Double,
+): Double {
     val latRad1 = lat1 * PI / 180
     val latRad2 = lat2 * PI / 180
     val dLon = (lon2 - lon1) * PI / 180
     val y = kotlin.math.sin(dLon) * cos(latRad2)
-    val x = cos(latRad1) * kotlin.math.sin(latRad2) -
-        kotlin.math.sin(latRad1) * cos(latRad2) * cos(dLon)
+    val x =
+        cos(latRad1) * kotlin.math.sin(latRad2) -
+            kotlin.math.sin(latRad1) * cos(latRad2) * cos(dLon)
     return ((kotlin.math.atan2(y, x) * 180 / PI) + 360.0) % 360.0
 }
 

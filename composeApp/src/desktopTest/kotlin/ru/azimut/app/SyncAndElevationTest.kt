@@ -5,7 +5,6 @@ import ru.azimut.app.core.model.TrackPoint
 import ru.azimut.app.core.dem.DemTile
 import ru.azimut.app.core.dem.DemStore
 import ru.azimut.app.core.dem.TrackElevation
-import ru.azimut.app.core.model.Track
 import ru.azimut.app.core.sync.SyncEngine
 import ru.azimut.app.core.sync.SyncEntry
 import ru.azimut.app.core.sync.SyncManifest
@@ -16,25 +15,26 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class SyncAndElevationTest {
-
     @Test
     fun syncPlanNewerWinsAndConflicts() {
-        val local = SyncManifest(
+        val local =
+            SyncManifest(
+                listOf(
+                    SyncEntry("a.txt", 10, 2000), // newer locally
+                    SyncEntry("b.txt", 10, 1000), // newer remotely
+                    SyncEntry("c.txt", 10, 1500), // same time, different size -> conflict
+                    SyncEntry("d.txt", 10, 1500), // same time, same size -> nothing
+                    SyncEntry("new-local.txt", 5, 900), // only local
+                ),
+            )
+        val remote =
             listOf(
-                SyncEntry("a.txt", 10, 2000), // newer locally
-                SyncEntry("b.txt", 10, 1000), // newer remotely
-                SyncEntry("c.txt", 10, 1500), // same time, different size -> conflict
-                SyncEntry("d.txt", 10, 1500), // same time, same size -> nothing
-                SyncEntry("new-local.txt", 5, 900), // only local
-            ),
-        )
-        val remote = listOf(
-            SyncEntry("a.txt", 10, 1000),
-            SyncEntry("b.txt", 10, 2000),
-            SyncEntry("c.txt", 99, 1500),
-            SyncEntry("d.txt", 10, 1500),
-            SyncEntry("new-remote.txt", 7, 800),
-        )
+                SyncEntry("a.txt", 10, 1000),
+                SyncEntry("b.txt", 10, 2000),
+                SyncEntry("c.txt", 99, 1500),
+                SyncEntry("d.txt", 10, 1500),
+                SyncEntry("new-remote.txt", 7, 800),
+            )
         val plan = SyncEngine.plan(local, remote)
         assertEquals(listOf("a.txt", "new-local.txt"), plan.upload)
         assertEquals(listOf("b.txt", "new-remote.txt"), plan.download)
@@ -44,13 +44,14 @@ class SyncAndElevationTest {
 
     @Test
     fun syncManifestExcludesBackups() {
-        val local = SyncManifest(
-            listOf(
-                SyncEntry("tracks/x.gpx", 10, 1000),
-                SyncEntry("backups/azimut-backup.zip", 10, 1000),
-                SyncEntry("settings.json.tmp", 10, 1000),
-            ),
-        )
+        val local =
+            SyncManifest(
+                listOf(
+                    SyncEntry("tracks/x.gpx", 10, 1000),
+                    SyncEntry("backups/azimut-backup.zip", 10, 1000),
+                    SyncEntry("settings.json.tmp", 10, 1000),
+                ),
+            )
         val plan = SyncEngine.plan(local, emptyList())
         // backups/ and *.tmp are never synced; no file is ever deleted remotely.
         assertEquals(listOf("tracks/x.gpx"), plan.upload)
@@ -59,13 +60,21 @@ class SyncAndElevationTest {
     private fun flatDem(height: Double): DemStore {
         val rows = 901
         val cols = 901
-        val tile = DemTile(
-            latTop = 56.0, lonLeft = 38.0, stepDeg = 1.0 / 900.0, rows = rows, cols = cols,
-            nodata = -32768.0,
-            data = ShortArray(rows * cols) { height.toInt().toShort() },
-        )
+        val tile =
+            DemTile(
+                latTop = 56.0,
+                lonLeft = 38.0,
+                stepDeg = 1.0 / 900.0,
+                rows = rows,
+                cols = cols,
+                nodata = -32768.0,
+                data = ShortArray(rows * cols) { height.toInt().toShort() },
+            )
         return object : DemStore() {
-            override fun heightAt(lat: Double, lon: Double): Double? = tile.sample(lat, lon)
+            override fun heightAt(
+                lat: Double,
+                lon: Double,
+            ): Double? = tile.sample(lat, lon)
         }
     }
 
@@ -105,15 +114,18 @@ class SyncAndElevationTest {
     @Test
     fun trackImportDetectsFormats() {
         assertEquals(
-            ru.azimut.app.core.import.TrackImport.detect("a.gpx", "<gpx></gpx>"),
+            ru.azimut.app.core.import.TrackImport
+                .detect("a.gpx", "<gpx></gpx>"),
             ru.azimut.app.core.import.TrackImport.Kind.GPX,
         )
         assertEquals(
-            ru.azimut.app.core.import.TrackImport.detect("b.kml", "<kml><Document/></kml>"),
+            ru.azimut.app.core.import.TrackImport
+                .detect("b.kml", "<kml><Document/></kml>"),
             ru.azimut.app.core.import.TrackImport.Kind.KML,
         )
         assertEquals(
-            ru.azimut.app.core.import.TrackImport.detect("c.tcx", "<TrainingCenterDatabase/>"),
+            ru.azimut.app.core.import.TrackImport
+                .detect("c.tcx", "<TrainingCenterDatabase/>"),
             ru.azimut.app.core.import.TrackImport.Kind.TCX,
         )
         assertEquals(
@@ -127,14 +139,15 @@ class SyncAndElevationTest {
 
     @Test
     fun kmlTrackImport() {
-        val kml = """
-        <kml xmlns="http://www.opengis.net/kml/2.2"><Document>
-          <Placemark><name>Line</name>
-            <LineString><coordinates>37.0,55.0,100 37.01,55.01,110</coordinates></LineString>
-          </Placemark>
-          <Placemark><name>Pin</name><Point><coordinates>37.02,55.02</coordinates></Point></Placemark>
-        </Document></kml>
-        """.trimIndent()
+        val kml =
+            """
+            <kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+              <Placemark><name>Line</name>
+                <LineString><coordinates>37.0,55.0,100 37.01,55.01,110</coordinates></LineString>
+              </Placemark>
+              <Placemark><name>Pin</name><Point><coordinates>37.02,55.02</coordinates></Point></Placemark>
+            </Document></kml>
+            """.trimIndent()
         val parsed = TrackImport.parse("route.kml", kml, "enduro")
         assertEquals(1, parsed.tracks.size)
         assertEquals(2, parsed.tracks[0].points.size)

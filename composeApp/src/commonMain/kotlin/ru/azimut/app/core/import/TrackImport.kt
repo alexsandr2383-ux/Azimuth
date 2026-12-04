@@ -11,10 +11,6 @@ import ru.azimut.app.core.model.Waypoint
 import ru.azimut.app.core.model.distanceMeters
 import ru.azimut.app.core.protected.ProtectedAreas
 import ru.azimut.app.core.protected.ProtectedImportResult
-import kotlin.math.PI
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * Unified multi-format track import: GPX, KML, KMZ (unzipped by the caller),
@@ -24,7 +20,10 @@ object TrackImport {
     enum class Kind { GPX, KML, KMZ, GEOJSON, TCX, OOPT_GEOJSON, UNKNOWN }
 
     /** Detects the format from extension first, then content. */
-    fun detect(fileName: String, content: String): Kind {
+    fun detect(
+        fileName: String,
+        content: String,
+    ): Kind {
         val lower = fileName.lowercase().substringAfterLast('/')
         return when {
             lower.endsWith(".gpx") -> Kind.GPX
@@ -32,9 +31,11 @@ object TrackImport {
             lower.endsWith(".kmz") -> Kind.KMZ
             lower.endsWith(".tcx") -> Kind.TCX
             lower.endsWith(".geojson") || lower.endsWith(".json") -> {
-                if (content.contains("\"LineString\"") || content.contains("\"Track\"") ||
+                if (content.contains("\"LineString\"") ||
+                    content.contains("\"Track\"") ||
                     content.contains("\"MultiLineString\"") ||
-                    content.contains("\"Polygon\"") || content.contains("\"MultiPolygon\"")
+                    content.contains("\"Polygon\"") ||
+                    content.contains("\"MultiPolygon\"")
                 ) {
                     if (content.contains("\"Polygon\"") || content.contains("\"MultiPolygon\"")) {
                         Kind.OOPT_GEOJSON
@@ -52,24 +53,34 @@ object TrackImport {
         }
     }
 
-    data class Parsed(val outcome: GpxImportOutcome, val tracks: List<Track>, val waypoints: List<Waypoint>)
+    data class Parsed(
+        val outcome: GpxImportOutcome,
+        val tracks: List<Track>,
+        val waypoints: List<Waypoint>,
+    )
 
     fun parse(
         fileName: String,
         content: String,
         fallbackProfile: String,
         lang: String = "ru",
-    ): Parsed = when (detect(fileName, content)) {
-        Kind.GPX -> GpxImporter.parse(fileName, content, fallbackProfile, lang).let {
-            Parsed(it.outcome, it.tracks, it.waypoints)
+    ): Parsed =
+        when (detect(fileName, content)) {
+            Kind.GPX ->
+                GpxImporter.parse(fileName, content, fallbackProfile, lang).let {
+                    Parsed(it.outcome, it.tracks, it.waypoints)
+                }
+            Kind.KML -> parseKml(fileName, content, fallbackProfile)
+            Kind.TCX -> parseTcx(fileName, content, fallbackProfile)
+            Kind.GEOJSON -> parseGeoJsonTracks(fileName, content, fallbackProfile)
+            Kind.KMZ, Kind.OOPT_GEOJSON, Kind.UNKNOWN -> Parsed(GpxImportOutcome(failed = true), emptyList(), emptyList())
         }
-        Kind.KML -> parseKml(fileName, content, fallbackProfile)
-        Kind.TCX -> parseTcx(fileName, content, fallbackProfile)
-        Kind.GEOJSON -> parseGeoJsonTracks(fileName, content, fallbackProfile)
-        Kind.KMZ, Kind.OOPT_GEOJSON, Kind.UNKNOWN -> Parsed(GpxImportOutcome(failed = true), emptyList(), emptyList())
-    }
 
-    private fun parseKml(fileName: String, xml: String, fallbackProfile: String): Parsed {
+    private fun parseKml(
+        fileName: String,
+        xml: String,
+        fallbackProfile: String,
+    ): Parsed {
         val reader = XmlPullReader(xml.removePrefix("\uFEFF"))
         val stack = ArrayList<String>()
         val tracks = mutableListOf<List<KmlPt>>()
@@ -101,9 +112,10 @@ object TrackImport {
                 XmlEvent.TEXT -> text.append(token.text)
                 XmlEvent.END -> {
                     val value = text.toString().trim()
-                    val owner = stack.asReversed().firstOrNull {
-                        it == "LineString" || it == "Track" || it == "Placemark" || it == "Point"
-                    }
+                    val owner =
+                        stack.asReversed().firstOrNull {
+                            it == "LineString" || it == "Track" || it == "Placemark" || it == "Point"
+                        }
                     when {
                         token.name == "coordinates" && owner == "LineString" -> lineCoords?.append(value)
                         token.name == "coordinates" && owner == "Point" -> placeCoords = value
@@ -135,27 +147,31 @@ object TrackImport {
         }
 
         val sourceId = "kml-${Clock.System.now().toEpochMilliseconds()}"
-        val parsedTracks = tracks.mapIndexed { index, pts ->
-            trackFromPoints(pts, "${fileName.substringBeforeLast('.')}-${index + 1}", sourceId, index, fallbackProfile)
-        }.filterNotNull()
-        val waypoints = places.mapIndexed { index, place ->
-            Waypoint(
-                id = "kmlw-$sourceId-$index",
-                name = place.name,
-                description = place.description,
-                lat = place.lat,
-                lon = place.lon,
-                altitude = place.altitude,
-                createdAt = Clock.System.now().toEpochMilliseconds(),
-                kind = "imported",
-                isPoi = true,
+        val parsedTracks =
+            tracks
+                .mapIndexed { index, pts ->
+                    trackFromPoints(pts, "${fileName.substringBeforeLast('.')}-${index + 1}", sourceId, index, fallbackProfile)
+                }.filterNotNull()
+        val waypoints =
+            places.mapIndexed { index, place ->
+                Waypoint(
+                    id = "kmlw-$sourceId-$index",
+                    name = place.name,
+                    description = place.description,
+                    lat = place.lat,
+                    lon = place.lon,
+                    altitude = place.altitude,
+                    createdAt = Clock.System.now().toEpochMilliseconds(),
+                    kind = "imported",
+                    isPoi = true,
+                )
+            }
+        val outcome =
+            GpxImportOutcome(
+                tracks = parsedTracks.size,
+                waypoints = waypoints.size,
+                empty = parsedTracks.isEmpty() && waypoints.isEmpty(),
             )
-        }
-        val outcome = GpxImportOutcome(
-            tracks = parsedTracks.size,
-            waypoints = waypoints.size,
-            empty = parsedTracks.isEmpty() && waypoints.isEmpty(),
-        )
         return Parsed(outcome, parsedTracks, waypoints)
     }
 
@@ -170,10 +186,13 @@ object TrackImport {
         val points = pts.map { TrackPoint(lat = it.lat, lon = it.lon, altitude = it.altitude, timeMillis = 0L) }
         var distance = 0.0
         for (i in 1 until points.size) {
-            distance += distanceMeters(
-                ru.azimut.app.core.model.GeoPoint(points[i - 1].lat, points[i - 1].lon),
-                ru.azimut.app.core.model.GeoPoint(points[i].lat, points[i].lon),
-            )
+            distance +=
+                distanceMeters(
+                    ru.azimut.app.core.model
+                        .GeoPoint(points[i - 1].lat, points[i - 1].lon),
+                    ru.azimut.app.core.model
+                        .GeoPoint(points[i].lat, points[i].lon),
+                )
         }
         return Track(
             id = "$sourceId-$index",
@@ -185,8 +204,19 @@ object TrackImport {
         )
     }
 
-    private class KmlPt(val lat: Double, val lon: Double, val altitude: Double?)
-    private class KmlPlace(val name: String, val description: String, val lat: Double, val lon: Double, val altitude: Double?)
+    private class KmlPt(
+        val lat: Double,
+        val lon: Double,
+        val altitude: Double?,
+    )
+
+    private class KmlPlace(
+        val name: String,
+        val description: String,
+        val lat: Double,
+        val lon: Double,
+        val altitude: Double?,
+    )
 
     private fun parseCoordTriple(raw: String): KmlPt? {
         val parts = raw.trim().split(Regex("\\s+"), limit = 3)
@@ -196,17 +226,23 @@ object TrackImport {
         return KmlPt(lat, lon, parts.getOrNull(2)?.toDoubleOrNull())
     }
 
-    private fun parseCoords(raw: String): List<KmlPt> = raw.trim()
-        .split(Regex("\\s+"))
-        .mapNotNull { triple ->
-            val parts = triple.split(',')
-            if (parts.size < 2) return@mapNotNull null
-            val lon = parts[0].toDoubleOrNull() ?: return@mapNotNull null
-            val lat = parts[1].toDoubleOrNull() ?: return@mapNotNull null
-            KmlPt(lat, lon, parts.getOrNull(2)?.toDoubleOrNull())
-        }
+    private fun parseCoords(raw: String): List<KmlPt> =
+        raw
+            .trim()
+            .split(Regex("\\s+"))
+            .mapNotNull { triple ->
+                val parts = triple.split(',')
+                if (parts.size < 2) return@mapNotNull null
+                val lon = parts[0].toDoubleOrNull() ?: return@mapNotNull null
+                val lat = parts[1].toDoubleOrNull() ?: return@mapNotNull null
+                KmlPt(lat, lon, parts.getOrNull(2)?.toDoubleOrNull())
+            }
 
-    private fun parseTcx(fileName: String, xml: String, fallbackProfile: String): Parsed {
+    private fun parseTcx(
+        fileName: String,
+        xml: String,
+        fallbackProfile: String,
+    ): Parsed {
         val reader = XmlPullReader(xml.removePrefix("\uFEFF"))
         val stack = ArrayList<String>()
         val tracks = mutableListOf<Track>()
@@ -262,7 +298,7 @@ object TrackImport {
                                         lon = pointLon,
                                         altitude = altitude,
                                         timeMillis = timeMillis,
-                                    )
+                                    ),
                                 )
                             }
                         }
@@ -270,21 +306,25 @@ object TrackImport {
                             if (points.size >= 2) {
                                 var distance = 0.0
                                 for (i in 1 until points.size) {
-                                    distance += distanceMeters(
-                                        ru.azimut.app.core.model.GeoPoint(points[i - 1].lat, points[i - 1].lon),
-                                        ru.azimut.app.core.model.GeoPoint(points[i].lat, points[i].lon),
-                                    )
+                                    distance +=
+                                        distanceMeters(
+                                            ru.azimut.app.core.model
+                                                .GeoPoint(points[i - 1].lat, points[i - 1].lon),
+                                            ru.azimut.app.core.model
+                                                .GeoPoint(points[i].lat, points[i].lon),
+                                        )
                                 }
                                 tracks.add(
                                     Track(
                                         id = "$sourceId-${tracks.size}",
                                         name = "${fileName.substringBeforeLast('.')} ${tracks.size + 1}",
                                         profile = normalizeSport(sport ?: fallbackProfile, fallbackProfile),
-                                        startedAt = points.firstOrNull { it.timeMillis > 0 }?.timeMillis
-                                            ?: Clock.System.now().toEpochMilliseconds(),
+                                        startedAt =
+                                            points.firstOrNull { it.timeMillis > 0 }?.timeMillis
+                                                ?: Clock.System.now().toEpochMilliseconds(),
                                         points = points.toList(),
                                         distanceMeters = distance,
-                                    )
+                                    ),
                                 )
                             }
                         }
@@ -298,26 +338,45 @@ object TrackImport {
         return Parsed(outcome, tracks, emptyList())
     }
 
-    private fun parseIso(raw: String): Long = runCatching {
-        kotlinx.datetime.Instant.parse(raw.trim()).toEpochMilliseconds()
-    }.getOrDefault(0L)
+    private fun parseIso(raw: String): Long =
+        runCatching {
+            kotlinx.datetime.Instant
+                .parse(raw.trim())
+                .toEpochMilliseconds()
+        }.getOrDefault(0L)
 
-    private fun normalizeSport(sport: String, fallback: String): String = when {
-        sport.contains("hiking", true) || sport.contains("walk", true) -> "foot"
-        sport.contains("biking", true) || sport.contains("cycl", true) -> "bike"
-        sport.contains("run", true) -> "foot"
-        sport.contains("motor", true) -> "motorcycle"
-        else -> fallback
-    }
+    private fun normalizeSport(
+        sport: String,
+        fallback: String,
+    ): String =
+        when {
+            sport.contains("hiking", true) || sport.contains("walk", true) -> "foot"
+            sport.contains("biking", true) || sport.contains("cycl", true) -> "bike"
+            sport.contains("run", true) -> "foot"
+            sport.contains("motor", true) -> "motorcycle"
+            else -> fallback
+        }
 
     // ---- GeoJSON LineStrings (tracks/routes) ----
 
-    private fun parseGeoJsonTracks(fileName: String, geoJson: String, fallbackProfile: String): Parsed {
+    private fun parseGeoJsonTracks(
+        fileName: String,
+        geoJson: String,
+        fallbackProfile: String,
+    ): Parsed {
         val sourceId = "gj-${Clock.System.now().toEpochMilliseconds()}"
-        val root = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(geoJson) }.getOrNull()
-            ?: return Parsed(GpxImportOutcome(failed = true), emptyList(), emptyList())
+        val root =
+            runCatching {
+                kotlinx.serialization.json.Json
+                    .parseToJsonElement(geoJson)
+            }.getOrNull()
+                ?: return Parsed(GpxImportOutcome(failed = true), emptyList(), emptyList())
         val lines = mutableListOf<Triple<List<List<Double>>, String, Int>>() // coords, name, index
-        fun collectLineString(coords: kotlinx.serialization.json.JsonArray, name: String): Boolean {
+
+        fun collectLineString(
+            coords: kotlinx.serialization.json.JsonArray,
+            name: String,
+        ): Boolean {
             val pts = mutableListOf<List<Double>>()
             for (p in coords) {
                 val arr = (p as? kotlinx.serialization.json.JsonArray) ?: return false
@@ -335,56 +394,68 @@ object TrackImport {
 
         val obj = root as? kotlinx.serialization.json.JsonObject
         when (obj?.get("type")?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }) {
-            "FeatureCollection" -> (obj["features"] as? kotlinx.serialization.json.JsonArray)?.forEach { f ->
-                val fo = f as? kotlinx.serialization.json.JsonObject ?: return@forEach
-                val geom = fo["geometry"] as? kotlinx.serialization.json.JsonObject ?: return@forEach
-                val name = (fo["properties"] as? kotlinx.serialization.json.JsonObject)
-                    ?.get("name")?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
-                    ?: fileName.substringBeforeLast('.')
-                when ((geom["type"] as? kotlinx.serialization.json.JsonPrimitive)?.content) {
-                    "LineString" -> (geom["coordinates"] as? kotlinx.serialization.json.JsonArray)?.let {
-                        collectLineString(it, name)
-                    }
-                    "MultiLineString" -> (geom["coordinates"] as? kotlinx.serialization.json.JsonArray)?.forEach {
-                        (it as? kotlinx.serialization.json.JsonArray)?.let { line -> collectLineString(line, name) }
+            "FeatureCollection" ->
+                (obj["features"] as? kotlinx.serialization.json.JsonArray)?.forEach { f ->
+                    val fo = f as? kotlinx.serialization.json.JsonObject ?: return@forEach
+                    val geom = fo["geometry"] as? kotlinx.serialization.json.JsonObject ?: return@forEach
+                    val name =
+                        (fo["properties"] as? kotlinx.serialization.json.JsonObject)
+                            ?.get("name")
+                            ?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+                            ?: fileName.substringBeforeLast('.')
+                    when ((geom["type"] as? kotlinx.serialization.json.JsonPrimitive)?.content) {
+                        "LineString" ->
+                            (geom["coordinates"] as? kotlinx.serialization.json.JsonArray)?.let {
+                                collectLineString(it, name)
+                            }
+                        "MultiLineString" ->
+                            (geom["coordinates"] as? kotlinx.serialization.json.JsonArray)?.forEach {
+                                (it as? kotlinx.serialization.json.JsonArray)?.let { line -> collectLineString(line, name) }
+                            }
                     }
                 }
-            }
-            "LineString" -> (obj["coordinates"] as? kotlinx.serialization.json.JsonArray)?.let {
-                collectLineString(it, fileName.substringBeforeLast('.'))
-            }
+            "LineString" ->
+                (obj["coordinates"] as? kotlinx.serialization.json.JsonArray)?.let {
+                    collectLineString(it, fileName.substringBeforeLast('.'))
+                }
         }
 
-        val tracks = lines.mapNotNull { (coords, name, index) ->
-            val pts = coords.mapNotNull { c ->
-                val alt = if (c.size > 2 && !c[2].isNaN()) c[2] else null
-                TrackPoint(lat = c[1], lon = c[0], altitude = alt, timeMillis = 0L)
-            }
-            if (pts.size < 2) return@mapNotNull null
-            var distance = 0.0
-            for (i in 1 until pts.size) {
-                distance += distanceMeters(
-                    ru.azimut.app.core.model.GeoPoint(pts[i - 1].lat, pts[i - 1].lon),
-                    ru.azimut.app.core.model.GeoPoint(pts[i].lat, pts[i].lon),
+        val tracks =
+            lines.mapNotNull { (coords, name, index) ->
+                val pts =
+                    coords.mapNotNull { c ->
+                        val alt = if (c.size > 2 && !c[2].isNaN()) c[2] else null
+                        TrackPoint(lat = c[1], lon = c[0], altitude = alt, timeMillis = 0L)
+                    }
+                if (pts.size < 2) return@mapNotNull null
+                var distance = 0.0
+                for (i in 1 until pts.size) {
+                    distance +=
+                        distanceMeters(
+                            ru.azimut.app.core.model
+                                .GeoPoint(pts[i - 1].lat, pts[i - 1].lon),
+                            ru.azimut.app.core.model
+                                .GeoPoint(pts[i].lat, pts[i].lon),
+                        )
+                }
+                Track(
+                    id = "$sourceId-$index",
+                    name = name,
+                    profile = fallbackProfile,
+                    startedAt = Clock.System.now().toEpochMilliseconds(),
+                    points = pts,
+                    distanceMeters = distance,
                 )
             }
-            Track(
-                id = "$sourceId-$index",
-                name = name,
-                profile = fallbackProfile,
-                startedAt = Clock.System.now().toEpochMilliseconds(),
-                points = pts,
-                distanceMeters = distance,
-            )
-        }
         val outcome = GpxImportOutcome(tracks = tracks.size, empty = tracks.isEmpty())
         return Parsed(outcome, tracks, emptyList())
     }
 
-    private fun kotlinx.serialization.json.JsonElement.doubleOrNull(): Double? =
-        (this as? kotlinx.serialization.json.JsonPrimitive)?.let { runCatching { it.content.toDoubleOrNull() }.getOrNull() }
+    private fun kotlinx.serialization.json.JsonElement.doubleOrNull(): Double? = (this as? kotlinx.serialization.json.JsonPrimitive)?.let { runCatching { it.content.toDoubleOrNull() }.getOrNull() }
 
     /** OOPT GeoJSON goes to the protected layer instead of tracks. */
-    fun importOopt(fileName: String, geoJson: String): ProtectedImportResult =
-        ProtectedAreas.import(fileName, geoJson, sourceLabel = fileName.substringBeforeLast('.'))
+    fun importOopt(
+        fileName: String,
+        geoJson: String,
+    ): ProtectedImportResult = ProtectedAreas.import(fileName, geoJson, sourceLabel = fileName.substringBeforeLast('.'))
 }

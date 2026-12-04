@@ -9,10 +9,8 @@ import ru.azimut.app.core.fuel.fuelRange
 import ru.azimut.app.core.model.GeoPoint
 
 class FuelRangeTest {
-
     /** East–west line at 47°N; 0.01° of longitude ≈ 0.759 km. */
-    private fun geoLine(steps: Int): List<GeoPoint> =
-        (0..steps).map { GeoPoint(47.0, 41.0 + it * 0.01) }
+    private fun geoLine(steps: Int): List<GeoPoint> = (0..steps).map { GeoPoint(47.0, 41.0 + it * 0.01) }
 
     @Test
     fun rangeAndCutsOnLongRoute() {

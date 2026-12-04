@@ -1,4 +1,4 @@
-﻿# Азимут / Azimuth — документация разработчика (v0.6.1)
+# Азимут / Azimuth — документация разработчика (v0.6.1)
 
 Всё, что нужно для продолжения работы. Пользовательская инструкция — `INSTRUKCIYA.md` (обновляется вместе с кодом).
 
@@ -13,6 +13,7 @@
 .\gradlew.bat createDistributable                               # Desktop: composeApp\build\compose\binaries\main\app\Azimuth\Azimuth.exe
 .\gradlew.bat packageExe packageMsi                             # установщики (WiX Gradle скачивает сам)
 .\gradlew.bat desktopTest                                       # unit-тесты (177)
+.\gradlew.bat ktlintCheck detekt                                 # стиль и статический анализ
 ```
 
 **ВАЖНО: тесты запускать с ASCII-хомом Gradle** — с кириллическим `C:\Users\Александр\.gradle` воркер тестов падает
@@ -35,6 +36,12 @@ pandoc INSTRUKCIYA.md -o INSTRUKCIYA.docx --from gfm --toc --toc-depth=2
 powershell: Word COM → SaveAs(..., 17)   # xelatex/pandoc-pdf на машине нет
 ```
 Ярлык на рабочем столе (`Azimut.lnk`) указывает на exe из `composeApp\build\compose\binaries\main\app\Azimuth\`.
+
+## Стиль и статический анализ
+
+- ktlint (плагин 12.3.0, движок **1.5.0** — версия задана явно: дефолтный 1.0.1 не парсит Kotlin 2.1) + .editorconfig; форматирование — `.gradlew.bat :composeApp:ktlintFormat`. Отключены: line length, import-ordering, value-argument/parameter-comment, discouraged-comment-location (+ зависимый if-else-wrapping), function/property-naming (Compose-имена).
+- detekt 1.23.7, конфиг `config/detekt.yml`: правила сложности выключены до разбора `MapScreen`; включены potential-bugs/performance/style (без MaxLineLength/MagicNumber).
+- Перед коммитом: `ktlintCheck detekt desktopTest`.
 
 ## Версионирование (менять всегда вместе)
 1. `composeApp/build.gradle.kts` — `versionCode` / `versionName`

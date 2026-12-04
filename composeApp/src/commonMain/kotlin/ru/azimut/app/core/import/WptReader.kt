@@ -11,10 +11,12 @@ import ru.azimut.app.core.platform.PlatformText
  * Description may contain commas, so the tail is re-joined; altitude -777 means "none".
  */
 object WptReader {
-
     private const val NO_ALTITUDE = -777.0
 
-    fun parse(bytes: ByteArray, source: String = ""): List<Waypoint> {
+    fun parse(
+        bytes: ByteArray,
+        source: String = "",
+    ): List<Waypoint> {
         val text = PlatformText.decodeCp1251(bytes)
         val now = System.currentTimeMillis()
         val result = mutableListOf<Waypoint>()
@@ -29,8 +31,12 @@ object WptReader {
             if (lat !in -90.0..90.0 || lon !in -180.0..180.0) continue
             val name = parts[1].trim().ifBlank { "Точка ${index + 1}" }
             val description = descriptionOf(parts)
-            val altitude = parts.getOrNull(14)?.trim()?.toDoubleOrNull()
-                ?.takeIf { it > NO_ALTITUDE && it in -500.0..9000.0 }
+            val altitude =
+                parts
+                    .getOrNull(14)
+                    ?.trim()
+                    ?.toDoubleOrNull()
+                    ?.takeIf { it > NO_ALTITUDE && it in -500.0..9000.0 }
             // geocaching.su writes Ozi symbols 117 (available) and 118 (found) for caches.
             val symbol = parts.getOrNull(5)?.trim()
             val category = if (symbol == "117" || symbol == "118") PoiTypes.CACHE else PoiTypes.OTHER

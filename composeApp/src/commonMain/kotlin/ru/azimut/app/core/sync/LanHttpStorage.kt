@@ -4,18 +4,23 @@ import kotlinx.serialization.json.Json
 import ru.azimut.app.core.platform.PlatformHttp
 
 /** Percent-encodes a path component for query strings (UTF-8). */
-fun encodePath(path: String): String = buildString {
-    path.toByteArray(Charsets.UTF_8).forEach { b ->
-        val v = b.toInt() and 0xFF
-        if (v in '0'.code..'9'.code || v in 'A'.code..'Z'.code || v in 'a'.code..'z'.code ||
-            v == '-'.code || v == '_'.code || v == '.'.code
-        ) {
-            append(v.toChar())
-        } else {
-            append("%%%02X".format(v))
+fun encodePath(path: String): String =
+    buildString {
+        path.toByteArray(Charsets.UTF_8).forEach { b ->
+            val v = b.toInt() and 0xFF
+            if (v in '0'.code..'9'.code ||
+                v in 'A'.code..'Z'.code ||
+                v in 'a'.code..'z'.code ||
+                v == '-'.code ||
+                v == '_'.code ||
+                v == '.'.code
+            ) {
+                append(v.toChar())
+            } else {
+                append("%%%02X".format(v))
+            }
         }
     }
-}
 
 /**
  * Client for the desktop LAN sync server (Settings → Sync → "LAN server").
@@ -44,14 +49,18 @@ class LanHttpStorage(
         return resp.body
     }
 
-    override suspend fun write(relativePath: String, bytes: ByteArray): Boolean {
+    override suspend fun write(
+        relativePath: String,
+        bytes: ByteArray,
+    ): Boolean {
         val path = guard(relativePath) ?: return false
-        val resp = PlatformHttp.request(
-            "PUT",
-            "$root/file?path=${encodePath(path)}",
-            headers(),
-            bytes,
-        )
+        val resp =
+            PlatformHttp.request(
+                "PUT",
+                "$root/file?path=${encodePath(path)}",
+                headers(),
+                bytes,
+            )
         return resp != null && resp.status == 200
     }
 

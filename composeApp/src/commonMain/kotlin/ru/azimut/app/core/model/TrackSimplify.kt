@@ -1,6 +1,5 @@
 package ru.azimut.app.core.model
 
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sqrt
 
@@ -30,11 +29,15 @@ fun <T> simplifyPoints(
         var maxDist = 0.0
         var maxIdx = -1
         for (i in start + 1 until end) {
-            val d = pointSegmentDistanceMeters(
-                lat(points[i]), lon(points[i]),
-                lat(points[start]), lon(points[start]),
-                lat(points[end]), lon(points[end]),
-            )
+            val d =
+                pointSegmentDistanceMeters(
+                    lat(points[i]),
+                    lon(points[i]),
+                    lat(points[start]),
+                    lon(points[start]),
+                    lat(points[end]),
+                    lon(points[end]),
+                )
             if (d > maxDist) {
                 maxDist = d
                 maxIdx = i
@@ -50,7 +53,10 @@ fun <T> simplifyPoints(
 }
 
 /** Simplification of a recorded track (TrackPoint keeps its timestamp). */
-fun simplifyTrack(points: List<TrackPoint>, epsilonMeters: Double = 1.5): List<TrackPoint> {
+fun simplifyTrack(
+    points: List<TrackPoint>,
+    epsilonMeters: Double = 1.5,
+): List<TrackPoint> {
     if (points.none { it.segStart }) return simplifyPoints(points, { it.lat }, { it.lon }, epsilonMeters)
     // Segments are simplified separately so gap boundaries (segStart points) always survive.
     return splitSegments(points).flatMap { simplifyPoints(it, { p -> p.lat }, { p -> p.lon }, epsilonMeters) }
@@ -71,14 +77,19 @@ fun splitSegments(points: List<TrackPoint>): List<List<TrackPoint>> {
 }
 
 /** Simplification of a lightweight lat/lon line (GeoPoint). */
-fun simplifyGeoLine(points: List<GeoPoint>, epsilonMeters: Double = 1.5): List<GeoPoint> =
-    simplifyPoints(points, { it.lat }, { it.lon }, epsilonMeters)
+fun simplifyGeoLine(
+    points: List<GeoPoint>,
+    epsilonMeters: Double = 1.5,
+): List<GeoPoint> = simplifyPoints(points, { it.lat }, { it.lon }, epsilonMeters)
 
 /** Perpendicular distance point→segment in metres (local flat approximation). */
 fun pointSegmentDistanceMeters(
-    pLat: Double, pLon: Double,
-    aLat: Double, aLon: Double,
-    bLat: Double, bLon: Double,
+    pLat: Double,
+    pLon: Double,
+    aLat: Double,
+    aLon: Double,
+    bLat: Double,
+    bLon: Double,
 ): Double {
     val latRef = (aLat + bLat) / 2.0
     val kx = 111_320.0 * cos(latRef * Math.PI / 180.0)

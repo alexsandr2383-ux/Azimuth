@@ -25,13 +25,14 @@ import javax.sound.sampled.TargetDataLine
 import kotlin.concurrent.thread
 
 private class DesktopWavRecorder {
-    private val format = AudioFormat(
-        VOICE_SAMPLE_RATE.toFloat(),
-        16,
-        1,
-        true,
-        false,
-    )
+    private val format =
+        AudioFormat(
+            VOICE_SAMPLE_RATE.toFloat(),
+            16,
+            1,
+            true,
+            false,
+        )
     private val data = ByteArrayOutputStream()
     private var line: TargetDataLine? = null
     private var worker: Thread? = null
@@ -41,23 +42,25 @@ private class DesktopWavRecorder {
     fun start(): Boolean {
         val info = DataLine.Info(TargetDataLine::class.java, format)
         val input = runCatching { AudioSystem.getLine(info) as TargetDataLine }.getOrNull() ?: return false
-        val opened = runCatching {
-            input.open(format)
-            input.start()
-        }.isSuccess
+        val opened =
+            runCatching {
+                input.open(format)
+                input.start()
+            }.isSuccess
         if (!opened) {
             runCatching { input.close() }
             return false
         }
         line = input
         active = true
-        worker = thread(name = "azimut-voice-recorder") {
-            val buffer = ByteArray(4_096)
-            while (active) {
-                val count = runCatching { input.read(buffer, 0, buffer.size) }.getOrDefault(-1)
-                if (count > 0) data.write(buffer, 0, count)
+        worker =
+            thread(name = "azimut-voice-recorder") {
+                val buffer = ByteArray(4_096)
+                while (active) {
+                    val count = runCatching { input.read(buffer, 0, buffer.size) }.getOrDefault(-1)
+                    if (count > 0) data.write(buffer, 0, count)
+                }
             }
-        }
         return true
     }
 
@@ -71,15 +74,17 @@ private class DesktopWavRecorder {
         val bytes = data.toByteArray()
         if (bytes.isEmpty()) return null
         val name = newVoiceFileName()
-        val file = File(
-            File(PlatformFiles.navDataRoot(), VOICE_DIR).apply { mkdirs() },
-            name,
-        )
-        val written = runCatching {
-            AudioInputStream(ByteArrayInputStream(bytes), format, bytes.size.toLong()).use { stream ->
-                AudioSystem.write(stream, AudioFileFormat.Type.WAVE, file)
-            }
-        }.isSuccess
+        val file =
+            File(
+                File(PlatformFiles.navDataRoot(), VOICE_DIR).apply { mkdirs() },
+                name,
+            )
+        val written =
+            runCatching {
+                AudioInputStream(ByteArrayInputStream(bytes), format, bytes.size.toLong()).use { stream ->
+                    AudioSystem.write(stream, AudioFileFormat.Type.WAVE, file)
+                }
+            }.isSuccess
         if (!written) {
             file.delete()
             return null

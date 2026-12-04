@@ -22,38 +22,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.ExitToApp
-import androidx.compose.material.icons.filled.Help
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.SatelliteAlt
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,7 +46,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.filled.Search
@@ -84,14 +68,10 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.rotate
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -112,7 +92,6 @@ import ru.azimut.app.core.model.Waypoint
 import ru.azimut.app.core.model.bearingDegrees
 import ru.azimut.app.core.model.distanceMeters
 import ru.azimut.app.core.model.formatCoord
-import ru.azimut.app.core.model.parseCoordPair
 import ru.azimut.app.core.model.formatDistance
 import ru.azimut.app.core.model.formatSpeed
 import ru.azimut.app.core.platform.PlatformInfo
@@ -120,9 +99,7 @@ import ru.azimut.app.core.platform.PlatformLocation
 import ru.azimut.app.core.fuel.FuelRangeResult
 import ru.azimut.app.core.fuel.fuelRange
 import ru.azimut.app.core.gpx.Gpx
-import ru.azimut.app.core.model.KIND_ROUTE
 import ru.azimut.app.core.model.Track
-import ru.azimut.app.core.model.TrackPoint
 import ru.azimut.app.core.platform.PlatformAlert
 import ru.azimut.app.core.routing.FollowProgress
 import ru.azimut.app.core.routing.RouteEngine
@@ -144,18 +121,12 @@ import ru.azimut.app.core.routing.RouteRequest
 import ru.azimut.app.core.routing.RouteResult
 import ru.azimut.app.core.routing.SegmentDownloader
 import ru.azimut.app.ui.components.HoverTooltip
-import ru.azimut.app.ui.components.PhotoEditor
 import ru.azimut.app.ui.components.PlatformBackHandler
-import ru.azimut.app.ui.components.PoiTypePicker
-import ru.azimut.app.ui.components.VoiceEditor
-import ru.azimut.app.ui.components.deletePhoto
-import ru.azimut.app.ui.components.deleteVoice
 import ru.azimut.app.ui.components.poiTypeLabel
 import ru.azimut.app.ui.map.MapCamera
 import ru.azimut.app.ui.map.PlatformMap
 import ru.azimut.app.ui.tr
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -186,7 +157,9 @@ fun MapScreen(
     backgroundTracks: List<Track> = emptyList(),
     following: Boolean,
     /** Pre-start choices from the «Ведение по треку» screen (reversed/loop/threshold/auto-target). */
-    followSetup: ru.azimut.app.core.routing.FollowSetup = ru.azimut.app.core.routing.FollowSetup(),
+    followSetup: ru.azimut.app.core.routing.FollowSetup =
+        ru.azimut.app.core.routing
+            .FollowSetup(),
     onShowTrack: (track: Track?, follow: Boolean, setup: ru.azimut.app.core.routing.FollowSetup) -> Unit,
     onSavePlan: suspend (Track) -> Result<Unit>,
     /** Journal eye toggle from the map context menu: show a hidden track or hide a shown one. */
@@ -208,20 +181,25 @@ fun MapScreen(
     var lastCourse by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(current) { if (moving) lastCourse = current?.bearing }
     val course = if (moving) current?.bearing else null
-    val mapBearing = (if (orientation == "course") (course ?: lastCourse ?: 0f) else 0f)
-        .roundToInt().toFloat()
+    val mapBearing =
+        (if (orientation == "course") (course ?: lastCourse ?: 0f) else 0f)
+            .roundToInt()
+            .toFloat()
     // Actual camera bearing reported by the map; null on platforms without manual rotation.
     var cameraBearing by remember { mutableStateOf<Float?>(null) }
     var orientationReset by remember { mutableStateOf(0) }
     var poiVersion by remember { mutableStateOf(0) }
-    val visiblePoints = remember(points, settings.showPois, settings.poiTypes, poiVersion) {
-        if (!settings.showPois) {
-            emptyList()
-        } else {
-            points.filter { it.poiType in settings.poiTypes } +
-                ru.azimut.app.core.poi.PoiCache.asWaypoints().filter { it.poiType in settings.poiTypes }
+    val visiblePoints =
+        remember(points, settings.showPois, settings.poiTypes, poiVersion) {
+            if (!settings.showPois) {
+                emptyList()
+            } else {
+                points.filter { it.poiType in settings.poiTypes } +
+                    ru.azimut.app.core.poi.PoiCache
+                        .asWaypoints()
+                        .filter { it.poiType in settings.poiTypes }
+            }
         }
-    }
     val poiTypeCounts = remember(points) { points.groupingBy { it.poiType }.eachCount() }
 
     var showMenu by remember { mutableStateOf(false) }
@@ -229,10 +207,11 @@ fun MapScreen(
     var showPoiTypes by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf<GeoPoint?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
-    val saveFailedMessage = tr(
-        "Не удалось сохранить трек. Точки остались в файле автосохранения.",
-        "Could not save the track. Points are kept in the autosave file.",
-    )
+    val saveFailedMessage =
+        tr(
+            "Не удалось сохранить трек. Точки остались в файле автосохранения.",
+            "Could not save the track. Points are kept in the autosave file.",
+        )
     val trackSavedPrefix = tr("Трек сохранён: ", "Track saved: ")
     val emptyTrackMessage = tr("Трек пустой — сохранять нечего.", "Track is empty — nothing to save.")
     LaunchedEffect(Unit) { TrackRecorder.saveFailed.collect { message = saveFailedMessage } }
@@ -240,7 +219,12 @@ fun MapScreen(
     LaunchedEffect(Unit) {
         TrackRecorder.saved.collect { track ->
             message = trackSavedPrefix + track.name
-            onShowTrack(track, false, ru.azimut.app.core.routing.FollowSetup())
+            onShowTrack(
+                track,
+                false,
+                ru.azimut.app.core.routing
+                    .FollowSetup(),
+            )
         }
     }
     var showExit by remember { mutableStateOf(false) }
@@ -249,14 +233,27 @@ fun MapScreen(
     var showStartRecording by remember { mutableStateOf(false) }
     // Journal track finished recently — ask "continue or new?" before the preset dialog.
     var continueCandidate by remember { mutableStateOf<Track?>(null) }
-    val trackStore = remember { ru.azimut.app.core.storage.TrackStore() }
+    val trackStore =
+        remember {
+            ru.azimut.app.core.storage
+                .TrackStore()
+        }
     var recElapsedSec by remember { mutableStateOf(0L) }
     LaunchedEffect(recorder.recording, recorder.startedAt) {
         while (recorder.recording) {
             val startedAt = recorder.startedAt
-            recElapsedSec = if (startedAt > 0) {
-                ((kotlinx.datetime.Clock.System.now().toEpochMilliseconds() - startedAt) / 1000).coerceAtLeast(0)
-            } else 0L
+            recElapsedSec =
+                if (startedAt > 0) {
+                    (
+                        (
+                            kotlinx.datetime.Clock.System
+                                .now()
+                                .toEpochMilliseconds() - startedAt
+                        ) / 1000
+                    ).coerceAtLeast(0)
+                } else {
+                    0L
+                }
             delay(1_000)
         }
     }
@@ -284,39 +281,45 @@ fun MapScreen(
     // Fuel ramps: recomputed when the route result or the fuel settings change (off = tank/consumption 0).
     val fuelEnabled = settings.fuelTankLiters > 0 && settings.fuelConsumptionL100 > 0
     LaunchedEffect(
-        routeResult, fuelEnabled, settings.fuelTankLiters, settings.fuelConsumptionL100, settings.fuelReserveLiters,
+        routeResult,
+        fuelEnabled,
+        settings.fuelTankLiters,
+        settings.fuelConsumptionL100,
+        settings.fuelReserveLiters,
     ) {
         val res = routeResult
         if (!fuelEnabled || res?.ok != true || res.points.size < 2) {
             fuelResult = null
         } else {
-            fuelResult = withContext(Dispatchers.Default) {
-                fuelRange(res.points, settings.fuelTankLiters, settings.fuelConsumptionL100, settings.fuelReserveLiters)
-            }
+            fuelResult =
+                withContext(Dispatchers.Default) {
+                    fuelRange(res.points, settings.fuelTankLiters, settings.fuelConsumptionL100, settings.fuelReserveLiters)
+                }
         }
     }
     var renamingTrack by remember { mutableStateOf<Track?>(null) }
 
     // Fuel line for the top route card and the route dialog; hidden entirely when
     // fuel settings are zero/blank — display must not rely on stale fuelResult alone.
-    val fuelText = if (!fuelEnabled) {
-        null
-    } else {
-        fuelResult?.let { f ->
-            val range = f.rangeKm ?: return@let null
-            val route = f.routeKm ?: return@let null
-            val fmt: (Double) -> String = { formatDistance(it * 1000.0) }
-            val parts = mutableListOf(tr("Бак хватает на ", "The tank covers ") + fmt(range))
-            if (f.emptyCut == null) {
-                parts += tr("— маршрут ", "— the route ") + fmt(route) + tr(" помещается", " fits")
-            } else {
-                parts += tr("из маршрута ", "of the route ") + fmt(route)
+    val fuelText =
+        if (!fuelEnabled) {
+            null
+        } else {
+            fuelResult?.let { f ->
+                val range = f.rangeKm ?: return@let null
+                val route = f.routeKm ?: return@let null
+                val fmt: (Double) -> String = { formatDistance(it * 1000.0) }
+                val parts = mutableListOf(tr("Бак хватает на ", "The tank covers ") + fmt(range))
+                if (f.emptyCut == null) {
+                    parts += tr("— маршрут ", "— the route ") + fmt(route) + tr(" помещается", " fits")
+                } else {
+                    parts += tr("из маршрута ", "of the route ") + fmt(route)
+                }
+                if (f.reserveCutKm != null) parts += tr("резерв через ", "reserve after ") + fmt(f.reserveCutKm)
+                if (f.emptyCutKm != null) parts += tr("сухой бак через ", "dry tank after ") + fmt(f.emptyCutKm)
+                parts.joinToString(" · ")
             }
-            if (f.reserveCutKm != null) parts += tr("резерв через ", "reserve after ") + fmt(f.reserveCutKm)
-            if (f.emptyCutKm != null) parts += tr("сухой бак через ", "dry tank after ") + fmt(f.emptyCutKm)
-            parts.joinToString(" · ")
         }
-    }
     var renameTrackText by remember { mutableStateOf("") }
     var infoExpanded by rememberSaveable { mutableStateOf(false) }
     var routeCollapsed by rememberSaveable { mutableStateOf(false) }
@@ -333,37 +336,54 @@ fun MapScreen(
             return
         }
         routeScope.launch {
-            val summary = withContext(Dispatchers.IO) {
-                trackStore.list()
-                    .filter { it.kind == ru.azimut.app.core.model.KIND_TRACK }
-                    .maxByOrNull { it.startedAt }
-            }
+            val summary =
+                withContext(Dispatchers.IO) {
+                    trackStore
+                        .list()
+                        .filter { it.kind == ru.azimut.app.core.model.KIND_TRACK }
+                        .maxByOrNull { it.startedAt }
+                }
             val last = summary?.let { s -> withContext(Dispatchers.IO) { trackStore.load(s.id) } }
             val endedAt = last?.points?.lastOrNull()?.timeMillis ?: 0L
-            val recent = last != null && endedAt > 0 &&
-                kotlinx.datetime.Clock.System.now().toEpochMilliseconds() - endedAt < CONTINUE_WINDOW_MS
+            val recent =
+                last != null &&
+                    endedAt > 0 &&
+                    kotlinx.datetime.Clock.System
+                        .now()
+                        .toEpochMilliseconds() - endedAt < CONTINUE_WINDOW_MS
             if (recent) continueCandidate = last else showStartRecording = true
         }
     }
 
     // DEM + zone watches: one store and one episode-watcher for the whole screen.
-    val demStore = remember { ru.azimut.app.core.dem.DemStore() }
+    val demStore =
+        remember {
+            ru.azimut.app.core.dem
+                .DemStore()
+        }
     LaunchedEffect(dataVersion) {
         if (dataVersion > 0) {
             demStore.clearCache()
-            ru.azimut.app.core.dem.DemShade.clearCache()
+            ru.azimut.app.core.dem.DemShade
+                .clearCache()
         }
     }
-    val susaninWatch = remember { ru.azimut.app.core.dem.SusaninWatch(demStore) }
+    val susaninWatch =
+        remember {
+            ru.azimut.app.core.dem
+                .SusaninWatch(demStore)
+        }
     // Parsing every zone JSON on the main thread stalls the first frame and every
     // dataVersion bump — load the polygons on Default and start empty meanwhile.
     var protectedPolygons by remember(settings.showProtected) {
         mutableStateOf<List<ru.azimut.app.core.protected.ProtectedPolygon>>(emptyList())
     }
     var zoneFilesLoaded by remember { mutableStateOf(false) }
-    val protectedWatch = remember(protectedPolygons, settings.protectedWarnings) {
-        ru.azimut.app.core.protected.ProtectedWatch(protectedPolygons)
-    }
+    val protectedWatch =
+        remember(protectedPolygons, settings.protectedWarnings) {
+            ru.azimut.app.core.protected
+                .ProtectedWatch(protectedPolygons)
+        }
     // Fired once per zone/condition; clears when the condition goes away.
     val langEn = settings.language == "en"
     val zoneNameFallback = if (langEn) "Protected area" else "ООПТ"
@@ -374,17 +394,23 @@ fun MapScreen(
     val nearPointPrefix = tr("Точка рядом: ", "Waypoint nearby: ")
     val copiedCoordsMessage = tr("Координаты скопированы (DMS и десятичные).", "Coordinates copied (DMS and decimal).")
     val clipboard = LocalClipboardManager.current
-    val heading by ru.azimut.app.core.platform.PlatformHeading.heading.collectAsState()
+    val heading by ru.azimut.app.core.platform.PlatformHeading.heading
+        .collectAsState()
     DisposableEffect(settings.headingSmoothing) {
         // Compass runs whenever the map is open: the location arrow needs it even
         // when just turning in place, not only during navigation.
         if (ru.azimut.app.core.platform.PlatformHeading.available) {
-            ru.azimut.app.core.platform.PlatformHeading.start(settings.headingSmoothing)
+            ru.azimut.app.core.platform.PlatformHeading
+                .start(settings.headingSmoothing)
         } else {
-            ru.azimut.app.core.platform.PlatformHeading.stop()
+            ru.azimut.app.core.platform.PlatformHeading
+                .stop()
         }
         // Leaving the map screen must release the compass sensor too.
-        onDispose { ru.azimut.app.core.platform.PlatformHeading.stop() }
+        onDispose {
+            ru.azimut.app.core.platform.PlatformHeading
+                .stop()
+        }
     }
 
     // --- Unified "Загрузить?" funnel: one scanner, one dialog, one downloader ---
@@ -392,20 +418,31 @@ fun MapScreen(
     var dataOfferNeeds by remember { mutableStateOf<List<ru.azimut.app.core.dem.DataNeed>?>(null) }
     var localZonesReload by remember { mutableStateOf(0) }
     LaunchedEffect(settings.showProtected, dataVersion, localZonesReload) {
-        val polygons = if (settings.showProtected) {
-            withContext(Dispatchers.Default) {
-                ru.azimut.app.core.protected.ProtectedAreas.allPolygons()
+        val polygons =
+            if (settings.showProtected) {
+                withContext(Dispatchers.Default) {
+                    ru.azimut.app.core.protected.ProtectedAreas
+                        .allPolygons()
+                }
+            } else {
+                emptyList()
             }
-        } else {
-            emptyList()
-        }
         protectedPolygons = polygons
-        zoneFilesLoaded = withContext(Dispatchers.Default) {
-            ru.azimut.app.core.protected.ProtectedAreas.list().isNotEmpty()
-        }
+        zoneFilesLoaded =
+            withContext(Dispatchers.Default) {
+                ru.azimut.app.core.protected.ProtectedAreas
+                    .list()
+                    .isNotEmpty()
+            }
     }
-    fun offerFor(lat: Double, lon: Double) {
-        val needs = ru.azimut.app.core.dem.DataNeeds.missing(demStore, lat, lon, zoneFilesLoaded)
+
+    fun offerFor(
+        lat: Double,
+        lon: Double,
+    ) {
+        val needs =
+            ru.azimut.app.core.dem.DataNeeds
+                .missing(demStore, lat, lon, zoneFilesLoaded)
         if (needs.isNotEmpty()) dataOfferNeeds = needs
     }
     LaunchedEffect(currentGeo, recorder.recording) {
@@ -430,12 +467,13 @@ fun MapScreen(
         }
     }
     val offerTitle = tr("Загрузить данные района?", "Fetch district data?")
-    val offerText = tr(
-        "Для этого района нет DEM-рельефа и/или зон запретов из OSM. Загрузить сейчас? " +
-            "Нужна сеть один раз; дальше работает офлайн.",
-        "This district has no DEM terrain and/or OSM restriction zones yet. Fetch now? " +
-            "Network is needed once; everything works offline afterwards.",
-    )
+    val offerText =
+        tr(
+            "Для этого района нет DEM-рельефа и/или зон запретов из OSM. Загрузить сейчас? " +
+                "Нужна сеть один раз; дальше работает офлайн.",
+            "This district has no DEM terrain and/or OSM restriction zones yet. Fetch now? " +
+                "Network is needed once; everything works offline afterwards.",
+        )
     val offerYes = tr("Загрузить", "Fetch")
     val offerNo = tr("Не сейчас", "Not now")
     val offerZonesDone = tr("Зоны OSM загружены: ", "OSM zones loaded: ")
@@ -446,9 +484,10 @@ fun MapScreen(
     val offerDemNoNet = tr("DEM не скачан: нет сети.", "DEM not fetched: no network.")
     val offerDemFail = tr("DEM не скачан. Проверьте сеть и повторите позже.", "DEM not fetched. Check the network and retry later.")
     dataOfferNeeds?.let { needs ->
-        val needsText = needs.joinToString(", ") {
-            if (langEn) it.titleEn else it.titleRu
-        }
+        val needsText =
+            needs.joinToString(", ") {
+                if (langEn) it.titleEn else it.titleRu
+            }
         AlertDialog(
             onDismissRequest = { dataOfferNeeds = null },
             title = { Text(offerTitle) },
@@ -459,43 +498,50 @@ fun MapScreen(
                     dataOfferNeeds = null
                     val loc = currentGeo ?: return@TextButton
                     routeScope.launch {
-                        val report = ru.azimut.app.core.dem.DataFetcher.fetch(
-                            needsToFetch, loc.lat, loc.lon,
-                            ru.azimut.app.core.dem.DemSources.byId(settings.demSource)
-                                ?: ru.azimut.app.core.dem.DemSources.builtIn.first(),
-                            settings.demUrlTemplate,
-                        )
+                        val report =
+                            ru.azimut.app.core.dem.DataFetcher.fetch(
+                                needsToFetch,
+                                loc.lat,
+                                loc.lon,
+                                ru.azimut.app.core.dem.DemSources
+                                    .byId(settings.demSource)
+                                    ?: ru.azimut.app.core.dem.DemSources.builtIn
+                                        .first(),
+                                settings.demUrlTemplate,
+                            )
                         demStore.clearCache()
-                        ru.azimut.app.core.dem.DemShade.clearCache()
+                        ru.azimut.app.core.dem.DemShade
+                            .clearCache()
                         if (ru.azimut.app.core.dem.DataNeed.ZONES in needsToFetch &&
                             (report.zones > 0 || !report.offline && !report.serverBusy && !report.failed)
                         ) {
                             localZonesReload++
                         }
-                        message = buildString {
-                            if (ru.azimut.app.core.dem.DataNeed.ZONES in needsToFetch) {
-                                append(
-                                    when {
-                                        report.zones > 0 -> offerZonesDone + report.zones
-                                        report.serverBusy -> offerZonesBusy
-                                        report.offline -> offerDemNoNet
-                                        report.failed -> offerZonesFail
-                                        else -> offerZonesNone
-                                    }
-                                )
+                        message =
+                            buildString {
+                                if (ru.azimut.app.core.dem.DataNeed.ZONES in needsToFetch) {
+                                    append(
+                                        when {
+                                            report.zones > 0 -> offerZonesDone + report.zones
+                                            report.serverBusy -> offerZonesBusy
+                                            report.offline -> offerDemNoNet
+                                            report.failed -> offerZonesFail
+                                            else -> offerZonesNone
+                                        },
+                                    )
+                                }
+                                if (ru.azimut.app.core.dem.DataNeed.DEM in needsToFetch) {
+                                    if (isNotEmpty()) append("\n")
+                                    append(
+                                        when {
+                                            report.demImported > 0 -> offerDemDone + " (${report.demImported})"
+                                            report.offline -> offerDemNoNet
+                                            report.failed -> offerDemFail
+                                            else -> offerDemDone + " (0)"
+                                        },
+                                    )
+                                }
                             }
-                            if (ru.azimut.app.core.dem.DataNeed.DEM in needsToFetch) {
-                                if (isNotEmpty()) append("\n")
-                                append(
-                                    when {
-                                        report.demImported > 0 -> offerDemDone + " (${report.demImported})"
-                                        report.offline -> offerDemNoNet
-                                        report.failed -> offerDemFail
-                                        else -> offerDemDone + " (0)"
-                                    }
-                                )
-                            }
-                        }
                     }
                 }) { Text(offerYes) }
             },
@@ -507,7 +553,11 @@ fun MapScreen(
 
     // --- A6 sunset azimuth: terrain-corrected when DEM covers the point ---
     val timeZoneNow = kotlinx.datetime.TimeZone.currentSystemDefault()
-    val today = kotlinx.datetime.Clock.System.now().toLocalDateTime(timeZoneNow).date
+    val today =
+        kotlinx.datetime.Clock.System
+            .now()
+            .toLocalDateTime(timeZoneNow)
+            .date
     // TerrainSunTimes rebuilds the full horizon (hundreds of DEM samples) — recompute
     // only on ~1 km movement (0.01° cells) and off the main thread.
     val sunsetCellLat = currentGeo?.lat?.let { kotlin.math.round(it * 100.0) }
@@ -518,18 +568,20 @@ fun MapScreen(
             sunsetAzimuthDeg = null
             return@LaunchedEffect
         }
-        val loc = currentGeo ?: run {
-            sunsetAzimuthDeg = null
-            return@LaunchedEffect
-        }
-        sunsetAzimuthDeg = withContext(Dispatchers.Default) {
-            runCatching {
-                val terrain = TerrainSunTimes.forDate(today, loc.lat, loc.lon, timeZoneNow, demStore)
-                val sunset = terrain?.effective?.sunset ?: return@runCatching null
-                val millis = TimeUtil.millis(today, sunset, timeZoneNow) ?: return@runCatching null
-                SolarPosition.at(millis, loc.lat, loc.lon)?.azimuthDeg
-            }.getOrNull()
-        }
+        val loc =
+            currentGeo ?: run {
+                sunsetAzimuthDeg = null
+                return@LaunchedEffect
+            }
+        sunsetAzimuthDeg =
+            withContext(Dispatchers.Default) {
+                runCatching {
+                    val terrain = TerrainSunTimes.forDate(today, loc.lat, loc.lon, timeZoneNow, demStore)
+                    val sunset = terrain?.effective?.sunset ?: return@runCatching null
+                    val millis = TimeUtil.millis(today, sunset, timeZoneNow) ?: return@runCatching null
+                    SolarPosition.at(millis, loc.lat, loc.lon)?.azimuthDeg
+                }.getOrNull()
+            }
     }
 
     // --- A4 grade colors for the recorded track (DEM first, GPS altitude fallback) ---
@@ -541,32 +593,38 @@ fun MapScreen(
             trackGrades = null
             return@LaunchedEffect
         }
-        trackGrades = withContext(Dispatchers.Default) {
-            runCatching { computeGrades(pts, demStore) }.getOrNull()
-        }
+        trackGrades =
+            withContext(Dispatchers.Default) {
+                runCatching { computeGrades(pts, demStore) }.getOrNull()
+            }
     }
 
     // Grade colors for the track opened from the journal (same palette as the chart).
     var shownTrackGrades by remember { mutableStateOf<List<Float>?>(null) }
     LaunchedEffect(shownTrack?.id, demStore) {
         val t = shownTrack
-        shownTrackGrades = if (t == null || t.points.size < 2) null else withContext(Dispatchers.Default) {
-            runCatching { computeGrades(t.points, demStore) }.getOrNull()
-        }
+        shownTrackGrades =
+            if (t == null || t.points.size < 2) {
+                null
+            } else {
+                withContext(Dispatchers.Default) {
+                    runCatching { computeGrades(t.points, demStore) }.getOrNull()
+                }
+            }
     }
-
 
     LaunchedEffect(current, settings.susaninEnabled, settings.protectedWarnings) {
         val fixNow = current
         if (fixNow == null) return@LaunchedEffect
         val course = fixNow.bearing?.toDouble()?.takeIf { (fixNow.speed ?: 0f) >= MIN_COURSE_SPEED_MPS }
         if (settings.susaninEnabled && recorder.recording) {
-            val warning = susaninWatch.check(
-                fixNow.lat,
-                fixNow.lon,
-                kotlinx.datetime.TimeZone.currentSystemDefault(),
-                movingCourseDeg = course,
-            )
+            val warning =
+                susaninWatch.check(
+                    fixNow.lat,
+                    fixNow.lon,
+                    kotlinx.datetime.TimeZone.currentSystemDefault(),
+                    movingCourseDeg = course,
+                )
             if (warning != null) message = if (langEn) warning.messageEn else warning.messageRu
         }
         if (settings.protectedWarnings && recorder.recording && protectedPolygons.isNotEmpty()) {
@@ -574,13 +632,20 @@ fun MapScreen(
             if (zone != null) {
                 val name = zone.polygon.name.ifBlank { zoneNameFallback }
                 val access = zone.polygon.access
-                message = if (access.isNotBlank()) {
-                    if (langEn) "You entered zone $name (access=$access)"
-                    else "Вы въехали в зону $name (access=$access)"
-                } else {
-                    if (langEn) "You entered zone $name"
-                    else "Вы въехали в зону $name"
-                }
+                message =
+                    if (access.isNotBlank()) {
+                        if (langEn) {
+                            "You entered zone $name (access=$access)"
+                        } else {
+                            "Вы въехали в зону $name (access=$access)"
+                        }
+                    } else {
+                        if (langEn) {
+                            "You entered zone $name"
+                        } else {
+                            "Вы въехали в зону $name"
+                        }
+                    }
             }
         }
         // A2: waypoint proximity alarm (once per waypoint until we move away again).
@@ -610,23 +675,27 @@ fun MapScreen(
         }
     }
 
-    fun buildRoute(from: GeoPoint, to: GeoPoint) {
+    fun buildRoute(
+        from: GeoPoint,
+        to: GeoPoint,
+    ) {
         val profile = TransportProfile.byId(routeProfile)
         routeBusy = true
         routeResult = null
         routeCollapsed = false
         routeDialogOpen = true
         routeScope.launch {
-            val result = RouteEngine.route(
-                RouteRequest(
-                    from,
-                    to,
-                    profile,
-                    routeVia,
-                    avoidTrails = routeAvoidTrails,
-                    susanin = settings.susaninEnabled,
+            val result =
+                RouteEngine.route(
+                    RouteRequest(
+                        from,
+                        to,
+                        profile,
+                        routeVia,
+                        avoidTrails = routeAvoidTrails,
+                        susanin = settings.susaninEnabled,
+                    ),
                 )
-            )
             routeResult = result
             routeBusy = false
             if (result.ok) {
@@ -639,13 +708,14 @@ fun MapScreen(
     }
 
     // Follow Track: progress along the shown line, alarm once when leaving it (repeated each minute).
-    val follower = remember(shownTrack, followSetup) {
-        shownTrack?.let { track ->
-            var line = track.points.map { GeoPoint(it.lat, it.lon) }
-            if (followSetup.reversed) line = line.reversed()
-            RouteFollower(line, followSetup.offRouteMeters, autoStart = followSetup.autoTarget)
+    val follower =
+        remember(shownTrack, followSetup) {
+            shownTrack?.let { track ->
+                var line = track.points.map { GeoPoint(it.lat, it.lon) }
+                if (followSetup.reversed) line = line.reversed()
+                RouteFollower(line, followSetup.offRouteMeters, autoStart = followSetup.autoTarget)
+            }
         }
-    }
     var followProgress by remember(shownTrack) { mutableStateOf<FollowProgress?>(null) }
     var offRoute by remember(shownTrack) { mutableStateOf(false) }
     var lastAlarmAt by remember(shownTrack) { mutableStateOf(0L) }
@@ -673,25 +743,36 @@ fun MapScreen(
 
     val saveGpxErrorMessage = tr("Не удалось сохранить GPX.", "Could not save GPX.")
     val gpxSavedPrefix = tr("GPX сохранён: ", "GPX saved: ")
-    val saveGpx = rememberGpxSaver(
-        onSaved = { message = gpxSavedPrefix + it },
-        onError = { message = saveGpxErrorMessage },
-    )
+    val saveGpx =
+        rememberGpxSaver(
+            onSaved = { message = gpxSavedPrefix + it },
+            onError = { message = saveGpxErrorMessage },
+        )
     val planSavedMessage = tr("Маршрут сохранён в журнал.", "Route saved to the journal.")
     val planSaveErrorMessage = tr("Не удалось сохранить маршрут: ", "Could not save the route: ")
     val planNamePrefix = tr("Маршрут", "Route")
+
     fun defaultPlanName(): String = planNamePrefix + " " + shortDateTime(Clock.System.now().toEpochMilliseconds())
-    fun planOf(result: RouteResult, name: String): Track {
+
+    fun planOf(
+        result: RouteResult,
+        name: String,
+    ): Track {
         val now = Clock.System.now().toEpochMilliseconds()
         val track = result.toPlannedTrack("plan-$now", name.ifBlank { defaultPlanName() }, routeProfile, now)
         // Default "Маршрут 13.11 01:20" tells nothing; plans get "Маршрут dd.MM · длина".
         val isDefault = name.isBlank() || name.startsWith(planNamePrefix)
         return if (isDefault) {
-            val dt = kotlinx.datetime.Instant.fromEpochMilliseconds(now)
-                .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
+            val dt =
+                kotlinx.datetime.Instant
+                    .fromEpochMilliseconds(now)
+                    .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
             val two: (Int) -> String = { it.toString().padStart(2, '0') }
-            track.copy(name = "${planNamePrefix} ${two(dt.dayOfMonth)}.${two(dt.monthNumber)} · " +
-                "%.1f км".format(track.distanceMeters / 1000))
+            track.copy(
+                name =
+                    "$planNamePrefix ${two(dt.dayOfMonth)}.${two(dt.monthNumber)} · " +
+                        "%.1f км".format(track.distanceMeters / 1000),
+            )
         } else {
             track
         }
@@ -706,40 +787,50 @@ fun MapScreen(
     }
     val hasRoute = routeFrom != null || routeTo != null || routeVia.isNotEmpty() || routeResult != null
 
-    val shownRoutePoints = remember(shownTrack) {
-        shownTrack?.points?.map { GeoPoint(it.lat, it.lon) }.orEmpty()
-    }
+    val shownRoutePoints =
+        remember(shownTrack) {
+            shownTrack?.points?.map { GeoPoint(it.lat, it.lon) }.orEmpty()
+        }
+
     /** Recording gaps of the shown track: a bridge between these must not be drawn solid. */
-    val shownTrackGaps = remember(shownTrack) {
-        shownTrack?.points?.mapIndexedNotNull { i, p ->
-            if (i > 0 && p.segStart) shownRoutePoints[i - 1] to shownRoutePoints[i] else null
-        }.orEmpty()
-    }
+    val shownTrackGaps =
+        remember(shownTrack) {
+            shownTrack
+                ?.points
+                ?.mapIndexedNotNull { i, p ->
+                    if (i > 0 && p.segStart) shownRoutePoints[i - 1] to shownRoutePoints[i] else null
+                }.orEmpty()
+        }
     // Frame a track opened from the journal: without this the camera stays where it was and
     // the track can be a barely visible line on another part of the map.
     var fitKey by remember { mutableStateOf(0) }
     LaunchedEffect(shownTrack?.id) {
         if (shownTrack != null) fitKey++
     }
-    val fitBounds = remember(shownRoutePoints) {
-        if (shownRoutePoints.isEmpty()) return@remember null
-        var minLat = shownRoutePoints[0].lat
-        var maxLat = minLat
-        var minLon = shownRoutePoints[0].lon
-        var maxLon = minLon
-        for (p in shownRoutePoints) {
-            minLat = minOf(minLat, p.lat)
-            maxLat = maxOf(maxLat, p.lat)
-            minLon = minOf(minLon, p.lon)
-            maxLon = maxOf(maxLon, p.lon)
+    val fitBounds =
+        remember(shownRoutePoints) {
+            if (shownRoutePoints.isEmpty()) return@remember null
+            var minLat = shownRoutePoints[0].lat
+            var maxLat = minLat
+            var minLon = shownRoutePoints[0].lon
+            var maxLon = minLon
+            for (p in shownRoutePoints) {
+                minLat = minOf(minLat, p.lat)
+                maxLat = maxOf(maxLat, p.lat)
+                minLon = minOf(minLon, p.lon)
+                maxLon = maxOf(maxLon, p.lon)
+            }
+            // A zero-area box (a track standing still) would make MapLibre zoom to maximum.
+            if (maxLat - minLat < 1e-5 && maxLon - minLon < 1e-5) {
+                null
+            } else {
+                GeoPoint(minLat, minLon) to GeoPoint(maxLat, maxLon)
+            }
         }
-        // A zero-area box (a track standing still) would make MapLibre zoom to maximum.
-        if (maxLat - minLat < 1e-5 && maxLon - minLon < 1e-5) null
-        else GeoPoint(minLat, minLon) to GeoPoint(maxLat, maxLon)
-    }
-    val shownRouteSections = remember(shownTrack) {
-        shownTrack?.let { track -> trackSections(track.points) }.orEmpty()
-    }
+    val shownRouteSections =
+        remember(shownTrack) {
+            shownTrack?.let { track -> trackSections(track.points) }.orEmpty()
+        }
 
     val noFixMessage = tr("Нет GPS-фикса. Дождитесь определения координат.", "No GPS fix yet.")
     val baseSavedMessage = tr("Точка «база» сохранена.", "Base point saved.")
@@ -758,15 +849,17 @@ fun MapScreen(
         if (missing.isEmpty() || segmentsProgress != null) return
         segmentsProgress = 0 to missing.size
         routeScope.launch {
-            val failed = SegmentDownloader.download(missing) { done, total ->
-                segmentsProgress = done to total
-            }
+            val failed =
+                SegmentDownloader.download(missing) { done, total ->
+                    segmentsProgress = done to total
+                }
             segmentsProgress = null
-            message = if (failed.isEmpty()) {
-                segmentsSavedMessage
-            } else {
-                segmentsFailedPrefix + failed.joinToString(", ")
-            }
+            message =
+                if (failed.isEmpty()) {
+                    segmentsSavedMessage
+                } else {
+                    segmentsFailedPrefix + failed.joinToString(", ")
+                }
             if (failed.isEmpty()) buildRoute(from, to)
         }
     }
@@ -833,13 +926,15 @@ fun MapScreen(
         var corridorMaxZoom by remember { mutableStateOf(15) }
         var corridorProgress by remember { mutableStateOf<Pair<Long, Long>?>(null) }
         val corridorDoneMessage = tr("Карты вдоль маршрута сохранены.", "Route maps saved.")
-        val corridorFailedMessage = tr(
-            "Не удалось скачать карты маршрута (возможно, слишком большая область).",
-            "Could not download route maps (the area may be too large).",
-        )
+        val corridorFailedMessage =
+            tr(
+                "Не удалось скачать карты маршрута (возможно, слишком большая область).",
+                "Could not download route maps (the area may be too large).",
+            )
         // Mobile «Карты вдоль маршрута»: bbox of the track with ~2 km padding, zoom cap
         // scales with the area so a long route does not request tens of thousands of tiles.
         val corridorShortMessage = tr("Маршрут слишком короткий.", "The route is too short.")
+
         fun requestCorridor(track: Track) {
             val pts = track.points
             if (pts.size < 2) {
@@ -852,29 +947,40 @@ fun MapScreen(
             val maxLon = pts.maxOf { it.lon }
             val pad = 0.02
             val span = maxOf(maxLat - minLat + 2 * pad, maxLon - minLon + 2 * pad)
-            corridorMaxZoom = when {
-                span > 2.0 -> 12
-                span > 1.0 -> 13
-                span > 0.4 -> 14
-                else -> 15
-            }
+            corridorMaxZoom =
+                when {
+                    span > 2.0 -> 12
+                    span > 1.0 -> 13
+                    span > 0.4 -> 14
+                    else -> 15
+                }
             corridorBounds = GeoPoint(minLat - pad, minLon - pad) to GeoPoint(maxLat + pad, maxLon + pad)
             corridorKey++
         }
         // --- Hillshade tiles around the viewport centre (A4 companion / DEM shading) ---
         val c0 = camera
-        val hillshadeKey = if (settings.hillshade && c0 != null && c0.zoom >= 9.0) {
-            val c = c0
-            // Key on the 1-degree tile names of the same three probe points: full-precision
-            // lat/lon would rebuild the shaded tiles on every camera move.
-            buildSet {
-                add(ru.azimut.app.core.dem.DemIndex.tileOf(c.lat, c.lon))
-                add(ru.azimut.app.core.dem.DemIndex.tileOf(c.lat + 0.35, c.lon - 0.35))
-                add(ru.azimut.app.core.dem.DemIndex.tileOf(c.lat - 0.35, c.lon + 0.35))
-            }.sorted().joinToString()
-        } else {
-            null
-        }
+        val hillshadeKey =
+            if (settings.hillshade && c0 != null && c0.zoom >= 9.0) {
+                val c = c0
+                // Key on the 1-degree tile names of the same three probe points: full-precision
+                // lat/lon would rebuild the shaded tiles on every camera move.
+                buildSet {
+                    add(
+                        ru.azimut.app.core.dem.DemIndex
+                            .tileOf(c.lat, c.lon),
+                    )
+                    add(
+                        ru.azimut.app.core.dem.DemIndex
+                            .tileOf(c.lat + 0.35, c.lon - 0.35),
+                    )
+                    add(
+                        ru.azimut.app.core.dem.DemIndex
+                            .tileOf(c.lat - 0.35, c.lon + 0.35),
+                    )
+                }.sorted().joinToString()
+            } else {
+                null
+            }
         // Rendered off the main thread: one tile is a 384x384 Horn pass over the DEM,
         // and doing it synchronously in composition froze the whole UI (white screen
         // on restart, since the setting persists and the render ran at first frame).
@@ -884,72 +990,89 @@ fun MapScreen(
                 hillshadeTiles = emptyList()
                 return@LaunchedEffect
             }
-            hillshadeTiles = withContext(Dispatchers.Default) {
-                runCatching {
-                    buildList {
-                        for (part in hillshadeKey.split(",")) {
-                            val bounds = ru.azimut.app.core.dem.DemIndex.tileBounds(part.trim()) ?: continue
-                            DemShade.tileFor(demStore, bounds.first + 0.5, bounds.second + 0.5, opacity = settings.hillshadeOpacity)?.let { add(it) }
+            hillshadeTiles =
+                withContext(Dispatchers.Default) {
+                    runCatching {
+                        buildList {
+                            for (part in hillshadeKey.split(",")) {
+                                val bounds =
+                                    ru.azimut.app.core.dem.DemIndex
+                                        .tileBounds(part.trim()) ?: continue
+                                DemShade.tileFor(demStore, bounds.first + 0.5, bounds.second + 0.5, opacity = settings.hillshadeOpacity)?.let { add(it) }
+                            }
                         }
-                    }
-                }.getOrDefault(emptyList())
-            }
+                    }.getOrDefault(emptyList())
+                }
         }
         val areaDownloadProgressPrefix = tr("Загрузка карт: ", "Downloading maps: ")
         val areaDownloadDoneMessage = tr("Область сохранена для офлайн-просмотра.", "Area saved for offline viewing.")
         val areaDownloadFailedMessage = tr("Не удалось загрузить область.", "Could not download the area.")
-        val locationVisible = currentGeo != null && camera != null && run {
-            val c = camera!!
-            val metersPerPx = 156543.03392 * cos(c.lat * PI / 180.0) / 2.0.pow(c.zoom)
-            val radiusPx = with(density) { minOf(maxWidth, maxHeight).toPx() } / 2.0
-            distanceMeters(currentGeo!!, GeoPoint(c.lat, c.lon)) < metersPerPx * radiusPx * 0.85
-        }
+        val locationVisible =
+            currentGeo != null &&
+                camera != null &&
+                run {
+                    val c = camera!!
+                    val metersPerPx = 156543.03392 * cos(c.lat * PI / 180.0) / 2.0.pow(c.zoom)
+                    val radiusPx = with(density) { minOf(maxWidth, maxHeight).toPx() } / 2.0
+                    distanceMeters(currentGeo!!, GeoPoint(c.lat, c.lon)) < metersPerPx * radiusPx * 0.85
+                }
         val latestSettings by rememberUpdatedState(settings)
         val changeSettings by rememberUpdatedState(onSettingsChange)
 
-    var poiBusy by remember { mutableStateOf(false) }
+        var poiBusy by remember { mutableStateOf(false) }
 
-    // POI for the area around the camera: auto alongside the map area download, or
-    // explicitly from the menu. The bbox span follows the zoom level.
-    val poiOkPrefix = tr("POI загружены: ", "POI downloaded: ")
-    val poiEmptyMsg = tr("В этой области POI не найдены.", "No POI found in this area.")
-    val poiNoNetMsg = tr("Нет сети или сервис недоступен — POI не загружены.", "No network or service unreachable — POI not downloaded.")
-    val poiBusyMsg = tr("Сервис POI занят, попробуйте позже.", "POI service busy, try later.")
-    val poiFailedMsg = tr("Не удалось загрузить POI.", "Could not download POI.")
-    fun downloadPoiHere() {
-        if (poiBusy) return
-        val cam = camera ?: currentGeo?.let { ru.azimut.app.ui.map.MapCamera(it.lat, it.lon, 14.0) }
-        if (cam == null) {
-            message = noFixMessage
-            return
-        }
-        val span = when {
-            cam.zoom >= 13 -> 0.05
-            cam.zoom >= 11 -> 0.15
-            cam.zoom >= 9 -> 0.4
-            else -> 0.8
-        }
-        poiBusy = true
-        routeScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                ru.azimut.app.core.poi.PoiCache.fetchRegion(
-                    cam.lat - span, cam.lon - span, cam.lat + span, cam.lon + span,
-                )
+        // POI for the area around the camera: auto alongside the map area download, or
+        // explicitly from the menu. The bbox span follows the zoom level.
+        val poiOkPrefix = tr("POI загружены: ", "POI downloaded: ")
+        val poiEmptyMsg = tr("В этой области POI не найдены.", "No POI found in this area.")
+        val poiNoNetMsg = tr("Нет сети или сервис недоступен — POI не загружены.", "No network or service unreachable — POI not downloaded.")
+        val poiBusyMsg = tr("Сервис POI занят, попробуйте позже.", "POI service busy, try later.")
+        val poiFailedMsg = tr("Не удалось загрузить POI.", "Could not download POI.")
+
+        fun downloadPoiHere() {
+            if (poiBusy) return
+            val cam =
+                camera ?: currentGeo?.let {
+                    ru.azimut.app.ui.map
+                        .MapCamera(it.lat, it.lon, 14.0)
+                }
+            if (cam == null) {
+                message = noFixMessage
+                return
             }
-            poiBusy = false
-            poiVersion++
-            message = when (result.outcome) {
-                ru.azimut.app.core.poi.PoiCache.Outcome.OK -> poiOkPrefix + result.count
-                ru.azimut.app.core.poi.PoiCache.Outcome.EMPTY -> poiEmptyMsg
-                ru.azimut.app.core.poi.PoiCache.Outcome.NO_NET -> poiNoNetMsg
-                ru.azimut.app.core.poi.PoiCache.Outcome.SERVER_BUSY -> poiBusyMsg
-                ru.azimut.app.core.poi.PoiCache.Outcome.FAILED -> poiFailedMsg
+            val span =
+                when {
+                    cam.zoom >= 13 -> 0.05
+                    cam.zoom >= 11 -> 0.15
+                    cam.zoom >= 9 -> 0.4
+                    else -> 0.8
+                }
+            poiBusy = true
+            routeScope.launch {
+                val result =
+                    withContext(Dispatchers.IO) {
+                        ru.azimut.app.core.poi.PoiCache.fetchRegion(
+                            cam.lat - span,
+                            cam.lon - span,
+                            cam.lat + span,
+                            cam.lon + span,
+                        )
+                    }
+                poiBusy = false
+                poiVersion++
+                message =
+                    when (result.outcome) {
+                        ru.azimut.app.core.poi.PoiCache.Outcome.OK -> poiOkPrefix + result.count
+                        ru.azimut.app.core.poi.PoiCache.Outcome.EMPTY -> poiEmptyMsg
+                        ru.azimut.app.core.poi.PoiCache.Outcome.NO_NET -> poiNoNetMsg
+                        ru.azimut.app.core.poi.PoiCache.Outcome.SERVER_BUSY -> poiBusyMsg
+                        ru.azimut.app.core.poi.PoiCache.Outcome.FAILED -> poiFailedMsg
+                    }
             }
         }
-    }
-    LaunchedEffect(areaDownload) {
-        if (areaDownload > 0 && latestSettings.poiAutoLoad) downloadPoiHere()
-    }
+        LaunchedEffect(areaDownload) {
+            if (areaDownload > 0 && latestSettings.poiAutoLoad) downloadPoiHere()
+        }
         LaunchedEffect(camera) {
             val c = camera ?: return@LaunchedEffect
             if (PlatformInfo.isDesktop) return@LaunchedEffect
@@ -975,11 +1098,12 @@ fun MapScreen(
             shownTrackPoints = if (shownTrack != null) shownRoutePoints else emptyList(),
             shownTrackGaps = if (shownTrack != null) shownTrackGaps else emptyList(),
             shownTrackGrades = shownTrackGrades,
-            routeStops = if (routeResult != null || routeDialogOpen || pickTarget != null) {
-                listOfNotNull(routeFrom) + routeVia + listOfNotNull(routeTo)
-            } else {
-                emptyList()
-            },
+            routeStops =
+                if (routeResult != null || routeDialogOpen || pickTarget != null) {
+                    listOfNotNull(routeFrom) + routeVia + listOfNotNull(routeTo)
+                } else {
+                    emptyList()
+                },
             fuelReserve = fuelResult?.reserveCut,
             fuelEmpty = fuelResult?.emptyCut,
             mapLayer = settings.mapLayer,
@@ -993,19 +1117,23 @@ fun MapScreen(
             mapBearing = mapBearing,
             orientationResetKey = orientationReset,
             onCameraBearingChange = { cameraBearing = it },
-            initialCamera = settings.mapCenterLat?.let { lat ->
-                MapCamera(lat, settings.mapCenterLon ?: lat, settings.mapZoom ?: 14.0)
-            },
+            initialCamera =
+                settings.mapCenterLat?.let { lat ->
+                    MapCamera(lat, settings.mapCenterLon ?: lat, settings.mapZoom ?: 14.0)
+                },
             onViewportChange = { lat, lon, zoom -> camera = MapCamera(lat, lon, zoom) },
             recenterKey = recenter,
             // Split each saved track at its recording gaps so a pause is not drawn as one line.
-            backgroundTracks = remember(backgroundTracks) {
-                backgroundTracks.map { track ->
-                    ru.azimut.app.core.model.splitSegments(track.points)
-                        .filter { it.size >= 2 }
-                        .map { seg -> seg.map { GeoPoint(it.lat, it.lon) } }
-                }.filter { it.isNotEmpty() }
-            },
+            backgroundTracks =
+                remember(backgroundTracks) {
+                    backgroundTracks
+                        .map { track ->
+                            ru.azimut.app.core.model
+                                .splitSegments(track.points)
+                                .filter { it.size >= 2 }
+                                .map { seg -> seg.map { GeoPoint(it.lat, it.lon) } }
+                        }.filter { it.isNotEmpty() }
+                },
             protectedAreas = if (settings.showProtected) protectedPolygons else emptyList(),
             trackGrades = trackGrades,
             sunsetAzimuthDeg = sunsetAzimuthDeg,
@@ -1016,8 +1144,9 @@ fun MapScreen(
             hillshadeTiles = hillshadeTiles,
             // Compass for the arrow; GPS course takes over when the compass is absent (or
             // the device lies flat) and the fix is definitely moving.
-            headingDegrees = heading
-                ?: recorder.lastFix?.bearing?.takeIf { (recorder.lastFix?.speed ?: 0f) > 1.5f },
+            headingDegrees =
+                heading
+                    ?: recorder.lastFix?.bearing?.takeIf { (recorder.lastFix?.speed ?: 0f) > 1.5f },
             areaDownloadKey = areaDownload,
             corridorKey = corridorKey,
             corridorBounds = corridorBounds,
@@ -1036,11 +1165,12 @@ fun MapScreen(
                 }
             },
             onAreaDownloadProgress = { downloaded, total, complete, error ->
-                message = when {
-                    error -> areaDownloadFailedMessage
-                    complete -> areaDownloadDoneMessage
-                    else -> areaDownloadProgressPrefix + "$downloaded/$total"
-                }
+                message =
+                    when {
+                        error -> areaDownloadFailedMessage
+                        complete -> areaDownloadDoneMessage
+                        else -> areaDownloadProgressPrefix + "$downloaded/$total"
+                    }
             },
             followLocation = orientation == "course",
             downloadCorridor = corridorRequest,
@@ -1078,737 +1208,239 @@ fun MapScreen(
                 val bearing = currentGeo?.let { bearingDegrees(it, targetPos) }
                 val distance = currentGeo?.let { distanceMeters(it, targetPos) }
                 val headingNow = heading
-                val rotation = if (headingNow != null && bearing != null) {
-                    (bearing - headingNow).toFloat()
-                } else {
-                    0f
-                }
-        Surface(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 44.dp)
-                .gestureBarrier(),
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.97f),
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            tonalElevation = 2.dp,
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    Icons.Filled.Navigation,
-                    contentDescription = tr("Направление", "Direction"),
-                    modifier = Modifier.size(26.dp).rotate(rotation),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Column {
-                    Text(target.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                    Text(
-                        (distance?.let { formatDistance(it) } ?: "—") +
-                            (bearing?.let { " · ${it.roundToInt()}°" } ?: ""),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                IconButton(onClick = { navTarget.value = null }) {
-                    Icon(Icons.Filled.Close, contentDescription = tr("Закрыть", "Close"))
-                }
-            }
-        }
-    }
-
-        MapContextMenu(
-            menu = secondaryMenu,
-            points = points,
-            camera = camera,
-            shownTrack = shownTrack,
-            backgroundTracks = backgroundTracks,
-            hasRoute = hasRoute,
-            onDismiss = { secondaryMenu = null },
-            onRouteFrom = {
-                routeFrom = it
-                routeDialogOpen = true
-            },
-            onRouteTo = {
-                routeTo = it
-                routeDialogOpen = true
-            },
-            onRouteHere = { point ->
-                val from = routeFrom ?: currentGeo
-                if (from == null) {
-                    message = noFixMessage
-                } else {
-                    routeFrom = from
-                    routeTo = point
-                    buildRoute(from, point)
-                }
-            },
-            onVia = { point ->
-                routeVia = routeVia + point
-                val from = routeFrom ?: currentGeo
-                val to = routeTo
-                if (routeResult?.ok == true && from != null && to != null) buildRoute(from, to)
-            },
-            onClearRoute = { clearRoute() },
-            onToggleTrack = { onToggleTrackShown(it) },
-            onRenameTrack = {
-                renamingTrack = it
-                renameTrackText = it.name
-            },
-            onDeleteTrack = { onDeleteTrack(it.id) },
-            onExportTrack = { hit ->
-                routeScope.launch {
-                    val content = withContext(Dispatchers.Default) { Gpx.writeTrack(hit) }
-                    saveGpx(gpxFileName(hit.name), content)
-                }
-            },
-            onCopyCoords = {
-                clipboard.setText(
-                    AnnotatedString(formatCoord(it.lat, it.lon, dms = true) + "\n" +
-                        formatCoord(it.lat, it.lon)),
-                )
-                message = copiedCoordsMessage
-            },
-            onNavigateTo = { navTarget.value = it },
-            onDeletePoint = { onDeletePoint(it) },
-            onAddPoint = { picked = it },
-        )
-
-        renamingTrack?.let { track ->
-            AlertDialog(
-                onDismissRequest = { renamingTrack = null },
-                title = { Text(tr("Переименовать трек", "Rename track")) },
-                text = {
-                    OutlinedTextField(
-                        value = renameTrackText,
-                        onValueChange = { renameTrackText = it },
-                        singleLine = true,
-                        label = { Text(tr("Название", "Name")) },
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            val name = renameTrackText.trim()
-                            if (name.isNotEmpty()) onRenameTrack(track, name)
-                            renamingTrack = null
-                        },
-                    ) { Text(tr("Сохранить", "Save")) }
-                },
-                dismissButton = {
-                    TextButton(onClick = { renamingTrack = null }) { Text(tr("Отмена", "Cancel")) }
-                },
-            )
-        }
-
-        // Top status: satellites used in the fix.
-        val accuracy = current?.accuracy
-        val badgeColor = if (accuracy == null || accuracy > 30f) {
-            MaterialTheme.colorScheme.error
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        }
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(top = 10.dp, start = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-        Surface(
-            modifier = Modifier
-                .gestureBarrier()
-                // Never reach the POI/Layers buttons in the top-right corner.
-                .widthIn(max = screenWidth - controlSize * 2 - controlSpacing - 30.dp)
-                .clickable { infoExpanded = !infoExpanded },
-            shape = MapButtonShape,
-            color = MapPanelColor,
-            contentColor = MapPanelContent,
-            shadowElevation = 4.dp,
-        ) {
-          Column {
-            Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp).horizontalScroll(rememberScrollState()),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    formatSpeed(current?.speed),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                )
-                Text(
-                    current?.altitude?.let { "▲ ${it.roundToInt()} " + tr("м", "m") } ?: "▲ —",
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                Text(
-                    current?.bearing?.takeIf { (current.speed ?: 0f) >= MIN_COURSE_SPEED_MPS }
-                        ?.let { "⌖ ${it.roundToInt()}°" } ?: "⌖ —",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MapAccent,
-                )
-                Icon(
-                    Icons.Filled.SatelliteAlt,
-                    contentDescription = tr("Спутники", "Satellites"),
-                    tint = badgeColor,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    satellites?.toString() ?: "—",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = badgeColor,
-                )
-                if (PlatformLocation.isSimulated) {
-                    Text(
-                        tr("СИМ", "SIM"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                }
-            }
-            if (infoExpanded) {
-                Column(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp)) {
-                    Text(
-                        (if (current != null) formatCoord(current.lat, current.lon) else "—") +
-                            (if (accuracy != null) " · ±${accuracy.roundToInt()} " + tr("м", "m") else ""),
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                    )
-                        val distanceLabel = tr("Пробег", "Distance")
-                    val pointsLabel = tr("Точек", "Points")
-                    val baseLabel = tr("До базы", "To base")
-                    val rallyLabel = tr("До сбора", "To rally")
-                    val details = mutableListOf<Pair<String, String>>()
-                    details.add(distanceLabel to formatDistance(recorder.distanceMeters))
-                    details.add(pointsLabel to recorder.points.size.toString())
-                    settings.basePoint?.let { base ->
-                        currentGeo?.let { position ->
-                            details.add(baseLabel to formatDistance(distanceMeters(position, base)))
-                        }
-                    }
-                    settings.rallyPoint?.let { rally ->
-                        currentGeo?.let { position ->
-                            details.add(rallyLabel to formatDistance(distanceMeters(position, rally)))
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        details.forEach { (label, value) ->
-                            Text(
-                                "$label $value",
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
-          }
-        }
-
-        // Idle needs no card: the REC button already says "not recording".
-        if (recorder.recording) {
-            RecordingStatusCard(
-                recording = true,
-                elapsedSec = recElapsedSec,
-                points = recorder.points.size,
-                distanceMeters = recorder.distanceMeters,
-                rejectedAccuracy = recorder.rejectedAccuracy,
-                onRecPressed = { onRecPressed() },
-            )
-        }
-
-        corridorProgress?.let { (d, ttl) ->
-            Surface(
-                modifier = Modifier.gestureBarrier(),
-                shape = MapButtonShape,
-                color = MapPanelColor,
-                contentColor = MapPanelContent,
-                shadowElevation = 4.dp,
-            ) {
-                Text(
-                    tr("Карты маршрута: ", "Route maps: ") + "$d/$ttl",
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-            }
-        }
-        }
-
-        pickTarget?.let { target ->
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 10.dp)
-                    .gestureBarrier(),
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.94f),
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ) {
-                Text(
-                    if (target == RouteTarget.FROM) {
-                        tr("Укажите точку «Откуда» (клик по карте)", "Tap map for “From” point")
+                val rotation =
+                    if (headingNow != null && bearing != null) {
+                        (bearing - headingNow).toFloat()
                     } else {
-                        tr("Укажите точку «Куда» (клик по карте)", "Tap map for “To” point")
-                    },
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-        }
-
-        // POI toggle + Layers, with Search right under Layers: top-right corner.
-        Column(
-            Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 10.dp, end = 10.dp)
-                .gestureBarrier(),
-            verticalArrangement = Arrangement.spacedBy(controlSpacing),
-            horizontalAlignment = Alignment.End,
-        ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(controlSpacing),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MapControl(
-                // Eye, not a pin: a pin reads as "my location" and hid the on/off state.
-                if (settings.showPois) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                tr("Точки POI: вкл/выкл", "POI points: on/off"),
-                settings.showPois,
-                size = controlSize,
-            ) {
-                onSettingsChange(settings.copy(showPois = !settings.showPois))
-            }
-            Box {
-                MapControl(
-                    Icons.Filled.Layers,
-                    tr("Слои", "Layers"),
-                    settings.mapLayer == "satellite" || settings.overlayEnabled,
-                    size = controlSize,
-                ) {
-                    showLayers = true
-                }
-                if (showLayers) {
-                    MapLayersSheet(
-                        settings = settings,
-                        onSettingsChange = onSettingsChange,
-                        allStyles = MapStyles.all + ru.azimut.app.core.map.UserXyz.asStyles(),
-                        overlayOptions = MapStyles.satelliteOptions +
-                            UserMaps.stylesFlow.collectAsState().value.map { it.cacheLayer to Pair(it.titleRu, it.titleEn) },
-                        onPoiTypes = { showPoiTypes = true },
-                        onDismiss = { showLayers = false },
-                    )
-                }
-            }
-        }
-            MapControl(Icons.Filled.Search, tr("Поиск", "Search"), size = controlSize) { showSearch = true }
-            if (showSearch) {
-                MapSearchSheet(
-                    points = points + remember(poiVersion) { ru.azimut.app.core.poi.PoiCache.asWaypoints() },
-                    onGo = { gotoTarget = it; gotoKey++ },
-                    onDismiss = { showSearch = false },
-                )
-            }
-        }
-
-        // Right side controls; the strip swallows taps so misses hit nothing.
-        // In landscape (~390 dp high) the centred strip used to run into «Поиск» above and
-        // the menu button below. Keep it between those corners and scroll when it does not
-        // fit, so the buttons never overlap whatever the screen height is.
-        val railReserve = controlSize * 2 + controlSpacing + 16.dp
-        val railMaxHeight = (screenHeight - railReserve * 2).coerceAtLeast(controlSize * 2 + controlSpacing)
-        Column(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .heightIn(max = railMaxHeight)
-                .padding(top = 10.dp, end = 10.dp, bottom = 10.dp)
-                .verticalScroll(rememberScrollState())
-                .gestureBarrier(),
-            verticalArrangement = Arrangement.spacedBy(controlSpacing),
-            horizontalAlignment = Alignment.End,
-        ) {
-            HoverTooltip(if (recorder.recording) stopRecordingTooltip else startRecordingTooltip) {
-                FilledIconButton(
-                    onClick = { onRecPressed() },
-                    modifier = Modifier.size(recordSize).shadow(4.dp, MapButtonShape),
-                    shape = MapButtonShape,
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = if (recorder.recording) MapRecordRed else MapPanelColor,
-                        contentColor = if (recorder.recording) Color.White else MapPanelContent,
-                    ),
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = if (recorder.recording) Icons.Filled.Stop else Icons.Filled.FiberManualRecord,
-                            contentDescription = if (recorder.recording) tr("Остановить", "Stop") else tr("Записать", "Record"),
-                            tint = if (recorder.recording) Color.White else MapRecordRed,
-                            modifier = Modifier.size(if (compact) 20.dp else 24.dp),
-                        )
-                        Text(
-                            if (recorder.recording) "STOP" else "REC",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                        )
+                        0f
                     }
-                }
-            }
-
-            if (recorder.recording) {
-                MapControl(
-                    Icons.Filled.Pause,
-                    if (recorder.paused) tr("Продолжить запись", "Resume recording")
-                    else tr("Пауза записи", "Pause recording"),
-                    recorder.paused,
-                    size = controlSize,
-                ) { TrackRecorder.setPaused(!recorder.paused) }
-            }
-
-
-            MapControl(
-                Icons.Filled.Route,
-                tr("Маршрут", "Route"),
-                routeResult?.ok == true,
-                size = controlSize,
-            ) {
-                routeDialogOpen = true
-                secondaryMenu = null
-            }
-
-
-
-
-            if (showPoiTypes) {
-                AlertDialog(
-                    onDismissRequest = { showPoiTypes = false },
-                    title = { Text(tr("Типы POI", "POI types")) },
-                    text = {
-                        Column(
-                            modifier = Modifier
-                                .heightIn(max = 420.dp)
-                                .verticalScroll(rememberScrollState()),
-                        ) {
-                            PoiTypes.ALL.forEach { type ->
-                                val checked = type in settings.poiTypes
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            val next = if (checked) {
-                                                settings.poiTypes - type
-                                            } else {
-                                                settings.poiTypes + type
-                                            }
-                                            onSettingsChange(settings.copy(poiTypes = next))
-                                        }
-                                        .padding(vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Checkbox(checked = checked, onCheckedChange = null)
-                                    Text(
-                                        poiTypeLabel(type),
-                                        modifier = Modifier.weight(1f),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                    Text(
-                                        (poiTypeCounts[type] ?: 0).toString(),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(onClick = { showPoiTypes = false }) {
-                            Text(tr("Готово", "Done"))
-                        }
-                    },
-                    dismissButton = {
-                        Row {
-                            TextButton(
-                                onClick = {
-                                    onSettingsChange(settings.copy(poiTypes = PoiTypes.defaults))
-                                },
-                            ) { Text(tr("Все", "All")) }
-                            TextButton(
-                                onClick = {
-                                    onSettingsChange(settings.copy(poiTypes = emptySet()))
-                                },
-                            ) { Text(tr("Ничего", "None")) }
-                        }
-                    },
-                )
-            }
-
-
-            MapControl(
-                Icons.Filled.Explore,
-                orientationLabel(orientation),
-                orientation == "course",
-                iconRotation = -mapBearing,
-                size = controlSize,
-            ) {
-                // A manual rotation is corrected first; the next tap switches the mode.
-                val actual = cameraBearing
-                val manualRotation = actual != null &&
-                    ((actual - mapBearing + 540f) % 360f - 180f).let { it > 3f || it < -3f }
-                if (manualRotation) {
-                    orientationReset++
-                } else {
-                    onSettingsChange(
-                        settings.copy(orientationMode = if (orientation == "course") "north" else "course")
-                    )
-                }
-            }
-
-        }
-
-        // Bottom-right: back to my location, Menu right under it.
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .navigationBarsPadding()
-                .padding(end = 10.dp, bottom = 10.dp)
-                .gestureBarrier(),
-            verticalArrangement = Arrangement.spacedBy(controlSpacing),
-            horizontalAlignment = Alignment.End,
-        ) {
-            if (currentGeo != null && camera != null) {
-                MapControl(
-                    Icons.Filled.MyLocation,
-                    tr("К текущему местоположению", "Back to location"),
-                    size = controlSize,
-                ) { recenter++ }
-            }
-            MapControl(Icons.Filled.Menu, tr("Меню", "Menu"), size = controlSize) { showMenu = true }
-            if (showMenu) {
-                MapMenuSheet(
-                    onDismiss = { showMenu = false },
-                    onPoints = { showMenu = false; onOpenPoints() },
-                    onJournal = { showMenu = false; onOpenJournal() },
-                    onRoutes = { showMenu = false; onOpenRoutes() },
-                    onSettings = { showMenu = false; onOpenSettings() },
-                    onHelp = { showMenu = false; onOpenHelp() },
-                    onTools = onOpenTools?.let { open -> ({ showMenu = false; open() }) },
-                    onDownloadPoi = { showMenu = false; downloadPoiHere() },
-                    onDownloadArea = if (PlatformInfo.isDesktop) null else ({ showMenu = false; areaDownload++ }),
-                    baseSet = settings.basePoint != null,
-                    baseDistanceText = currentGeo?.let { here ->
-                        settings.basePoint?.let { base -> formatDistance(distanceMeters(here, base)) }
-                    },
-                    onSaveBase = {
-                        showMenu = false
-                        val fix = recorder.lastFix
-                        if (fix == null) {
-                            message = noFixMessage
-                        } else {
-                            onSettingsChange(settings.copy(baseLat = fix.lat, baseLon = fix.lon))
-                            message = baseSavedMessage
-                        }
-                    },
-                    susaninOn = settings.susaninEnabled,
-                    onToggleSusanin = {
-                        val next = !settings.susaninEnabled
-                        onSettingsChange(settings.copy(susaninEnabled = next))
-                        TrackRecorder.setSusanin(next)
-                    },
-                    onExitHere = if (settings.susaninEnabled) ({ showMenu = false; showExit = true }) else null,
-                    recording = recorder.recording,
-                    pointCount = recorder.points.size,
-                    poisShown = settings.showPois,
-                    onTogglePois = { onSettingsChange(settings.copy(showPois = !settings.showPois)) },
-                    // A track followed from the journal also counts as "tracks shown":
-                    // without it the menu claimed "hidden" and the tap turned everything on.
-                    tracksShown = backgroundTracks.isNotEmpty() || shownTrack != null,
-                    onToggleTracks = {
-                        if (backgroundTracks.isEmpty() && shownTrack == null) onShowAllTracks()
-                        else onHideAllTracks()
-                    },
-                )
-            }
-        }
-
-        // Bottom info
-        Column(
-            modifier = (if (wide) {
-                Modifier.align(Alignment.BottomStart).widthIn(max = 480.dp)
-            } else {
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-            })
-                .onSizeChanged { bottomPanelHeightPx = it.height }
-                .heightIn(max = panelMaxHeight)
-                .navigationBarsPadding()
-                .padding(start = 10.dp, top = 10.dp, end = 70.dp, bottom = 10.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (settings.bigSpeed) {
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 44.dp)
+                            .gestureBarrier(),
                     shape = RoundedCornerShape(12.dp),
-                    color = MapPanelColor,
-                    contentColor = MapPanelContent,
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.97f),
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     tonalElevation = 2.dp,
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            current?.speed?.let { ((it * 3.6).roundToInt()).toString() } ?: "—",
-                            style = MaterialTheme.typography.displayMedium,
+                        Icon(
+                            Icons.Filled.Navigation,
+                            contentDescription = tr("Направление", "Direction"),
+                            modifier = Modifier.size(26.dp).rotate(rotation),
+                            tint = MaterialTheme.colorScheme.primary,
                         )
-                        Text(
-                            " " + tr("км/ч", "km/h"),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(start = 6.dp),
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            formatDistance(recorder.distanceMeters),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
+                        Column {
+                            Text(target.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                            Text(
+                                (distance?.let { formatDistance(it) } ?: "—") +
+                                    (bearing?.let { " · ${it.roundToInt()}°" } ?: ""),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        IconButton(onClick = { navTarget.value = null }) {
+                            Icon(Icons.Filled.Close, contentDescription = tr("Закрыть", "Close"))
+                        }
                     }
                 }
             }
-            if (settings.susaninEnabled) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.96f),
-                    contentColor = MaterialTheme.colorScheme.onSecondary,
-                ) {
-                    Text(
-                        tr("Режим Сусанина", "Explorer Mode"),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+
+            MapContextMenu(
+                menu = secondaryMenu,
+                points = points,
+                camera = camera,
+                shownTrack = shownTrack,
+                backgroundTracks = backgroundTracks,
+                hasRoute = hasRoute,
+                onDismiss = { secondaryMenu = null },
+                onRouteFrom = {
+                    routeFrom = it
+                    routeDialogOpen = true
+                },
+                onRouteTo = {
+                    routeTo = it
+                    routeDialogOpen = true
+                },
+                onRouteHere = { point ->
+                    val from = routeFrom ?: currentGeo
+                    if (from == null) {
+                        message = noFixMessage
+                    } else {
+                        routeFrom = from
+                        routeTo = point
+                        buildRoute(from, point)
+                    }
+                },
+                onVia = { point ->
+                    routeVia = routeVia + point
+                    val from = routeFrom ?: currentGeo
+                    val to = routeTo
+                    if (routeResult?.ok == true && from != null && to != null) buildRoute(from, to)
+                },
+                onClearRoute = { clearRoute() },
+                onToggleTrack = { onToggleTrackShown(it) },
+                onRenameTrack = {
+                    renamingTrack = it
+                    renameTrackText = it.name
+                },
+                onDeleteTrack = { onDeleteTrack(it.id) },
+                onExportTrack = { hit ->
+                    routeScope.launch {
+                        val content = withContext(Dispatchers.Default) { Gpx.writeTrack(hit) }
+                        saveGpx(gpxFileName(hit.name), content)
+                    }
+                },
+                onCopyCoords = {
+                    clipboard.setText(
+                        AnnotatedString(
+                            formatCoord(it.lat, it.lon, dms = true) + "\n" +
+                                formatCoord(it.lat, it.lon),
+                        ),
                     )
-                }
+                    message = copiedCoordsMessage
+                },
+                onNavigateTo = { navTarget.value = it },
+                onDeletePoint = { onDeletePoint(it) },
+                onAddPoint = { picked = it },
+            )
+
+            renamingTrack?.let { track ->
+                AlertDialog(
+                    onDismissRequest = { renamingTrack = null },
+                    title = { Text(tr("Переименовать трек", "Rename track")) },
+                    text = {
+                        OutlinedTextField(
+                            value = renameTrackText,
+                            onValueChange = { renameTrackText = it },
+                            singleLine = true,
+                            label = { Text(tr("Название", "Name")) },
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                val name = renameTrackText.trim()
+                                if (name.isNotEmpty()) onRenameTrack(track, name)
+                                renamingTrack = null
+                            },
+                        ) { Text(tr("Сохранить", "Save")) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { renamingTrack = null }) { Text(tr("Отмена", "Cancel")) }
+                    },
+                )
             }
-            routeResult?.takeIf { it.ok }?.let { result ->
+
+            // Top status: satellites used in the fix.
+            val accuracy = current?.accuracy
+            val badgeColor =
+                if (accuracy == null || accuracy > 30f) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
+            Column(
+                modifier =
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(top = 10.dp, start = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF1565C0).copy(alpha = 0.94f),
-                    contentColor = Color.White,
+                    modifier =
+                        Modifier
+                            .gestureBarrier()
+                            // Never reach the POI/Layers buttons in the top-right corner.
+                            .widthIn(max = screenWidth - controlSize * 2 - controlSpacing - 30.dp)
+                            .clickable { infoExpanded = !infoExpanded },
+                    shape = MapButtonShape,
+                    color = MapPanelColor,
+                    contentColor = MapPanelContent,
+                    shadowElevation = 4.dp,
                 ) {
-                    Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = { routeCollapsed = !routeCollapsed },
-                                modifier = Modifier.size(32.dp),
-                            ) {
-                                Icon(
-                                    imageVector = if (routeCollapsed) Icons.Filled.ExpandMore
-                                    else Icons.Filled.ExpandLess,
-                                    contentDescription = if (routeCollapsed) {
-                                        tr("Развернуть", "Expand")
-                                    } else {
-                                        tr("Свернуть", "Collapse")
-                                    },
-                                    tint = Color.White,
-                                )
-                            }
+                    Column {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp).horizontalScroll(rememberScrollState()),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
                             Text(
-                                if (routeCollapsed) {
-                                    tr("Маршрут", "Route") + " · " + routeSummary(result)
-                                } else {
-                                    tr("Маршрут", "Route")
-                                },
+                                formatSpeed(current?.speed),
                                 style = MaterialTheme.typography.titleSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                             )
-                            if (!routeCollapsed) {
-                                TextButton(
-                                    onClick = { clearRoute() },
-                                    contentPadding = PaddingValues(horizontal = 8.dp),
-                                ) {
-                                    Text(
-                                        tr("Очистить", "Clear"),
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.labelLarge,
-                                    )
-                                }
-                            }
-                            TextButton(
-                                onClick = { routeCollapsed = true },
-                                contentPadding = PaddingValues(horizontal = 8.dp),
-                            ) {
+                            Text(
+                                current?.altitude?.let { "▲ ${it.roundToInt()} " + tr("м", "m") } ?: "▲ —",
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text(
+                                current
+                                    ?.bearing
+                                    ?.takeIf { (current.speed ?: 0f) >= MIN_COURSE_SPEED_MPS }
+                                    ?.let { "⌖ ${it.roundToInt()}°" } ?: "⌖ —",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MapAccent,
+                            )
+                            Icon(
+                                Icons.Filled.SatelliteAlt,
+                                contentDescription = tr("Спутники", "Satellites"),
+                                tint = badgeColor,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                satellites?.toString() ?: "—",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = badgeColor,
+                            )
+                            if (PlatformLocation.isSimulated) {
                                 Text(
-                                    tr("Скрыть", "Hide"),
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.labelLarge,
+                                    tr("СИМ", "SIM"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.secondary,
                                 )
                             }
                         }
-                        if (!routeCollapsed) {
-                            Text(
-                                routeSummary(result),
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            fuelText?.let { ft ->
+                        if (infoExpanded) {
+                            Column(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp)) {
                                 Text(
-                                    ft,
+                                    (if (current != null) formatCoord(current.lat, current.lon) else "—") +
+                                        (if (accuracy != null) " · ±${accuracy.roundToInt()} " + tr("м", "m") else ""),
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = Color(0xFFFFCC80),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            routeWarnings(result).forEach { warning ->
-                                Text(
-                                    "⚠ $warning",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = Color(0xFFFFCC80),
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
                                 )
-                            }
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                TextButton(
-                                    onClick = { planNameFor = result },
-                                    contentPadding = PaddingValues(horizontal = 8.dp),
-                                ) {
-                                    Text(
-                                        tr("Сохранить / GPX", "Save / GPX"),
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.labelLarge,
-                                    )
+                                val distanceLabel = tr("Пробег", "Distance")
+                                val pointsLabel = tr("Точек", "Points")
+                                val baseLabel = tr("До базы", "To base")
+                                val rallyLabel = tr("До сбора", "To rally")
+                                val details = mutableListOf<Pair<String, String>>()
+                                details.add(distanceLabel to formatDistance(recorder.distanceMeters))
+                                details.add(pointsLabel to recorder.points.size.toString())
+                                settings.basePoint?.let { base ->
+                                    currentGeo?.let { position ->
+                                        details.add(baseLabel to formatDistance(distanceMeters(position, base)))
+                                    }
                                 }
-                                TextButton(
-                                    onClick = {
-                                        onShowTrack(planOf(result, defaultPlanName()), true, ru.azimut.app.core.routing.FollowSetup())
-                                        routeResult = null
-                                    },
-                                    contentPadding = PaddingValues(horizontal = 8.dp),
-                                ) {
-                                    Text(
-                                        tr("Вести по маршруту", "Navigate"),
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.labelLarge,
-                                    )
+                                settings.rallyPoint?.let { rally ->
+                                    currentGeo?.let { position ->
+                                        details.add(rallyLabel to formatDistance(distanceMeters(position, rally)))
+                                    }
                                 }
-                                if (PlatformInfo.isDesktop) {
-                                    TextButton(
-                                        onClick = { corridorRequest = defaultPlanName() to result.points },
-                                        contentPadding = PaddingValues(horizontal = 8.dp),
-                                    ) {
+                                Row(
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    details.forEach { (label, value) ->
                                         Text(
-                                            tr("Карты вдоль маршрута", "Maps along route"),
-                                            color = Color.White,
-                                            style = MaterialTheme.typography.labelLarge,
+                                            "$label $value",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                 }
@@ -1816,24 +1448,621 @@ fun MapScreen(
                         }
                     }
                 }
-            }
-            if (routeResult?.ok != true) shownTrack?.let { track ->
-                ShownTrackCard(
-                    track = track,
-                    following = following,
-                    progress = followProgress,
-                    offRoute = offRoute,
-                    onFollow = { onShowTrack(track, it, followSetup) },
-                    onHide = { onShowTrack(null, false, ru.azimut.app.core.routing.FollowSetup()) },
-                    onDownloadMaps = if (PlatformInfo.isDesktop) {
-                        { corridorRequest = track.name to track.points.map { GeoPoint(it.lat, it.lon) } }
-                    } else {
-                        { requestCorridor(track) }
-                    },
-                )
+
+                // Idle needs no card: the REC button already says "not recording".
+                if (recorder.recording) {
+                    RecordingStatusCard(
+                        recording = true,
+                        elapsedSec = recElapsedSec,
+                        points = recorder.points.size,
+                        distanceMeters = recorder.distanceMeters,
+                        rejectedAccuracy = recorder.rejectedAccuracy,
+                        onRecPressed = { onRecPressed() },
+                    )
+                }
+
+                corridorProgress?.let { (d, ttl) ->
+                    Surface(
+                        modifier = Modifier.gestureBarrier(),
+                        shape = MapButtonShape,
+                        color = MapPanelColor,
+                        contentColor = MapPanelContent,
+                        shadowElevation = 4.dp,
+                    ) {
+                        Text(
+                            tr("Карты маршрута: ", "Route maps: ") + "$d/$ttl",
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                    }
+                }
             }
 
-        }
+            pickTarget?.let { target ->
+                Surface(
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 10.dp)
+                            .gestureBarrier(),
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.94f),
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ) {
+                    Text(
+                        if (target == RouteTarget.FROM) {
+                            tr("Укажите точку «Откуда» (клик по карте)", "Tap map for “From” point")
+                        } else {
+                            tr("Укажите точку «Куда» (клик по карте)", "Tap map for “To” point")
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+
+            // POI toggle + Layers, with Search right under Layers: top-right corner.
+            Column(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 10.dp, end = 10.dp)
+                    .gestureBarrier(),
+                verticalArrangement = Arrangement.spacedBy(controlSpacing),
+                horizontalAlignment = Alignment.End,
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(controlSpacing),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MapControl(
+                        // Eye, not a pin: a pin reads as "my location" and hid the on/off state.
+                        if (settings.showPois) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                        tr("Точки POI: вкл/выкл", "POI points: on/off"),
+                        settings.showPois,
+                        size = controlSize,
+                    ) {
+                        onSettingsChange(settings.copy(showPois = !settings.showPois))
+                    }
+                    Box {
+                        MapControl(
+                            Icons.Filled.Layers,
+                            tr("Слои", "Layers"),
+                            settings.mapLayer == "satellite" || settings.overlayEnabled,
+                            size = controlSize,
+                        ) {
+                            showLayers = true
+                        }
+                        if (showLayers) {
+                            MapLayersSheet(
+                                settings = settings,
+                                onSettingsChange = onSettingsChange,
+                                allStyles =
+                                    MapStyles.all +
+                                        ru.azimut.app.core.map.UserXyz
+                                            .asStyles(),
+                                overlayOptions =
+                                    MapStyles.satelliteOptions +
+                                        UserMaps.stylesFlow
+                                            .collectAsState()
+                                            .value
+                                            .map { it.cacheLayer to Pair(it.titleRu, it.titleEn) },
+                                onPoiTypes = { showPoiTypes = true },
+                                onDismiss = { showLayers = false },
+                            )
+                        }
+                    }
+                }
+                MapControl(Icons.Filled.Search, tr("Поиск", "Search"), size = controlSize) { showSearch = true }
+                if (showSearch) {
+                    MapSearchSheet(
+                        points =
+                            points +
+                                remember(poiVersion) {
+                                    ru.azimut.app.core.poi.PoiCache
+                                        .asWaypoints()
+                                },
+                        onGo = {
+                            gotoTarget = it
+                            gotoKey++
+                        },
+                        onDismiss = { showSearch = false },
+                    )
+                }
+            }
+
+            // Right side controls; the strip swallows taps so misses hit nothing.
+            // In landscape (~390 dp high) the centred strip used to run into «Поиск» above and
+            // the menu button below. Keep it between those corners and scroll when it does not
+            // fit, so the buttons never overlap whatever the screen height is.
+            val railReserve = controlSize * 2 + controlSpacing + 16.dp
+            val railMaxHeight = (screenHeight - railReserve * 2).coerceAtLeast(controlSize * 2 + controlSpacing)
+            Column(
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .heightIn(max = railMaxHeight)
+                        .padding(top = 10.dp, end = 10.dp, bottom = 10.dp)
+                        .verticalScroll(rememberScrollState())
+                        .gestureBarrier(),
+                verticalArrangement = Arrangement.spacedBy(controlSpacing),
+                horizontalAlignment = Alignment.End,
+            ) {
+                HoverTooltip(if (recorder.recording) stopRecordingTooltip else startRecordingTooltip) {
+                    FilledIconButton(
+                        onClick = { onRecPressed() },
+                        modifier = Modifier.size(recordSize).shadow(4.dp, MapButtonShape),
+                        shape = MapButtonShape,
+                        colors =
+                            IconButtonDefaults.filledIconButtonColors(
+                                containerColor = if (recorder.recording) MapRecordRed else MapPanelColor,
+                                contentColor = if (recorder.recording) Color.White else MapPanelContent,
+                            ),
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = if (recorder.recording) Icons.Filled.Stop else Icons.Filled.FiberManualRecord,
+                                contentDescription = if (recorder.recording) tr("Остановить", "Stop") else tr("Записать", "Record"),
+                                tint = if (recorder.recording) Color.White else MapRecordRed,
+                                modifier = Modifier.size(if (compact) 20.dp else 24.dp),
+                            )
+                            Text(
+                                if (recorder.recording) "STOP" else "REC",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+
+                if (recorder.recording) {
+                    MapControl(
+                        Icons.Filled.Pause,
+                        if (recorder.paused) {
+                            tr("Продолжить запись", "Resume recording")
+                        } else {
+                            tr("Пауза записи", "Pause recording")
+                        },
+                        recorder.paused,
+                        size = controlSize,
+                    ) { TrackRecorder.setPaused(!recorder.paused) }
+                }
+
+                MapControl(
+                    Icons.Filled.Route,
+                    tr("Маршрут", "Route"),
+                    routeResult?.ok == true,
+                    size = controlSize,
+                ) {
+                    routeDialogOpen = true
+                    secondaryMenu = null
+                }
+
+                if (showPoiTypes) {
+                    AlertDialog(
+                        onDismissRequest = { showPoiTypes = false },
+                        title = { Text(tr("Типы POI", "POI types")) },
+                        text = {
+                            Column(
+                                modifier =
+                                    Modifier
+                                        .heightIn(max = 420.dp)
+                                        .verticalScroll(rememberScrollState()),
+                            ) {
+                                PoiTypes.ALL.forEach { type ->
+                                    val checked = type in settings.poiTypes
+                                    Row(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    val next =
+                                                        if (checked) {
+                                                            settings.poiTypes - type
+                                                        } else {
+                                                            settings.poiTypes + type
+                                                        }
+                                                    onSettingsChange(settings.copy(poiTypes = next))
+                                                }.padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Checkbox(checked = checked, onCheckedChange = null)
+                                        Text(
+                                            poiTypeLabel(type),
+                                            modifier = Modifier.weight(1f),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                        Text(
+                                            (poiTypeCounts[type] ?: 0).toString(),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { showPoiTypes = false }) {
+                                Text(tr("Готово", "Done"))
+                            }
+                        },
+                        dismissButton = {
+                            Row {
+                                TextButton(
+                                    onClick = {
+                                        onSettingsChange(settings.copy(poiTypes = PoiTypes.defaults))
+                                    },
+                                ) { Text(tr("Все", "All")) }
+                                TextButton(
+                                    onClick = {
+                                        onSettingsChange(settings.copy(poiTypes = emptySet()))
+                                    },
+                                ) { Text(tr("Ничего", "None")) }
+                            }
+                        },
+                    )
+                }
+
+                MapControl(
+                    Icons.Filled.Explore,
+                    orientationLabel(orientation),
+                    orientation == "course",
+                    iconRotation = -mapBearing,
+                    size = controlSize,
+                ) {
+                    // A manual rotation is corrected first; the next tap switches the mode.
+                    val actual = cameraBearing
+                    val manualRotation =
+                        actual != null &&
+                            ((actual - mapBearing + 540f) % 360f - 180f).let { it > 3f || it < -3f }
+                    if (manualRotation) {
+                        orientationReset++
+                    } else {
+                        onSettingsChange(
+                            settings.copy(orientationMode = if (orientation == "course") "north" else "course"),
+                        )
+                    }
+                }
+            }
+
+            // Bottom-right: back to my location, Menu right under it.
+            Column(
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(end = 10.dp, bottom = 10.dp)
+                        .gestureBarrier(),
+                verticalArrangement = Arrangement.spacedBy(controlSpacing),
+                horizontalAlignment = Alignment.End,
+            ) {
+                if (currentGeo != null && camera != null) {
+                    MapControl(
+                        Icons.Filled.MyLocation,
+                        tr("К текущему местоположению", "Back to location"),
+                        size = controlSize,
+                    ) { recenter++ }
+                }
+                MapControl(Icons.Filled.Menu, tr("Меню", "Menu"), size = controlSize) { showMenu = true }
+                if (showMenu) {
+                    MapMenuSheet(
+                        onDismiss = { showMenu = false },
+                        onPoints = {
+                            showMenu = false
+                            onOpenPoints()
+                        },
+                        onJournal = {
+                            showMenu = false
+                            onOpenJournal()
+                        },
+                        onRoutes = {
+                            showMenu = false
+                            onOpenRoutes()
+                        },
+                        onSettings = {
+                            showMenu = false
+                            onOpenSettings()
+                        },
+                        onHelp = {
+                            showMenu = false
+                            onOpenHelp()
+                        },
+                        onTools =
+                            onOpenTools?.let { open ->
+                                (
+                                    {
+                                        showMenu = false
+                                        open()
+                                    }
+                                )
+                            },
+                        onDownloadPoi = {
+                            showMenu = false
+                            downloadPoiHere()
+                        },
+                        onDownloadArea =
+                            if (PlatformInfo.isDesktop) {
+                                null
+                            } else {
+                                (
+                                    {
+                                        showMenu = false
+                                        areaDownload++
+                                    }
+                                )
+                            },
+                        baseSet = settings.basePoint != null,
+                        baseDistanceText =
+                            currentGeo?.let { here ->
+                                settings.basePoint?.let { base -> formatDistance(distanceMeters(here, base)) }
+                            },
+                        onSaveBase = {
+                            showMenu = false
+                            val fix = recorder.lastFix
+                            if (fix == null) {
+                                message = noFixMessage
+                            } else {
+                                onSettingsChange(settings.copy(baseLat = fix.lat, baseLon = fix.lon))
+                                message = baseSavedMessage
+                            }
+                        },
+                        susaninOn = settings.susaninEnabled,
+                        onToggleSusanin = {
+                            val next = !settings.susaninEnabled
+                            onSettingsChange(settings.copy(susaninEnabled = next))
+                            TrackRecorder.setSusanin(next)
+                        },
+                        onExitHere =
+                            if (settings.susaninEnabled) {
+                                (
+                                    {
+                                        showMenu = false
+                                        showExit = true
+                                    }
+                                )
+                            } else {
+                                null
+                            },
+                        recording = recorder.recording,
+                        pointCount = recorder.points.size,
+                        poisShown = settings.showPois,
+                        onTogglePois = { onSettingsChange(settings.copy(showPois = !settings.showPois)) },
+                        // A track followed from the journal also counts as "tracks shown":
+                        // without it the menu claimed "hidden" and the tap turned everything on.
+                        tracksShown = backgroundTracks.isNotEmpty() || shownTrack != null,
+                        onToggleTracks = {
+                            if (backgroundTracks.isEmpty() && shownTrack == null) {
+                                onShowAllTracks()
+                            } else {
+                                onHideAllTracks()
+                            }
+                        },
+                    )
+                }
+            }
+
+            // Bottom info
+            Column(
+                modifier =
+                    (
+                        if (wide) {
+                            Modifier.align(Alignment.BottomStart).widthIn(max = 480.dp)
+                        } else {
+                            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        }
+                    ).onSizeChanged { bottomPanelHeightPx = it.height }
+                        .heightIn(max = panelMaxHeight)
+                        .navigationBarsPadding()
+                        .padding(start = 10.dp, top = 10.dp, end = 70.dp, bottom = 10.dp)
+                        .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (settings.bigSpeed) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MapPanelColor,
+                        contentColor = MapPanelContent,
+                        tonalElevation = 2.dp,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                current?.speed?.let { ((it * 3.6).roundToInt()).toString() } ?: "—",
+                                style = MaterialTheme.typography.displayMedium,
+                            )
+                            Text(
+                                " " + tr("км/ч", "km/h"),
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.padding(start = 6.dp),
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                formatDistance(recorder.distanceMeters),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                    }
+                }
+                if (settings.susaninEnabled) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.96f),
+                        contentColor = MaterialTheme.colorScheme.onSecondary,
+                    ) {
+                        Text(
+                            tr("Режим Сусанина", "Explorer Mode"),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                routeResult?.takeIf { it.ok }?.let { result ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF1565C0).copy(alpha = 0.94f),
+                        contentColor = Color.White,
+                    ) {
+                        Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = { routeCollapsed = !routeCollapsed },
+                                    modifier = Modifier.size(32.dp),
+                                ) {
+                                    Icon(
+                                        imageVector =
+                                            if (routeCollapsed) {
+                                                Icons.Filled.ExpandMore
+                                            } else {
+                                                Icons.Filled.ExpandLess
+                                            },
+                                        contentDescription =
+                                            if (routeCollapsed) {
+                                                tr("Развернуть", "Expand")
+                                            } else {
+                                                tr("Свернуть", "Collapse")
+                                            },
+                                        tint = Color.White,
+                                    )
+                                }
+                                Text(
+                                    if (routeCollapsed) {
+                                        tr("Маршрут", "Route") + " · " + routeSummary(result)
+                                    } else {
+                                        tr("Маршрут", "Route")
+                                    },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (!routeCollapsed) {
+                                    TextButton(
+                                        onClick = { clearRoute() },
+                                        contentPadding = PaddingValues(horizontal = 8.dp),
+                                    ) {
+                                        Text(
+                                            tr("Очистить", "Clear"),
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelLarge,
+                                        )
+                                    }
+                                }
+                                TextButton(
+                                    onClick = { routeCollapsed = true },
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
+                                ) {
+                                    Text(
+                                        tr("Скрыть", "Hide"),
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                }
+                            }
+                            if (!routeCollapsed) {
+                                Text(
+                                    routeSummary(result),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                fuelText?.let { ft ->
+                                    Text(
+                                        ft,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color(0xFFFFCC80),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                routeWarnings(result).forEach { warning ->
+                                    Text(
+                                        "⚠ $warning",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color(0xFFFFCC80),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    TextButton(
+                                        onClick = { planNameFor = result },
+                                        contentPadding = PaddingValues(horizontal = 8.dp),
+                                    ) {
+                                        Text(
+                                            tr("Сохранить / GPX", "Save / GPX"),
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelLarge,
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            onShowTrack(
+                                                planOf(result, defaultPlanName()),
+                                                true,
+                                                ru.azimut.app.core.routing
+                                                    .FollowSetup(),
+                                            )
+                                            routeResult = null
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 8.dp),
+                                    ) {
+                                        Text(
+                                            tr("Вести по маршруту", "Navigate"),
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelLarge,
+                                        )
+                                    }
+                                    if (PlatformInfo.isDesktop) {
+                                        TextButton(
+                                            onClick = { corridorRequest = defaultPlanName() to result.points },
+                                            contentPadding = PaddingValues(horizontal = 8.dp),
+                                        ) {
+                                            Text(
+                                                tr("Карты вдоль маршрута", "Maps along route"),
+                                                color = Color.White,
+                                                style = MaterialTheme.typography.labelLarge,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (routeResult?.ok != true) {
+                    shownTrack?.let { track ->
+                        ShownTrackCard(
+                            track = track,
+                            following = following,
+                            progress = followProgress,
+                            offRoute = offRoute,
+                            onFollow = { onShowTrack(track, it, followSetup) },
+                            onHide = {
+                                onShowTrack(
+                                    null,
+                                    false,
+                                    ru.azimut.app.core.routing
+                                        .FollowSetup(),
+                                )
+                            },
+                            onDownloadMaps =
+                                if (PlatformInfo.isDesktop) {
+                                    { corridorRequest = track.name to track.points.map { GeoPoint(it.lat, it.lon) } }
+                                } else {
+                                    { requestCorridor(track) }
+                                },
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -1841,7 +2070,10 @@ fun MapScreen(
         StartRecordingDialog(
             settings = settings,
             onSettingsChange = onSettingsChange,
-            onStart = { showStartRecording = false; RecordingControl.start(settings) },
+            onStart = {
+                showStartRecording = false
+                RecordingControl.start(settings)
+            },
             onDismiss = { showStartRecording = false },
         )
     }
@@ -1852,13 +2084,19 @@ fun MapScreen(
                 continueCandidate = null
                 RecordingControl.start(settings, continueFrom = last)
             },
-            onNew = { continueCandidate = null; showStartRecording = true },
+            onNew = {
+                continueCandidate = null
+                showStartRecording = true
+            },
             onDismiss = { continueCandidate = null },
         )
     }
     if (showStopRecording) {
         StopRecordingDialog(
-            onStop = { showStopRecording = false; RecordingControl.stop() },
+            onStop = {
+                showStopRecording = false
+                RecordingControl.stop()
+            },
             onDismiss = { showStopRecording = false },
         )
     }
@@ -1882,7 +2120,7 @@ fun MapScreen(
                         category = type,
                         photos = photos,
                         voiceNotes = voiceNotes,
-                    )
+                    ),
                 )
                 picked = null
                 message = waypointSavedMessage
@@ -1898,7 +2136,10 @@ fun MapScreen(
                 onDeletePoint(wp)
                 selectedWaypoint = null
             },
-            onNavigate = { navTarget.value = wp; selectedWaypoint = null },
+            onNavigate = {
+                navTarget.value = wp
+                selectedWaypoint = null
+            },
         )
     }
 
@@ -1915,10 +2156,11 @@ fun MapScreen(
                 routeScope.launch {
                     val saveResult = onSavePlan(planOf(result, name))
                     planNameFor = null
-                    message = saveResult.fold(
-                        onSuccess = { planSavedMessage },
-                        onFailure = { planSaveErrorMessage + (it.message ?: it.toString()) },
-                    )
+                    message =
+                        saveResult.fold(
+                            onSuccess = { planSavedMessage },
+                            onFailure = { planSaveErrorMessage + (it.message ?: it.toString()) },
+                        )
                 }
             },
             onExport = { name ->
@@ -1982,15 +2224,16 @@ fun MapScreen(
                 pickTarget = null
             },
             segmentsProgress = segmentsProgress,
-            missingSegmentCount = run {
-                val from = routeFrom ?: currentGeo
-                val to = routeTo
-                if (routeResult?.error == RouteError.NO_SEGMENTS && from != null && to != null) {
-                    RouteData.missingSegments(listOf(from) + routeVia + listOf(to)).size
-                } else {
-                    0
-                }
-            },
+            missingSegmentCount =
+                run {
+                    val from = routeFrom ?: currentGeo
+                    val to = routeTo
+                    if (routeResult?.error == RouteError.NO_SEGMENTS && from != null && to != null) {
+                        RouteData.missingSegments(listOf(from) + routeVia + listOf(to)).size
+                    } else {
+                        0
+                    }
+                },
             onDownloadSegments = { downloadRoutingData() },
             fuelText = fuelText.orEmpty(),
             summaries = trackSummaries,
@@ -1998,7 +2241,10 @@ fun MapScreen(
                 routeDialogOpen = false
                 onShowSaved(summary, follow)
             },
-            onOpenJournal = { routeDialogOpen = false; onOpenJournal() },
+            onOpenJournal = {
+                routeDialogOpen = false
+                onOpenJournal()
+            },
         )
     }
 
@@ -2028,13 +2274,14 @@ fun MapScreen(
     }
 
     if (showExit) {
-        val targets = buildList {
-            settings.basePoint?.let { add(tr("База", "Base") to it) }
-            settings.rallyPoint?.let { add(tr("Точка сбора", "Rally point") to it) }
-            recorder.points.lastOrNull()?.let {
-                add(tr("Последняя точка трека", "Last track point") to GeoPoint(it.lat, it.lon))
+        val targets =
+            buildList {
+                settings.basePoint?.let { add(tr("База", "Base") to it) }
+                settings.rallyPoint?.let { add(tr("Точка сбора", "Rally point") to it) }
+                recorder.points.lastOrNull()?.let {
+                    add(tr("Последняя точка трека", "Last track point") to GeoPoint(it.lat, it.lon))
+                }
             }
-        }
         AlertDialog(
             onDismissRequest = { showExit = false },
             title = { Text(tr("Выйти отсюда", "Get me out")) },
@@ -2085,5 +2332,4 @@ fun MapScreen(
             },
         )
     }
-
 }

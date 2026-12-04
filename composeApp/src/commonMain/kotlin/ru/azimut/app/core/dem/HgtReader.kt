@@ -6,15 +6,20 @@ package ru.azimut.app.core.dem
  * SRTM files have no header.
  */
 object HgtReader {
-    fun parse(fileName: String, bytes: ByteArray): DemTile? {
+    fun parse(
+        fileName: String,
+        bytes: ByteArray,
+    ): DemTile? {
         if (bytes.size < 4) return null
-        val rows = when (bytes.size) {
-            1201 * 1201 * 2 -> 1201
-            3601 * 3601 * 2 -> 3601
-            else -> return null
-        }
-        val bounds = DemIndex.tileBounds(fileName.substringBeforeLast('.'))
-            ?: return null
+        val rows =
+            when (bytes.size) {
+                1201 * 1201 * 2 -> 1201
+                3601 * 3601 * 2 -> 3601
+                else -> return null
+            }
+        val bounds =
+            DemIndex.tileBounds(fileName.substringBeforeLast('.'))
+                ?: return null
         val (lat, lonLeft) = bounds
         // SW-corner label: the file's first row is the NORTH edge (lat+1), descending south.
         val data = ShortArray(rows * rows)

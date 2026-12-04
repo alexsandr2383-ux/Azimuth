@@ -15,6 +15,8 @@ data class LanServerInfo(
 expect object LanSyncService {
     /** Starts the server; null on failure (port busy, etc.). */
     fun start(): LanServerInfo?
+
     fun stop()
+
     val running: Boolean
 }

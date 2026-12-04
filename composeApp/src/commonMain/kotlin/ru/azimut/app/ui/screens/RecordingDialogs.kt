@@ -21,28 +21,33 @@ import ru.azimut.app.ui.components.PlatformBackHandler
 import ru.azimut.app.ui.tr
 
 /** Recording accuracy presets (idea from AlpineQuest): one choice instead of raw seconds. */
-internal enum class RecordingPreset(val intervalSec: Int, val batterySaver: Boolean) {
+internal enum class RecordingPreset(
+    val intervalSec: Int,
+    val batterySaver: Boolean,
+) {
     ECONOMY(10, true),
     GOOD(3, false),
-    FAST(1, false);
+    FAST(1, false),
+    ;
 
     @Composable
-    fun title(): String = when (this) {
-        ECONOMY -> tr("Экономно", "Economy")
-        GOOD -> tr("Хорошая точность", "Good accuracy")
-        FAST -> tr("Быстрая запись", "Fast recording")
-    }
+    fun title(): String =
+        when (this) {
+            ECONOMY -> tr("Экономно", "Economy")
+            GOOD -> tr("Хорошая точность", "Good accuracy")
+            FAST -> tr("Быстрая запись", "Fast recording")
+        }
 
     @Composable
-    fun hint(): String = when (this) {
-        ECONOMY -> tr("Многодневные походы, экономит батарею", "Multi-day hikes, saves battery")
-        GOOD -> tr("Многочасовые поездки", "Rides of several hours")
-        FAST -> tr("Короткие выезды с переменной скоростью", "Short rides with changing speed")
-    }
+    fun hint(): String =
+        when (this) {
+            ECONOMY -> tr("Многодневные походы, экономит батарею", "Multi-day hikes, saves battery")
+            GOOD -> tr("Многочасовые поездки", "Rides of several hours")
+            FAST -> tr("Короткие выезды с переменной скоростью", "Short rides with changing speed")
+        }
 
     companion object {
-        fun of(settings: AppSettings): RecordingPreset? =
-            entries.firstOrNull { it.intervalSec == settings.recordingIntervalSec && it.batterySaver == settings.batterySaver }
+        fun of(settings: AppSettings): RecordingPreset? = entries.firstOrNull { it.intervalSec == settings.recordingIntervalSec && it.batterySaver == settings.batterySaver }
     }
 }
 
@@ -100,7 +105,10 @@ internal fun StartRecordingDialog(
 
 /** Guards against accidentally ending a recording with one tap. */
 @Composable
-internal fun StopRecordingDialog(onStop: () -> Unit, onDismiss: () -> Unit) {
+internal fun StopRecordingDialog(
+    onStop: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     PlatformBackHandler(enabled = true) { onDismiss() }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -131,7 +139,7 @@ internal fun ContinueOrNewDialog(
                 tr(
                     "Продолжить трек «$lastTrackName» или начать новый? При продолжении новые точки допишутся в тот же трек.",
                     "Continue the track \"$lastTrackName\" or start a new one? Continued points are appended to the same track.",
-                )
+                ),
             )
         },
         confirmButton = { TextButton(onClick = onContinue) { Text(tr("Продолжить", "Continue")) } },

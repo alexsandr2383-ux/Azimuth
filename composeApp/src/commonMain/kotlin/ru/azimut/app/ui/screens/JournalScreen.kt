@@ -16,12 +16,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
@@ -65,7 +62,6 @@ import ru.azimut.app.core.routing.formatRouteDuration
 import ru.azimut.app.ui.LocalLang
 import ru.azimut.app.ui.components.BackHeader
 import ru.azimut.app.ui.components.EmptyState
-import ru.azimut.app.ui.components.InfoRow
 import ru.azimut.app.ui.components.PlatformBackHandler
 import ru.azimut.app.ui.components.gpxFileName
 import ru.azimut.app.ui.components.rememberBytesSaver
@@ -97,12 +93,15 @@ fun JournalScreen(
     var showTrash by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var sort by remember { mutableStateOf(ru.azimut.app.core.model.TrackSort.DATE) }
-    val scoped = remember(summaries, routesOnly) {
-        if (routesOnly) summaries.filter { it.kind == KIND_ROUTE } else summaries.filter { it.kind != KIND_ROUTE }
-    }
-    val shown = remember(scoped, query, sort) {
-        ru.azimut.app.core.model.TrackListOps.filterSort(scoped, query, sort)
-    }
+    val scoped =
+        remember(summaries, routesOnly) {
+            if (routesOnly) summaries.filter { it.kind == KIND_ROUTE } else summaries.filter { it.kind != KIND_ROUTE }
+        }
+    val shown =
+        remember(scoped, query, sort) {
+            ru.azimut.app.core.model.TrackListOps
+                .filterSort(scoped, query, sort)
+        }
     var confirmPurge by remember { mutableStateOf<ru.azimut.app.core.storage.TrashedTrack?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf<TrackSummary?>(null) }
@@ -121,65 +120,96 @@ fun JournalScreen(
         mutableStateOf<Triple<Track, ru.azimut.app.core.dem.ElevationProfile, ru.azimut.app.core.routing.FollowSetup>?>(null)
     }
     val loadFailed = tr("Не удалось открыть трек.", "Could not open the track.")
-    val noPlansMessage = tr(
-        "Нет сохранённых маршрутов для сравнения. Постройте маршрут на карте и сохраните его.",
-        "No saved routes to compare. Build a route on the map and save it first.",
-    )
+    val noPlansMessage =
+        tr(
+            "Нет сохранённых маршрутов для сравнения. Постройте маршрут на карте и сохраните его.",
+            "No saved routes to compare. Build a route on the map and save it first.",
+        )
 
     val savedPrefix = tr("GPX сохранён: ", "GPX saved: ")
     val saveFailed = tr("Не удалось сохранить GPX.", "Could not save GPX.")
     val saveGpx = rememberGpxSaver(onSaved = { message = savedPrefix + it }, onError = { message = saveFailed })
     val lang = LocalLang.current
     val scope = rememberCoroutineScope()
-    val demStore = remember { ru.azimut.app.core.dem.DemStore() }
+    val demStore =
+        remember {
+            ru.azimut.app.core.dem
+                .DemStore()
+        }
     val sheetSavedPrefix = tr("Сохранено: ", "Saved: ")
     val sheetSaveFailed = tr("Не удалось сохранить файл.", "Could not save the file.")
-    val saveSheet = rememberBytesSaver(
-        onSaved = { message = sheetSavedPrefix + it },
-        onError = { message = sheetSaveFailed },
-    )
+    val saveSheet =
+        rememberBytesSaver(
+            onSaved = { message = sheetSavedPrefix + it },
+            onError = { message = sheetSaveFailed },
+        )
 
     val sheetBuildFailed = tr("Не удалось построить лист экспорта.", "Could not build the export sheet.")
 
-    fun exportSheet(track: Track, pdf: Boolean) {
+    fun exportSheet(
+        track: Track,
+        pdf: Boolean,
+    ) {
         exporting = true
         scope.launch {
-            val bytes = withContext(Dispatchers.Default) {
-                val elev = ru.azimut.app.core.dem.TrackElevation.analyze(track, demStore)
-                val zones = ru.azimut.app.core.protected.ProtectedAreas.allPolygons()
-                val precheckResult = ru.azimut.app.core.export.TrackPrecheckEngine.check(track, demStore, zones, zones.isNotEmpty())
-                val lines = trackSheetLines(track, elev, precheckResult, lang == "en")
-                val sheet = ru.azimut.app.core.export.TrackSheet(
-                    track = track,
-                    waypoints = emptyList(),
-                    lines = lines,
-                    heights = elev.heights,
-                )
-                val png = ru.azimut.app.core.export.TrackImageRenderer.renderPng(sheet, 1200, 840)
-                if (png == null) {
-                    null
-                } else if (pdf) {
-                    val (rgb, w, h) = ru.azimut.app.core.export.TrackImagePixels.fromPng(png) ?: return@withContext null
-                    ru.azimut.app.core.export.PdfWriter().build(
-                        rgb, w, h,
-                        footerLines = listOf(
-                            "Azimuth export",
-                            "Distance km: ${"%.1f".format(track.distanceMeters / 1000.0)}",
-                            "Points: ${track.points.size}",
-                            if (precheckResult.zoneHits.isEmpty()) "No zone data / no hits" else "Zones: " +
-                                precheckResult.zoneHits.joinToString("; ").take(200),
-                            if (track.susanin) "Explorer mode (Susanin): yes" else "Explorer mode: no",
-                        ),
-                    )
-                } else {
-                    png
+            val bytes =
+                withContext(Dispatchers.Default) {
+                    val elev =
+                        ru.azimut.app.core.dem.TrackElevation
+                            .analyze(track, demStore)
+                    val zones =
+                        ru.azimut.app.core.protected.ProtectedAreas
+                            .allPolygons()
+                    val precheckResult =
+                        ru.azimut.app.core.export.TrackPrecheckEngine
+                            .check(track, demStore, zones, zones.isNotEmpty())
+                    val lines = trackSheetLines(track, elev, precheckResult, lang == "en")
+                    val sheet =
+                        ru.azimut.app.core.export.TrackSheet(
+                            track = track,
+                            waypoints = emptyList(),
+                            lines = lines,
+                            heights = elev.heights,
+                        )
+                    val png =
+                        ru.azimut.app.core.export.TrackImageRenderer
+                            .renderPng(sheet, 1200, 840)
+                    if (png == null) {
+                        null
+                    } else if (pdf) {
+                        val (rgb, w, h) =
+                            ru.azimut.app.core.export.TrackImagePixels
+                                .fromPng(png) ?: return@withContext null
+                        ru.azimut.app.core.export.PdfWriter().build(
+                            rgb,
+                            w,
+                            h,
+                            footerLines =
+                                listOf(
+                                    "Azimuth export",
+                                    "Distance km: ${"%.1f".format(track.distanceMeters / 1000.0)}",
+                                    "Points: ${track.points.size}",
+                                    if (precheckResult.zoneHits.isEmpty()) {
+                                        "No zone data / no hits"
+                                    } else {
+                                        "Zones: " +
+                                            precheckResult.zoneHits.joinToString("; ").take(200)
+                                    },
+                                    if (track.susanin) "Explorer mode (Susanin): yes" else "Explorer mode: no",
+                                ),
+                        )
+                    } else {
+                        png
+                    }
                 }
-            }
             exporting = false
             if (bytes == null) {
                 message = sheetBuildFailed
             } else {
-                val stamp = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+                val stamp =
+                    kotlinx.datetime.Clock.System
+                        .now()
+                        .toEpochMilliseconds()
                 val ext = if (pdf) ".pdf" else ".png"
                 saveSheet(
                     "azimut-track-$stamp$ext",
@@ -190,7 +220,10 @@ fun JournalScreen(
         }
     }
 
-    fun withTrack(summary: TrackSummary, action: (Track) -> Unit) {
+    fun withTrack(
+        summary: TrackSummary,
+        action: (Track) -> Unit,
+    ) {
         scope.launch {
             val track = withContext(Dispatchers.IO) { loadTrack(summary.id) }
             if (track == null) message = loadFailed else action(track)
@@ -212,9 +245,11 @@ fun JournalScreen(
                 expandedId = null
                 return@launch
             }
-            val profile = withContext(Dispatchers.Default) {
-                ru.azimut.app.core.dem.TrackElevation.analyze(track, demStore)
-            }
+            val profile =
+                withContext(Dispatchers.Default) {
+                    ru.azimut.app.core.dem.TrackElevation
+                        .analyze(track, demStore)
+                }
             if (expandedId == summary.id) expandedData = track to profile
         }
     }
@@ -222,9 +257,9 @@ fun JournalScreen(
     Column(Modifier.fillMaxSize()) {
         BackHeader(tr("Коллекции", "Collections"), onBack)
         ru.azimut.app.ui.components.CollectionsTabs(
-                if (routesOnly) ru.azimut.app.Screen.Routes else ru.azimut.app.Screen.Journal,
-                onSwitchTab,
-            )
+            if (routesOnly) ru.azimut.app.Screen.Routes else ru.azimut.app.Screen.Journal,
+            onSwitchTab,
+        )
         if (trash.isNotEmpty()) {
             TextButton(onClick = { showTrash = true }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 Text(tr("Недавно удалённые (${trash.size})", "Recently deleted (${trash.size})"))
@@ -243,7 +278,11 @@ fun JournalScreen(
                     singleLine = true,
                     label = { Text(tr("Поиск по названию", "Search by name")) },
                 )
-                TextButton(onClick = { sort = ru.azimut.app.core.model.TrackListOps.next(sort) }) {
+                TextButton(onClick = {
+                    sort =
+                        ru.azimut.app.core.model.TrackListOps
+                            .next(sort)
+                }) {
                     Text(
                         when (sort) {
                             ru.azimut.app.core.model.TrackSort.DATE -> tr("По дате", "By date")
@@ -266,12 +305,14 @@ fun JournalScreen(
                         "Поездок пока нет. Нажмите «Записать» на карте или сохраните построенный маршрут.",
                         "No trips yet. Record a track or save a built route.",
                     )
-                }
+                },
             )
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+                contentPadding =
+                    androidx.compose.foundation.layout
+                        .PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(shown, key = { it.id }) { track ->
@@ -308,7 +349,17 @@ fun JournalScreen(
                                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                         DropdownMenuItem(
                                             text = { Text(tr("На карте", "On map")) },
-                                            onClick = { menuOpen = false; withTrack(track) { onShow(it, false, ru.azimut.app.core.routing.FollowSetup()) } },
+                                            onClick = {
+                                                menuOpen = false
+                                                withTrack(track) {
+                                                    onShow(
+                                                        it,
+                                                        false,
+                                                        ru.azimut.app.core.routing
+                                                            .FollowSetup(),
+                                                    )
+                                                }
+                                            },
                                         )
                                         DropdownMenuItem(
                                             text = { Text(tr("Вести", "Navigate")) },
@@ -316,14 +367,18 @@ fun JournalScreen(
                                                 menuOpen = false
                                                 withTrack(track) { t ->
                                                     scope.launch {
-                                                        val profile = withContext(Dispatchers.Default) {
-                                                            ru.azimut.app.core.dem.TrackElevation.analyze(t, demStore)
-                                                        }
-                                                        preStart = Triple(
-                                                            t,
-                                                            profile,
-                                                            ru.azimut.app.core.routing.FollowSetup(),
-                                                        )
+                                                        val profile =
+                                                            withContext(Dispatchers.Default) {
+                                                                ru.azimut.app.core.dem.TrackElevation
+                                                                    .analyze(t, demStore)
+                                                            }
+                                                        preStart =
+                                                            Triple(
+                                                                t,
+                                                                profile,
+                                                                ru.azimut.app.core.routing
+                                                                    .FollowSetup(),
+                                                            )
                                                     }
                                                 }
                                             },
@@ -350,12 +405,18 @@ fun JournalScreen(
                                                 menuOpen = false
                                                 withTrack(track) { t ->
                                                     scope.launch {
-                                                        val result = withContext(Dispatchers.Default) {
-                                                            val zones = ru.azimut.app.core.protected.ProtectedAreas.allPolygons()
-                                                            ru.azimut.app.core.export.TrackPrecheckEngine.check(
-                                                                t, demStore, zones, zones.isNotEmpty(),
-                                                            )
-                                                        }
+                                                        val result =
+                                                            withContext(Dispatchers.Default) {
+                                                                val zones =
+                                                                    ru.azimut.app.core.protected.ProtectedAreas
+                                                                        .allPolygons()
+                                                                ru.azimut.app.core.export.TrackPrecheckEngine.check(
+                                                                    t,
+                                                                    demStore,
+                                                                    zones,
+                                                                    zones.isNotEmpty(),
+                                                                )
+                                                            }
                                                         precheck = t to result
                                                     }
                                                 }
@@ -364,7 +425,10 @@ fun JournalScreen(
                                         HorizontalDivider()
                                         DropdownMenuItem(
                                             text = { Text(tr("Фоном на карте: вкл/выкл", "Background on map: on/off")) },
-                                            onClick = { menuOpen = false; withTrack(track) { onToggleShown(it) } },
+                                            onClick = {
+                                                menuOpen = false
+                                                withTrack(track) { onToggleShown(it) }
+                                            },
                                         )
                                         HorizontalDivider()
                                         DropdownMenuItem(
@@ -382,12 +446,18 @@ fun JournalScreen(
                                         )
                                         DropdownMenuItem(
                                             text = { Text(tr("Экспорт PNG", "Export PNG")) },
-                                            onClick = { menuOpen = false; withTrack(track) { exportSheet(it, pdf = false) } },
+                                            onClick = {
+                                                menuOpen = false
+                                                withTrack(track) { exportSheet(it, pdf = false) }
+                                            },
                                             enabled = !exporting,
                                         )
                                         DropdownMenuItem(
                                             text = { Text(tr("Экспорт PDF", "Export PDF")) },
-                                            onClick = { menuOpen = false; withTrack(track) { exportSheet(it, pdf = true) } },
+                                            onClick = {
+                                                menuOpen = false
+                                                withTrack(track) { exportSheet(it, pdf = true) }
+                                            },
                                             enabled = !exporting,
                                         )
                                         HorizontalDivider()
@@ -398,7 +468,10 @@ fun JournalScreen(
                                                     color = MaterialTheme.colorScheme.error,
                                                 )
                                             },
-                                            onClick = { menuOpen = false; confirmDelete = track },
+                                            onClick = {
+                                                menuOpen = false
+                                                confirmDelete = track
+                                            },
                                         )
                                     }
                                 }
@@ -421,12 +494,13 @@ fun JournalScreen(
                                 if (data != null) {
                                     val t = data.first
                                     val plannedSec = t.plannedTimeSeconds
-                                    val durationMs = if (t.kind == KIND_ROUTE && plannedSec != null) {
-                                        (plannedSec * 1000).toLong()
-                                    } else {
-                                        val last = t.points.lastOrNull()?.timeMillis ?: 0
-                                        (last - t.startedAt).coerceAtLeast(0)
-                                    }
+                                    val durationMs =
+                                        if (t.kind == KIND_ROUTE && plannedSec != null) {
+                                            (plannedSec * 1000).toLong()
+                                        } else {
+                                            val last = t.points.lastOrNull()?.timeMillis ?: 0
+                                            (last - t.startedAt).coerceAtLeast(0)
+                                        }
                                     Stat(tr("Время", "Time"), formatDuration(durationMs))
                                     if (data.second.hasData) {
                                         Stat(tr("Набор", "Ascend"), "↑ ${data.second.ascendMeters.toInt()} м")
@@ -483,12 +557,16 @@ fun JournalScreen(
             title = { Text(tr("Ведение по треку", "Follow track")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val durSec = if (track.kind == KIND_ROUTE) {
-                        track.plannedTimeSeconds?.toLong()
-                    } else {
-                        track.points.lastOrNull()?.timeMillis
-                            ?.takeIf { it > track.startedAt }?.let { (it - track.startedAt) / 1000 }
-                    }
+                    val durSec =
+                        if (track.kind == KIND_ROUTE) {
+                            track.plannedTimeSeconds?.toLong()
+                        } else {
+                            track.points
+                                .lastOrNull()
+                                ?.timeMillis
+                                ?.takeIf { it > track.startedAt }
+                                ?.let { (it - track.startedAt) / 1000 }
+                        }
                     Text(
                         track.name + " · " + formatDistance(track.distanceMeters) +
                             (durSec?.let { " · " + formatDuration(it * 1000) } ?: ""),
@@ -610,30 +688,43 @@ fun JournalScreen(
                                 fetchingDem = true
                                 val start = track.points.first()
                                 scope.launch {
-                                    val report = ru.azimut.app.core.dem.DataFetcher.fetch(
-                                        listOf(ru.azimut.app.core.dem.DataNeed.DEM),
-                                        start.lat, start.lon,
-                                        ru.azimut.app.core.dem.DemSources.builtIn.first(),
-                                        "",
-                                    )
+                                    val report =
+                                        ru.azimut.app.core.dem.DataFetcher.fetch(
+                                            listOf(ru.azimut.app.core.dem.DataNeed.DEM),
+                                            start.lat,
+                                            start.lon,
+                                            ru.azimut.app.core.dem.DemSources.builtIn
+                                                .first(),
+                                            "",
+                                        )
                                     fetchingDem = false
-                                    message = if (report.demImported > 0) {
-                                        demFetchDone + report.demImported
-                                    } else {
-                                        demFetchFail
-                                    }
+                                    message =
+                                        if (report.demImported > 0) {
+                                            demFetchDone + report.demImported
+                                        } else {
+                                            demFetchFail
+                                        }
                                     // Recompute the precheck with the fresh DEM.
-                                    val zones = ru.azimut.app.core.protected.ProtectedAreas.allPolygons()
-                                    val updated = ru.azimut.app.core.export.TrackPrecheckEngine.check(
-                                        track, demStore, zones, zones.isNotEmpty(),
-                                    )
+                                    val zones =
+                                        ru.azimut.app.core.protected.ProtectedAreas
+                                            .allPolygons()
+                                    val updated =
+                                        ru.azimut.app.core.export.TrackPrecheckEngine.check(
+                                            track,
+                                            demStore,
+                                            zones,
+                                            zones.isNotEmpty(),
+                                        )
                                     precheck = track to updated
                                 }
                             },
                         ) {
                             Text(
-                                if (fetchingDem) tr("Загрузка…", "Fetching…")
-                                else tr("Скачать DEM по треку", "Fetch DEM along the track"),
+                                if (fetchingDem) {
+                                    tr("Загрузка…", "Fetching…")
+                                } else {
+                                    tr("Скачать DEM по треку", "Fetch DEM along the track")
+                                },
                             )
                         }
                     }
@@ -663,13 +754,14 @@ fun JournalScreen(
                                 if (planned == null || planned.points.size < 2) {
                                     message = loadFailed
                                 } else {
-                                    compare = Triple(
-                                        recorded,
-                                        planned,
-                                        withContext(Dispatchers.Default) {
-                                            compareTracks(recorded, planned, demStore)
-                                        },
-                                    )
+                                    compare =
+                                        Triple(
+                                            recorded,
+                                            planned,
+                                            withContext(Dispatchers.Default) {
+                                                compareTracks(recorded, planned, demStore)
+                                            },
+                                        )
                                 }
                                 comparePicker = null
                             }
@@ -686,10 +778,26 @@ fun JournalScreen(
     }
 
     compare?.let { (recorded, planned, r) ->
-        val ascPlan = r.plannedElevation?.ascendMeters?.toInt()?.toString() ?: "—"
-        val ascAct = r.actualElevation?.ascendMeters?.toInt()?.toString() ?: "—"
-        val descPlan = r.plannedElevation?.descendMeters?.toInt()?.toString() ?: "—"
-        val descAct = r.actualElevation?.descendMeters?.toInt()?.toString() ?: "—"
+        val ascPlan =
+            r.plannedElevation
+                ?.ascendMeters
+                ?.toInt()
+                ?.toString() ?: "—"
+        val ascAct =
+            r.actualElevation
+                ?.ascendMeters
+                ?.toInt()
+                ?.toString() ?: "—"
+        val descPlan =
+            r.plannedElevation
+                ?.descendMeters
+                ?.toInt()
+                ?.toString() ?: "—"
+        val descAct =
+            r.actualElevation
+                ?.descendMeters
+                ?.toInt()
+                ?.toString() ?: "—"
         val plannedSec = r.plannedTimeSeconds
         val actualSec = r.actualTimeSeconds
         AlertDialog(
@@ -700,9 +808,11 @@ fun JournalScreen(
                     Text(recorded.name, style = MaterialTheme.typography.titleSmall)
                     Text(
                         tr("Расстояние: план ", "Distance: plan ") + formatDistance(r.plannedDistanceMeters) +
-                            (r.actualDistanceMeters
-                                ?.let { tr(", факт ", ", actual ") + formatDistance(it) }
-                                ?: tr(", факт — нет точек", ", actual — no points")),
+                            (
+                                r.actualDistanceMeters
+                                    ?.let { tr(", факт ", ", actual ") + formatDistance(it) }
+                                    ?: tr(", факт — нет точек", ", actual — no points")
+                            ),
                     )
                     val plannedT = plannedSec?.let { formatRouteDuration(it.toInt()) }
                     val actualT = actualSec?.let { formatRouteDuration(it.toInt()) }
@@ -714,8 +824,9 @@ fun JournalScreen(
                                 tr("Время: план ", "Time: plan ") + plannedT + tr(", факт ", ", actual ") + actualT +
                                     " (Δ " + sign + formatRouteDuration(abs(delta)) + ")"
                             }
-                            plannedT != null -> tr("Время: план ", "Time: plan ") + plannedT +
-                                tr(", факт — нет таймстампов", ", actual — no timestamps")
+                            plannedT != null ->
+                                tr("Время: план ", "Time: plan ") + plannedT +
+                                    tr(", факт — нет таймстампов", ", actual — no timestamps")
                             actualT != null -> tr("Время: план — нет данных, факт ", "Time: plan unknown, actual ") + actualT
                             else -> tr("Время: нет данных.", "Time: no data.")
                         },
@@ -803,7 +914,10 @@ fun JournalScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = { onPurge(item.summary.id); confirmPurge = null }) {
+                TextButton(onClick = {
+                    onPurge(item.summary.id)
+                    confirmPurge = null
+                }) {
                     Text(tr("Удалить навсегда", "Delete forever"))
                 }
             },
@@ -836,7 +950,10 @@ fun JournalScreen(
 }
 
 @Composable
-private fun Stat(label: String, value: String) {
+private fun Stat(
+    label: String,
+    value: String,
+) {
     Column {
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyMedium)
@@ -849,34 +966,37 @@ private fun trackSheetLines(
     profile: ru.azimut.app.core.dem.ElevationProfile,
     precheck: ru.azimut.app.core.export.TrackPrecheck,
     en: Boolean,
-): List<String> = buildList {
-    val title = if (track.kind == KIND_ROUTE) (if (en) "Route: " else "Маршрут: ") else (if (en) "Track: " else "Трек: ")
-    add(title + track.name)
-    add((if (en) "Distance: " else "Расстояние: ") + formatDistance(track.distanceMeters) +
-        (if (en) " · points: " else " · точек: ") + track.points.size)
-    if (profile.hasData) {
+): List<String> =
+    buildList {
+        val title = if (track.kind == KIND_ROUTE) (if (en) "Route: " else "Маршрут: ") else (if (en) "Track: " else "Трек: ")
+        add(title + track.name)
         add(
-            (if (en) "Heights: " else "Высоты: ") +
-                "${profile.minMeters?.toInt()}–${profile.maxMeters?.toInt()} m " +
-                (if (en) "ascend " else "набор ") + "↑${profile.ascendMeters.toInt()} " +
-                (if (en) "descend " else "сброс ") + "↓${profile.descendMeters.toInt()}" +
-                (profile.maxGradePercent?.let { (if (en) " · max grade " else " · уклон до ") + "${it.toInt()}%" } ?: ""),
+            (if (en) "Distance: " else "Расстояние: ") + formatDistance(track.distanceMeters) +
+                (if (en) " · points: " else " · точек: ") + track.points.size,
         )
-        if (!precheck.demCoversTrack) {
+        if (profile.hasData) {
             add(
-                (if (en) "DEM coverage partial: " else "DEM покрывает не полностью: ") +
-                    "${(profile.coverage * 100).toInt()}%",
+                (if (en) "Heights: " else "Высоты: ") +
+                    "${profile.minMeters?.toInt()}–${profile.maxMeters?.toInt()} m " +
+                    (if (en) "ascend " else "набор ") + "↑${profile.ascendMeters.toInt()} " +
+                    (if (en) "descend " else "сброс ") + "↓${profile.descendMeters.toInt()}" +
+                    (profile.maxGradePercent?.let { (if (en) " · max grade " else " · уклон до ") + "${it.toInt()}%" } ?: ""),
             )
+            if (!precheck.demCoversTrack) {
+                add(
+                    (if (en) "DEM coverage partial: " else "DEM покрывает не полностью: ") +
+                        "${(profile.coverage * 100).toInt()}%",
+                )
+            }
+        } else {
+            add(if (en) "No DEM data for heights" else "Нет DEM — высоты неизвестны")
         }
-    } else {
-        add(if (en) "No DEM data for heights" else "Нет DEM — высоты неизвестны")
+        if (precheck.zoneHits.isNotEmpty()) {
+            add((if (en) "Zones: " else "Зоны: ") + precheck.zoneHits.joinToString("; "))
+        }
+        if (precheck.fords > 0) add((if (en) "Fords: " else "Броды: ") + precheck.fords)
+        if (track.susanin) add(if (en) "Explorer mode (Susanin)" else "Режим Сусанина")
     }
-    if (precheck.zoneHits.isNotEmpty()) {
-        add((if (en) "Zones: " else "Зоны: ") + precheck.zoneHits.joinToString("; "))
-    }
-    if (precheck.fords > 0) add((if (en) "Fords: " else "Броды: ") + precheck.fords)
-    if (track.susanin) add(if (en) "Explorer mode (Susanin)" else "Режим Сусанина")
-}
 
 private fun formatDate(millis: Long): String {
     if (millis <= 0) return "—"
@@ -888,25 +1008,32 @@ private fun formatDate(millis: Long): String {
 }
 
 /** Steepness bucket 1..4 per chart segment, same thresholds as the map grade coloring. */
-private fun gradeBuckets(track: Track, profile: ru.azimut.app.core.dem.ElevationProfile): List<Int> {
+private fun gradeBuckets(
+    track: Track,
+    profile: ru.azimut.app.core.dem.ElevationProfile,
+): List<Int> {
     val heights = profile.heights
     if (track.points.size < 2 || heights.size != track.points.size) return emptyList()
     val buckets = MutableList(heights.size - 1) { 1 }
     for (i in 0 until heights.size - 1) {
         val h1 = heights[i] ?: continue
         val h2 = heights[i + 1] ?: continue
-        val dist = ru.azimut.app.core.model.distanceMeters(
-            ru.azimut.app.core.model.GeoPoint(track.points[i].lat, track.points[i].lon),
-            ru.azimut.app.core.model.GeoPoint(track.points[i + 1].lat, track.points[i + 1].lon),
-        )
+        val dist =
+            ru.azimut.app.core.model.distanceMeters(
+                ru.azimut.app.core.model
+                    .GeoPoint(track.points[i].lat, track.points[i].lon),
+                ru.azimut.app.core.model
+                    .GeoPoint(track.points[i + 1].lat, track.points[i + 1].lon),
+            )
         if (dist < 1.0) continue
         val percent = kotlin.math.abs(h2 - h1) / dist * 100.0
-        buckets[i] = when {
-            percent < 4.0 -> 1
-            percent < 8.0 -> 2
-            percent < 12.0 -> 3
-            else -> 4
-        }
+        buckets[i] =
+            when {
+                percent < 4.0 -> 1
+                percent < 8.0 -> 2
+                percent < 12.0 -> 3
+                else -> 4
+            }
     }
     return buckets
 }

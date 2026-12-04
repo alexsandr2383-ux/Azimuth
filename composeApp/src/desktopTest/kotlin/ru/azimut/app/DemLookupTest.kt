@@ -16,7 +16,6 @@ import ru.azimut.app.core.platform.PlatformFiles
  * covers [47..48]N x [41..42]E, and the sample grid's first row is the north edge.
  */
 class DemLookupTest {
-
     /** 1201x1201 SRTM1 grid for N47E041: height = 100 + row (row 0 = lat 48, row 1200 = lat 47). */
     private fun syntheticHgt(size: Int = 1201): ByteArray {
         val bytes = ByteArray(size * size * 2)
@@ -68,18 +67,28 @@ class DemLookupTest {
     @Test
     fun nodataHandlingIsExactForPositiveAndNegative() {
         // Positive nodata (9999) must not void everything below 4999 m...
-        val positive = DemTile(
-            latTop = 10.0, lonLeft = 20.0, stepDeg = 1.0, rows = 2, cols = 2,
-            nodata = 9999.0,
-            data = shortArrayOf(0, 10, 20, 30),
-        )
+        val positive =
+            DemTile(
+                latTop = 10.0,
+                lonLeft = 20.0,
+                stepDeg = 1.0,
+                rows = 2,
+                cols = 2,
+                nodata = 9999.0,
+                data = shortArrayOf(0, 10, 20, 30),
+            )
         assertEquals(15.0, positive.sample(9.5, 20.5)!!, 1e-9)
         // ...and an exact nodata value stays void regardless of sign.
-        val voided = DemTile(
-            latTop = 10.0, lonLeft = 20.0, stepDeg = 1.0, rows = 2, cols = 2,
-            nodata = 9999.0,
-            data = shortArrayOf(0, 10, 20, 9999),
-        )
+        val voided =
+            DemTile(
+                latTop = 10.0,
+                lonLeft = 20.0,
+                stepDeg = 1.0,
+                rows = 2,
+                cols = 2,
+                nodata = 9999.0,
+                data = shortArrayOf(0, 10, 20, 9999),
+            )
         assertNull(voided.sample(9.5, 20.5))
     }
 }

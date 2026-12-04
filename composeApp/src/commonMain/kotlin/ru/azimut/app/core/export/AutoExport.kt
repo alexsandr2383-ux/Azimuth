@@ -17,7 +17,10 @@ object AutoExport {
     private val ILLEGAL = Regex("[\\\\/:*?\"<>|\\p{Cntrl}]")
 
     /** GPX file name for the track: sanitized track name, uniquified with « (2)». */
-    fun fileName(track: Track, taken: Set<String> = emptySet()): String {
+    fun fileName(
+        track: Track,
+        taken: Set<String> = emptySet(),
+    ): String {
         var base = ILLEGAL.replace(track.name.trim(), "-").trim('.', ' ')
         if (base.isBlank()) base = "track-" + track.startedAt
         val takenLower = taken.map { it.lowercase() }.toSet()
@@ -31,19 +34,23 @@ object AutoExport {
     }
 
     /** Writes the GPX copy; returns the file name, or null when the write failed. */
-    suspend fun saveTrackCopy(track: Track, folder: String): String? = withContext(Dispatchers.IO) {
-        runCatching {
-            val content = Gpx.writeTrack(track)
-            if (folder.isBlank()) {
-                val name = fileName(track, PlatformFiles.listFiles("export").toSet())
-                PlatformFiles.writeText("export/$name", content)
-                name
-            } else {
-                val storage = LocalFolderStorage(folder)
-                val taken = storage.listAll().map { it.path.substringAfterLast('/') }.toSet()
-                val name = fileName(track, taken)
-                if (storage.write(name, content.toByteArray(Charsets.UTF_8))) name else null
-            }
-        }.getOrNull()
-    }
+    suspend fun saveTrackCopy(
+        track: Track,
+        folder: String,
+    ): String? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val content = Gpx.writeTrack(track)
+                if (folder.isBlank()) {
+                    val name = fileName(track, PlatformFiles.listFiles("export").toSet())
+                    PlatformFiles.writeText("export/$name", content)
+                    name
+                } else {
+                    val storage = LocalFolderStorage(folder)
+                    val taken = storage.listAll().map { it.path.substringAfterLast('/') }.toSet()
+                    val name = fileName(track, taken)
+                    if (storage.write(name, content.toByteArray(Charsets.UTF_8))) name else null
+                }
+            }.getOrNull()
+        }
 }

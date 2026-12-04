@@ -6,21 +6,43 @@ package ru.azimut.app.core.platform
  */
 expect object PlatformFiles {
     fun navDataRoot(): String
+
     fun ensureDirs()
+
     fun readText(relativePath: String): String?
+
     fun readBytes(relativePath: String): ByteArray?
-    fun writeText(relativePath: String, text: String)
-    fun writeBytes(relativePath: String, bytes: ByteArray)
+
+    fun writeText(
+        relativePath: String,
+        text: String,
+    )
+
+    fun writeBytes(
+        relativePath: String,
+        bytes: ByteArray,
+    )
+
     fun listFiles(relativeDir: String): List<String>
+
     /** All file paths under [relativeDir] (or the whole NavData root), relative to the root. */
     fun listAllFiles(relativeDir: String = ""): List<String>
+
     /** Free space on the NavData volume in bytes; -1 when unknown. */
     fun freeSpaceBytes(): Long
-    fun copy(fromRelativePath: String, toRelativePath: String): Boolean
+
+    fun copy(
+        fromRelativePath: String,
+        toRelativePath: String,
+    ): Boolean
+
     fun size(relativePath: String): Long
+
     /** Epoch millis of the last modification; 0 when unknown. */
     fun lastModified(relativePath: String): Long
+
     fun delete(relativePath: String): Boolean
+
     fun exists(relativePath: String): Boolean
 
     /**
@@ -28,17 +50,27 @@ expect object PlatformFiles {
      * arrive as content URIs). Returns matching paths/URIs, or empty when nothing was approved.
      */
     fun scanExternalFiles(): List<String>
+
     /** File name of an external (path or content URI) item. */
     fun externalName(absolutePath: String): String
+
     /** Size in bytes of an external (absolute-path) file; -1 when unavailable. */
     fun externalSize(absolutePath: String): Long
+
     fun readExternalFile(absolutePath: String): ByteArray?
+
     /** Stages an external file into NavData (e.g. import/) so the normal import pipeline can take it. */
-    fun copyExternalToNavData(absolutePath: String, relativePath: String): Boolean
+    fun copyExternalToNavData(
+        absolutePath: String,
+        relativePath: String,
+    ): Boolean
+
     /** Number of folders approved for scanning (desktop: 0). */
     fun scanFolderCount(): Int
+
     /** Android: at least one folder approved for scanning (desktop: always true). */
     fun hasScanFolders(): Boolean
+
     /** Opens the system folder picker and remembers the chosen folder (desktop: no-op). */
     fun pickScanFolder()
 }

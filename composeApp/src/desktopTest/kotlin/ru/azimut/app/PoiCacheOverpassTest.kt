@@ -11,15 +11,15 @@ import kotlin.test.assertTrue
  * filled from a network response, so malformed or unnamed nodes must never leak in.
  */
 class PoiCacheOverpassTest {
-
     @Test
     fun parsesNamedNodeWithAmenity() {
-        val body = """
+        val body =
+            """
             {"elements":[
               {"type":"node","id":101,"lat":44.5,"lon":38.5,
                "tags":{"amenity":"cafe","name":"Кафе у дороги"}}
             ]}
-        """.trimIndent()
+            """.trimIndent()
         val entries = PoiCache.parseOverpass(body)
         assertEquals(1, entries.size)
         assertEquals("poi-osm-101", entries[0].id)
@@ -31,14 +31,15 @@ class PoiCacheOverpassTest {
 
     @Test
     fun skipsNodeWithoutName() {
-        val body = """
+        val body =
+            """
             {"elements":[
               {"type":"node","id":1,"lat":44.0,"lon":38.0,"tags":{"amenity":"cafe"}},
               {"type":"node","id":2,"lat":44.1,"lon":38.1,"tags":{"amenity":"cafe","name":"  "}},
               {"type":"way","id":3,"lat":44.2,"lon":38.2,"tags":{"amenity":"cafe","name":"Кафе"}},
               {"type":"node","id":4,"lat":44.3,"lon":38.3,"tags":{"amenity":"cafe","name":"Есть имя"}}
             ]}
-        """.trimIndent()
+            """.trimIndent()
         val entries = PoiCache.parseOverpass(body)
         assertEquals(1, entries.size)
         assertEquals("Есть имя", entries[0].name)

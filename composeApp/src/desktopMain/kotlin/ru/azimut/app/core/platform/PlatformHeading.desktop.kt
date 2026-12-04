@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.StateFlow
 actual object PlatformHeading {
     actual val available: Boolean = false
     actual val heading: StateFlow<Float?> = MutableStateFlow(null)
+
     actual fun start(smoothing: Boolean) = Unit
+
     actual fun stop() = Unit
 }

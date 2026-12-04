@@ -167,18 +167,21 @@ actual fun PlatformMap(
     val baseStyle = MapStyles.byId(mapStyle)
     val baseLayer = baseStyle.cacheLayer
     val baseUnderlayFrom = baseStyle.underlayFromZoom
-    val state = remember {
-        SlippyMapState(
-            initial = savedView?.let { GeoPoint(it.lat, it.lon) }
-                ?: currentLocation
-                ?: GeoPoint(55.751244, 37.618423),
-            initialZoom = savedView?.zoom ?: 12.0,
-        )
-    }
-    val displayLayers = remember(mapLayer, mapStyle, overlayEnabled, overlayLayer) {
-        val base = if (mapLayer == "satellite") listOf("satellite_hd", "places") else listOf(baseLayer)
-        if (overlayEnabled && mapLayer != "satellite") listOf(overlayLayer) + base else base
-    }
+    val state =
+        remember {
+            SlippyMapState(
+                initial =
+                    savedView?.let { GeoPoint(it.lat, it.lon) }
+                        ?: currentLocation
+                        ?: GeoPoint(55.751244, 37.618423),
+                initialZoom = savedView?.zoom ?: 12.0,
+            )
+        }
+    val displayLayers =
+        remember(mapLayer, mapStyle, overlayEnabled, overlayLayer) {
+            val base = if (mapLayer == "satellite") listOf("satellite_hd", "places") else listOf(baseLayer)
+            if (overlayEnabled && mapLayer != "satellite") listOf(overlayLayer) + base else base
+        }
     val effectiveBaseOpacity = if (overlayEnabled && mapLayer != "satellite") baseOpacity else 1f
     val effectiveOverlayOpacity = if (overlayEnabled && mapLayer != "satellite") overlayOpacity else 1f
     val repository = remember { TileRepository(File(dataRoot, "maps/tilecache")) }
@@ -211,25 +214,29 @@ actual fun PlatformMap(
     var hoveredWaypoint by remember { mutableStateOf<Waypoint?>(null) }
     var hoverPos by remember { mutableStateOf(Offset.Zero) }
     // Hillshade pixels -> ImageBitmap once per tile.
-    val shadeBitmaps = remember(hillshadeTiles) {
-        hillshadeTiles.associate { tile ->
-            tile.name to bufferedShadeBitmap(tile)
+    val shadeBitmaps =
+        remember(hillshadeTiles) {
+            hillshadeTiles.associate { tile ->
+                tile.name to bufferedShadeBitmap(tile)
+            }
         }
-    }
     val downloadLabel = tr("Загрузить район", "Download area")
     val checkingLabel = tr("Проверка…", "Checking…")
-    val bulkRestrictedMessage = tr(
-        "Этот источник разрешает только онлайн-просмотр. Просмотренные тайлы кэшируются автоматически; массовое скачивание отключено.",
-        "This provider allows online viewing only. Viewed tiles are cached automatically; bulk download is disabled.",
-    )
-    val localMapOfflineMessage = tr(
-        "Эта карта — локальный файл .mbtiles, она уже доступна офлайн. Скачивать нечего.",
-        "This map is a local .mbtiles file and is already available offline. Nothing to download.",
-    )
-    val downloadTooltip = tr(
-        "Выделить участок и скачать для офлайна: карту, спутник, данные для маршрутов",
-        "Select an area and download it for offline use: map, satellite, routing data",
-    )
+    val bulkRestrictedMessage =
+        tr(
+            "Этот источник разрешает только онлайн-просмотр. Просмотренные тайлы кэшируются автоматически; массовое скачивание отключено.",
+            "This provider allows online viewing only. Viewed tiles are cached automatically; bulk download is disabled.",
+        )
+    val localMapOfflineMessage =
+        tr(
+            "Эта карта — локальный файл .mbtiles, она уже доступна офлайн. Скачивать нечего.",
+            "This map is a local .mbtiles file and is already available offline. Nothing to download.",
+        )
+    val downloadTooltip =
+        tr(
+            "Выделить участок и скачать для офлайна: карту, спутник, данные для маршрутов",
+            "Select an area and download it for offline use: map, satellite, routing data",
+        )
     val zoomInTooltip = tr("Приблизить", "Zoom in")
     val zoomOutTooltip = tr("Отдалить", "Zoom out")
     val trailLabel = tr("ТРОПА", "TRAIL")
@@ -238,18 +245,20 @@ actual fun PlatformMap(
     // DrawScope would run for every label on every frame.
     val poiLabelCache = remember { HashMap<String, androidx.compose.ui.text.TextLayoutResult>() }
     // Measured once per label: measuring inside DrawScope runs every frame.
-    val trailLabelLayout = remember(trailLabel) {
-        textMeasurer.measure(trailLabel, TextStyle(color = Color.White, fontSize = 10.sp))
-    }
+    val trailLabelLayout =
+        remember(trailLabel) {
+            textMeasurer.measure(trailLabel, TextStyle(color = Color.White, fontSize = 10.sp))
+        }
 
     val segmentLabel = tr("Маршрутные данные", "Routing data")
     val segmentFailedLabel = tr("не скачан", "failed")
     val segmentCancelledLabel = tr("отменено", "cancelled")
     val segmentsDoneLabel = tr("Маршрутные данные скачаны", "Routing data downloaded")
-    val exportIncompleteLabel = tr(
-        "Внимание: архив неполный — не скачано тайлов: ",
-        "Warning: the archive is incomplete — tiles not downloaded: ",
-    )
+    val exportIncompleteLabel =
+        tr(
+            "Внимание: архив неполный — не скачано тайлов: ",
+            "Warning: the archive is incomplete — tiles not downloaded: ",
+        )
 
     fun startAreaDownload(
         jobs: List<Pair<String, TileKey>>,
@@ -266,19 +275,20 @@ actual fun PlatformMap(
                 if (downloadCancelled) break
                 segmentStatus = "$segmentLabel $name…"
                 var lastPercent = -1
-                val ok = withContext(Dispatchers.IO) {
-                    downloadSegment(
-                        name,
-                        progress = { p ->
-                            val percent = (p * 100).toInt()
-                            if (percent != lastPercent) {
-                                lastPercent = percent
-                                scope.launch { segmentStatus = "$segmentLabel $name: $percent%" }
-                            }
-                        },
-                        cancelled = { downloadCancelled },
-                    )
-                }
+                val ok =
+                    withContext(Dispatchers.IO) {
+                        downloadSegment(
+                            name,
+                            progress = { p ->
+                                val percent = (p * 100).toInt()
+                                if (percent != lastPercent) {
+                                    lastPercent = percent
+                                    scope.launch { segmentStatus = "$segmentLabel $name: $percent%" }
+                                }
+                            },
+                            cancelled = { downloadCancelled },
+                        )
+                    }
                 if (!ok) {
                     if (!downloadCancelled) {
                         failedSegments += name
@@ -287,11 +297,12 @@ actual fun PlatformMap(
                     }
                 }
             }
-            segmentStatus = when {
-                segments.isEmpty() -> null
-                failedSegments.isEmpty() -> "$segmentsDoneLabel: ${segments.size}"
-                else -> "$segmentLabel: " + failedSegments.joinToString(", ") + " — $segmentFailedLabel"
-            }
+            segmentStatus =
+                when {
+                    segments.isEmpty() -> null
+                    failedSegments.isEmpty() -> "$segmentsDoneLabel: ${segments.size}"
+                    else -> "$segmentLabel: " + failedSegments.joinToString(", ") + " — $segmentFailedLabel"
+                }
             var processed = 0
             var downloaded = 0
             var unavailable = 0
@@ -300,13 +311,15 @@ actual fun PlatformMap(
             while (index < jobs.size && !downloadCancelled) {
                 val end = minOf(index + 6, jobs.size)
                 val chunk = jobs.subList(index, end)
-                val results = coroutineScope {
-                    chunk.map { (layer, tile) ->
-                        async(Dispatchers.IO) {
-                            repository.cacheTile(layer, tile.z, tile.x, tile.y)
-                        }
-                    }.awaitAll()
-                }
+                val results =
+                    coroutineScope {
+                        chunk
+                            .map { (layer, tile) ->
+                                async(Dispatchers.IO) {
+                                    repository.cacheTile(layer, tile.z, tile.x, tile.y)
+                                }
+                            }.awaitAll()
+                    }
                 processed += results.size
                 downloaded += results.count { it == TileCacheResult.USABLE }
                 unavailable += results.count { it == TileCacheResult.UNAVAILABLE }
@@ -317,15 +330,17 @@ actual fun PlatformMap(
             downloadState = AreaDownloadState(jobs.size, processed, downloaded, unavailable, failed, false)
             cacheVersion++
             if (exportAfter && !downloadCancelled && jobs.isNotEmpty()) {
-                val files = withContext(Dispatchers.IO) {
-                    runCatching { exportArea(repository, File(dataRoot, "export"), baseStyle.id, jobs, exportPrefix) }
-                        .getOrElse { listOf("Error: ${it.message}") }
-                }
-                exportMessage = buildList {
-                    addAll(files)
-                    val skipped = unavailable + failed
-                    if (skipped > 0) add(exportIncompleteLabel + skipped)
-                }.joinToString("\n")
+                val files =
+                    withContext(Dispatchers.IO) {
+                        runCatching { exportArea(repository, File(dataRoot, "export"), baseStyle.id, jobs, exportPrefix) }
+                            .getOrElse { listOf("Error: ${it.message}") }
+                    }
+                exportMessage =
+                    buildList {
+                        addAll(files)
+                        val skipped = unavailable + failed
+                        if (skipped > 0) add(exportIncompleteLabel + skipped)
+                    }.joinToString("\n")
             } else if (!exportAfter && downloaded > 0) {
                 exportOffer = jobs
             }
@@ -399,9 +414,11 @@ actual fun PlatformMap(
 
     // "Back to location" button: re-centre on the current fix, keep the current zoom.
     LaunchedEffect(recenterKey) {
-        if (recenterKey > 0) currentLocation?.let { location ->
-            state.centerLat = location.lat
-            state.centerLon = location.lon
+        if (recenterKey > 0) {
+            currentLocation?.let { location ->
+                state.centerLat = location.lat
+                state.centerLon = location.lon
+            }
         }
     }
 
@@ -416,8 +433,16 @@ actual fun PlatformMap(
     }
 
     LaunchedEffect(
-        state.centerLat, state.centerLon, state.zoom, state.bearing,
-        mapLayer, mapStyle, overlayEnabled, overlayLayer, viewport, cacheVersion,
+        state.centerLat,
+        state.centerLon,
+        state.zoom,
+        state.bearing,
+        mapLayer,
+        mapStyle,
+        overlayEnabled,
+        overlayLayer,
+        viewport,
+        cacheVersion,
     ) {
         if (viewport.width == 0 || viewport.height == 0) return@LaunchedEffect
         val (coverW, coverH) = state.coverSize(viewport.width, viewport.height)
@@ -441,22 +466,30 @@ actual fun PlatformMap(
     }
 
     // Douglas-Peucker 1.5 m subsets, recomputed only when inputs change.
-    val simplifiedBackgroundTracks = remember(backgroundTracks) {
-        backgroundTracks.map { pieces ->
-            pieces
-                .map { ru.azimut.app.core.model.simplifyGeoLine(it) }
-                .filter { it.size >= 2 }
+    val simplifiedBackgroundTracks =
+        remember(backgroundTracks) {
+            backgroundTracks.map { pieces ->
+                pieces
+                    .map {
+                        ru.azimut.app.core.model
+                            .simplifyGeoLine(it)
+                    }.filter { it.size >= 2 }
+            }
         }
-    }
     // Grades are per original segment, so grade colouring needs the unsimplified indices.
-    val simplifiedTrackPoints = remember(trackPoints, trackGrades) {
-        if (trackGrades != null && trackGrades.size == trackPoints.size - 1) trackPoints
-        else ru.azimut.app.core.model.simplifyTrack(trackPoints)
-    }
+    val simplifiedTrackPoints =
+        remember(trackPoints, trackGrades) {
+            if (trackGrades != null && trackGrades.size == trackPoints.size - 1) {
+                trackPoints
+            } else {
+                ru.azimut.app.core.model
+                    .simplifyTrack(trackPoints)
+            }
+        }
 
     Box(
         modifier
-            .onSizeChanged { viewport = it }
+            .onSizeChanged { viewport = it },
     ) {
         Canvas(
             Modifier
@@ -475,23 +508,25 @@ actual fun PlatformMap(
                                 change.consume()
                                 val p = change.position
                                 val draft = selectionDraft
-                                selectionDraft = when {
-                                    draft.isEmpty() -> listOf(p)
-                                    shape == SelectionShape.RECT -> listOf(draft.first(), p)
-                                    (p - draft.last()).getDistance() >= 6f -> draft + p
-                                    else -> draft
-                                }
+                                selectionDraft =
+                                    when {
+                                        draft.isEmpty() -> listOf(p)
+                                        shape == SelectionShape.RECT -> listOf(draft.first(), p)
+                                        (p - draft.last()).getDistance() >= 6f -> draft + p
+                                        else -> draft
+                                    }
                             },
                             onDragEnd = {
                                 val draft = selectionDraft
                                 val w = viewport.width
                                 val h = viewport.height
-                                val corners = if (shape == SelectionShape.RECT && draft.size == 2) {
-                                    val (a, b) = draft
-                                    listOf(Offset(a.x, a.y), Offset(b.x, a.y), Offset(b.x, b.y), Offset(a.x, b.y))
-                                } else {
-                                    draft
-                                }
+                                val corners =
+                                    if (shape == SelectionShape.RECT && draft.size == 2) {
+                                        val (a, b) = draft
+                                        listOf(Offset(a.x, a.y), Offset(b.x, a.y), Offset(b.x, b.y), Offset(a.x, b.y))
+                                    } else {
+                                        draft
+                                    }
                                 val polygon = corners.map { state.screenToGeo(it.x, it.y, w, h) }
                                 selectionDraft = emptyList()
                                 selectionShape = null
@@ -500,21 +535,22 @@ actual fun PlatformMap(
                             onDragCancel = { selectionDraft = emptyList() },
                         )
                     }
-                }
-                .pointerInput(Unit) {
+                }.pointerInput(Unit) {
                     detectTapGestures(
                         onTap = { offset ->
                             val primaryTap = System.currentTimeMillis() - secondaryTapAt >= 350
                             if (primaryTap && viewport.width > 0 && viewport.height > 0) {
                                 val hit = findWaypointAtScreen(waypointsState, state, offset.x, offset.y, viewport.width, viewport.height)
-                                if (hit != null) onWaypointTapState(hit)
-                                else onTapState(state.screenToGeo(offset.x, offset.y, viewport.width, viewport.height))
+                                if (hit != null) {
+                                    onWaypointTapState(hit)
+                                } else {
+                                    onTapState(state.screenToGeo(offset.x, offset.y, viewport.width, viewport.height))
+                                }
                             }
                         },
                         onDoubleTap = { state.zoomBy(1.0) },
                     )
-                }
-                .pointerInput(waypoints) {
+                }.pointerInput(waypoints) {
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent()
@@ -522,9 +558,15 @@ actual fun PlatformMap(
                                 val pos = event.changes.firstOrNull()?.position
                                 if (pos != null && viewport.width > 0 && viewport.height > 0) {
                                     hoverPos = pos
-                                    hoveredWaypoint = findWaypointAtScreen(
-                                        waypointsState, state, pos.x, pos.y, viewport.width, viewport.height,
-                                    )
+                                    hoveredWaypoint =
+                                        findWaypointAtScreen(
+                                            waypointsState,
+                                            state,
+                                            pos.x,
+                                            pos.y,
+                                            viewport.width,
+                                            viewport.height,
+                                        )
                                 }
                             }
                             if (event.type == PointerEventType.Exit) hoveredWaypoint = null
@@ -533,12 +575,13 @@ actual fun PlatformMap(
                                 val change = event.changes.firstOrNull() ?: continue
                                 if (viewport.width <= 0 || viewport.height <= 0) continue
                                 secondaryTapAt = System.currentTimeMillis()
-                                val point = state.screenToGeo(
-                                    change.position.x,
-                                    change.position.y,
-                                    viewport.width,
-                                    viewport.height,
-                                )
+                                val point =
+                                    state.screenToGeo(
+                                        change.position.x,
+                                        change.position.y,
+                                        viewport.width,
+                                        viewport.height,
+                                    )
                                 onSecondaryTapState(point, change.position)
                                 event.changes.forEach { it.consume() }
                             }
@@ -556,18 +599,20 @@ actual fun PlatformMap(
                             val h = viewport.height
                             if (w <= 0 || h <= 0) continue
                             val first = down.changes.firstOrNull() ?: continue
-                            var lastAngle = atan2(
-                                (first.position.y - h / 2f).toDouble(),
-                                (first.position.x - w / 2f).toDouble(),
-                            )
+                            var lastAngle =
+                                atan2(
+                                    (first.position.y - h / 2f).toDouble(),
+                                    (first.position.x - w / 2f).toDouble(),
+                                )
                             while (true) {
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull() ?: break
                                 if (!event.buttons.isTertiaryPressed) break
-                                val angle = atan2(
-                                    (change.position.y - h / 2f).toDouble(),
-                                    (change.position.x - w / 2f).toDouble(),
-                                )
+                                val angle =
+                                    atan2(
+                                        (change.position.y - h / 2f).toDouble(),
+                                        (change.position.x - w / 2f).toDouble(),
+                                    )
                                 var delta = Math.toDegrees(angle - lastAngle)
                                 if (delta > 180) delta -= 360
                                 if (delta < -180) delta += 360
@@ -580,8 +625,7 @@ actual fun PlatformMap(
                             }
                         }
                     }
-                }
-                .pointerInput(Unit) {
+                }.pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent()
@@ -601,7 +645,7 @@ actual fun PlatformMap(
                             }
                         }
                     }
-                }
+                },
         ) {
             drawRect(Color(0xFF1B2416))
 
@@ -610,7 +654,11 @@ actual fun PlatformMap(
 
             val (coverW, coverH) = state.coverSize(size.width.toInt(), size.height.toInt())
 
-            fun drawLevel(layer: String, z: Int, alpha: Float) {
+            fun drawLevel(
+                layer: String,
+                z: Int,
+                alpha: Float,
+            ) {
                 val scale = 2.0.pow(state.zoom - z)
                 val tilePx = 256.0 * scale
                 for (tile in tilesForViewportAtZoom(state, coverW, coverH, z)) {
@@ -653,7 +701,10 @@ actual fun PlatformMap(
                 }
             }
 
-            fun project(lat: Double, lon: Double): Offset {
+            fun project(
+                lat: Double,
+                lon: Double,
+            ): Offset {
                 val x = lonToWorldX(lon, state.zoom) - originX
                 val y = latToWorldY(lat, state.zoom) - originY
                 return center + state.toScreen(x - size.width / 2.0, y - size.height / 2.0)
@@ -683,9 +734,10 @@ actual fun PlatformMap(
                             start = project(previous.lat, previous.lon),
                             end = project(first.lat, first.lon),
                             strokeWidth = 2.dp.toPx(),
-                            pathEffect = PathEffect.dashPathEffect(
-                                floatArrayOf(8.dp.toPx(), 7.dp.toPx()),
-                            ),
+                            pathEffect =
+                                PathEffect.dashPathEffect(
+                                    floatArrayOf(8.dp.toPx(), 7.dp.toPx()),
+                                ),
                         )
                     }
                 }
@@ -694,7 +746,9 @@ actual fun PlatformMap(
             // Track opened from the journal: grade-colored like the elevation chart.
             // Recording gaps are not bridged by a solid line; the hop is drawn faint dashed.
             if (shownTrackPoints.size >= 2) {
-                val line = ru.azimut.app.core.model.simplifyGeoLine(shownTrackPoints)
+                val line =
+                    ru.azimut.app.core.model
+                        .simplifyGeoLine(shownTrackPoints)
                 val gapStarts = shownTrackGaps.map { it.first }.toHashSet()
                 val grades = shownTrackGrades
                 val useGrades = grades != null && grades.size == shownTrackPoints.size - 1
@@ -707,20 +761,22 @@ actual fun PlatformMap(
                         start = project(a.lat, a.lon),
                         end = project(b.lat, b.lon),
                         strokeWidth = if (isGap) 3.dp.toPx() else 8.dp.toPx(),
-                        pathEffect = if (isGap) {
-                            PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 7.dp.toPx()))
-                        } else {
-                            null
-                        },
+                        pathEffect =
+                            if (isGap) {
+                                PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 7.dp.toPx()))
+                            } else {
+                                null
+                            },
                     )
                 }
                 for (i in 1 until line.size) {
                     if (line[i - 1] in gapStarts) continue
-                    val color = if (useGrades) {
-                        Color(GRADE_COLORS[gradeBucketOf(grades[i - 1]) - 1])
-                    } else {
-                        Color(0xFFFF6D00)
-                    }
+                    val color =
+                        if (useGrades) {
+                            Color(GRADE_COLORS[gradeBucketOf(grades[i - 1]) - 1])
+                        } else {
+                            Color(0xFFFF6D00)
+                        }
                     drawLine(
                         color = color,
                         start = project(line[i - 1].lat, line[i - 1].lon),
@@ -738,13 +794,14 @@ actual fun PlatformMap(
                     if (polygon.rings.isEmpty()) continue
                     for (ring in polygon.rings) {
                         if (ring.size < 3) continue
-                        val path = Path().apply {
-                            ring.forEachIndexed { i, p ->
-                                val o = project(p[1], p[0])
-                                if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y)
+                        val path =
+                            Path().apply {
+                                ring.forEachIndexed { i, p ->
+                                    val o = project(p[1], p[0])
+                                    if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y)
+                                }
+                                close()
                             }
-                            close()
-                        }
                         drawPath(path, zoneFill)
                         drawPath(path, zoneStroke, style = Stroke(width = 2.dp.toPx()))
                     }
@@ -799,27 +856,33 @@ actual fun PlatformMap(
             val areaFill = Color(0xFF2196F3).copy(alpha = 0.18f)
             val areaStroke = Color(0xFF1565C0)
             (selectedArea ?: downloadArea)?.let { area ->
-                val path = Path().apply {
-                    area.forEachIndexed { i, p ->
-                        val o = project(p.lat, p.lon)
-                        if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y)
+                val path =
+                    Path().apply {
+                        area.forEachIndexed { i, p ->
+                            val o = project(p.lat, p.lon)
+                            if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y)
+                        }
+                        close()
                     }
-                    close()
-                }
                 drawPath(path, areaFill)
                 drawPath(path, areaStroke, style = Stroke(width = 2.dp.toPx()))
             }
             if (selectionDraft.size >= 2) {
                 val draft = selectionDraft
-                val path = Path().apply {
-                    if (selectionShape == SelectionShape.RECT) {
-                        val (a, b) = draft.first() to draft.last()
-                        moveTo(a.x, a.y); lineTo(b.x, a.y); lineTo(b.x, b.y); lineTo(a.x, b.y); close()
-                    } else {
-                        draft.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) }
-                        close()
+                val path =
+                    Path().apply {
+                        if (selectionShape == SelectionShape.RECT) {
+                            val (a, b) = draft.first() to draft.last()
+                            moveTo(a.x, a.y)
+                            lineTo(b.x, a.y)
+                            lineTo(b.x, b.y)
+                            lineTo(a.x, b.y)
+                            close()
+                        } else {
+                            draft.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) }
+                            close()
+                        }
                     }
-                }
                 drawPath(path, areaFill)
                 drawPath(
                     path,
@@ -830,11 +893,12 @@ actual fun PlatformMap(
 
             routeStops.forEachIndexed { index, stop ->
                 val c = project(stop.lat, stop.lon)
-                val fill = when (index) {
-                    0 -> Color(0xFF2E7D32)
-                    routeStops.lastIndex -> Color(0xFFC62828)
-                    else -> Color.White
-                }
+                val fill =
+                    when (index) {
+                        0 -> Color(0xFF2E7D32)
+                        routeStops.lastIndex -> Color(0xFFC62828)
+                        else -> Color.White
+                    }
                 drawCircle(Color(0xFF1565C0), radius = 8.dp.toPx(), center = c)
                 drawCircle(fill, radius = 6.dp.toPx(), center = c)
             }
@@ -854,11 +918,12 @@ actual fun PlatformMap(
                 for (i in 1 until simplifiedTrackPoints.size) {
                     val a = simplifiedTrackPoints[i - 1]
                     val b = simplifiedTrackPoints[i]
-                    val color = when {
-                        b.susanin -> Color(0xFFFFC107)
-                        grades != null && grades.size == trackPoints.size - 1 -> gradeColor(grades[i - 1])
-                        else -> Color(0xFFFF6D00)
-                    }
+                    val color =
+                        when {
+                            b.susanin -> Color(0xFFFFC107)
+                            grades != null && grades.size == trackPoints.size - 1 -> gradeColor(grades[i - 1])
+                            else -> Color(0xFFFF6D00)
+                        }
                     // A recording gap (pause / lost GPS / restart) is drawn dashed.
                     drawLine(
                         color = if (b.segStart) Color(0xFF455A64) else color,
@@ -880,10 +945,12 @@ actual fun PlatformMap(
                 drawLine(
                     color = Color(0xFFFFD54F).copy(alpha = 0.9f),
                     start = origin,
-                    end = origin + Offset(
-                        (sin(bearingRad) * lengthPx).toFloat(),
-                        (-cos(bearingRad) * lengthPx).toFloat(),
-                    ),
+                    end =
+                        origin +
+                            Offset(
+                                (sin(bearingRad) * lengthPx).toFloat(),
+                                (-cos(bearingRad) * lengthPx).toFloat(),
+                            ),
                     strokeWidth = 3.dp.toPx(),
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)),
                 )
@@ -899,10 +966,11 @@ actual fun PlatformMap(
                     srcOffset = IntOffset.Zero,
                     srcSize = IntSize(tile.width, tile.height),
                     dstOffset = IntOffset(topLeft.x.roundToInt(), topLeft.y.roundToInt()),
-                    dstSize = IntSize(
-                        (bottomRight.x - topLeft.x).roundToInt().coerceAtLeast(1),
-                        (bottomRight.y - topLeft.y).roundToInt().coerceAtLeast(1),
-                    ),
+                    dstSize =
+                        IntSize(
+                            (bottomRight.x - topLeft.x).roundToInt().coerceAtLeast(1),
+                            (bottomRight.y - topLeft.y).roundToInt().coerceAtLeast(1),
+                        ),
                     alpha = 1f,
                     filterQuality = FilterQuality.Medium,
                 )
@@ -910,15 +978,20 @@ actual fun PlatformMap(
 
             if (showPois && state.zoom >= 10.0) {
                 val margin = 12.dp.toPx()
+
                 fun onScreen(waypoint: Waypoint): Offset? {
                     val center = project(waypoint.lat, waypoint.lon)
                     return center.takeIf {
-                        it.x >= -margin && it.x <= size.width + margin &&
-                            it.y >= -margin && it.y <= size.height + margin
+                        it.x >= -margin &&
+                            it.x <= size.width + margin &&
+                            it.y >= -margin &&
+                            it.y <= size.height + margin
                     }
                 }
                 var visible = 0
-                for (waypoint in waypoints) { if (onScreen(waypoint) != null) visible++ }
+                for (waypoint in waypoints) {
+                    if (onScreen(waypoint) != null) visible++
+                }
                 val stride = if (visible > MAX_POIS_ON_SCREEN) (visible + MAX_POIS_ON_SCREEN - 1) / MAX_POIS_ON_SCREEN else 1
                 val iconScale = ((state.zoom - 10.0) / 7.0).coerceIn(0.8, 1.2).toFloat()
                 var seen = 0
@@ -926,8 +999,9 @@ actual fun PlatformMap(
                     val center = onScreen(waypoint) ?: continue
                     if (seen++ % stride != 0) continue
                     // «Other»/unknown POIs carry no glyph and are numerous: draw them 40% smaller.
-                    val plain = waypoint.poiType == ru.azimut.app.core.model.PoiTypes.OTHER ||
-                        waypoint.poiType !in ru.azimut.app.core.model.PoiTypes.ALL
+                    val plain =
+                        waypoint.poiType == ru.azimut.app.core.model.PoiTypes.OTHER ||
+                            waypoint.poiType !in ru.azimut.app.core.model.PoiTypes.ALL
                     drawPoiIcon(center, waypoint.poiType, if (plain) iconScale * 0.6f else iconScale)
                 }
             }
@@ -943,19 +1017,21 @@ actual fun PlatformMap(
                     val text = poiLabelText(waypoint.name) ?: continue
                     val p = project(waypoint.lat, waypoint.lon)
                     if (p.x < 0f || p.y < 0f || p.x > size.width || p.y > size.height) continue
-                    val layout = poiLabelCache.getOrPut(text) {
-                        textMeasurer.measure(text, TextStyle(color = Color(0xFF102027), fontSize = 10.sp))
-                    }
+                    val layout =
+                        poiLabelCache.getOrPut(text) {
+                            textMeasurer.measure(text, TextStyle(color = Color(0xFF102027), fontSize = 10.sp))
+                        }
                     val w = layout.size.width.toFloat()
                     val h = layout.size.height.toFloat()
                     val left = p.x - w / 2f
                     val top = p.y + 12.dp.toPx()
-                    val rect = androidx.compose.ui.geometry.Rect(
-                        left - 3.dp.toPx(),
-                        top - 1.dp.toPx(),
-                        left + w + 3.dp.toPx(),
-                        top + h + 1.dp.toPx(),
-                    )
+                    val rect =
+                        androidx.compose.ui.geometry.Rect(
+                            left - 3.dp.toPx(),
+                            top - 1.dp.toPx(),
+                            left + w + 3.dp.toPx(),
+                            top + h + 1.dp.toPx(),
+                        )
                     if (taken.any { it.overlaps(rect) }) continue
                     taken += rect
                     drawRoundRect(
@@ -994,7 +1070,7 @@ actual fun PlatformMap(
         Box(
             Modifier
                 .align(Alignment.TopStart)
-                .padding(start = 10.dp, top = 84.dp)
+                .padding(start = 10.dp, top = 84.dp),
         ) {
             DropdownMenu(expanded = downloadMenu, onDismissRequest = { downloadMenu = false }) {
                 DropdownMenuItem(
@@ -1026,27 +1102,46 @@ actual fun PlatformMap(
                                 val height = viewport.height
                                 planningDownload = true
                                 scope.launch {
-                                    val satMax = repository.probeMaxZoom(
-                                        "satellite_hd", state.centerLat, state.centerLon,
-                                    )
-                                    val baseMax = repository.probeMaxZoom(
-                                        baseLayer, state.centerLat, state.centerLon, baseStyle.maxZoom,
-                                    )
+                                    val satMax =
+                                        repository.probeMaxZoom(
+                                            "satellite_hd",
+                                            state.centerLat,
+                                            state.centerLon,
+                                        )
+                                    val baseMax =
+                                        repository.probeMaxZoom(
+                                            baseLayer,
+                                            state.centerLat,
+                                            state.centerLon,
+                                            baseStyle.maxZoom,
+                                        )
                                     // Big home district: instead of refusing, lower the
                                     // detail levels until the area fits the tile budget.
                                     var sMax = satMax
                                     var bMax = baseMax
-                                    var plan = planAreaDownload(
-                                        state, width, height, sMax, bMax, baseLayer,
-                                        baseUnderlayFrom ?: bMax,
-                                    )
+                                    var plan =
+                                        planAreaDownload(
+                                            state,
+                                            width,
+                                            height,
+                                            sMax,
+                                            bMax,
+                                            baseLayer,
+                                            baseUnderlayFrom ?: bMax,
+                                        )
                                     while (plan.total > MAX_AREA_DOWNLOAD_TILES && (sMax > 12 || bMax > 12)) {
                                         if (sMax > 12) sMax--
                                         if (bMax > 12) bMax--
-                                        plan = planAreaDownload(
-                                            state, width, height, sMax, bMax, baseLayer,
-                                            minOf(baseUnderlayFrom ?: bMax, bMax),
-                                        )
+                                        plan =
+                                            planAreaDownload(
+                                                state,
+                                                width,
+                                                height,
+                                                sMax,
+                                                bMax,
+                                                baseLayer,
+                                                minOf(baseUnderlayFrom ?: bMax, bMax),
+                                            )
                                     }
                                     if (plan.total > MAX_AREA_DOWNLOAD_TILES) {
                                         downloadWarningTiles = plan.total
@@ -1083,38 +1178,42 @@ actual fun PlatformMap(
 
         runningDownload?.let { progress ->
             Surface(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = 10.dp, top = 128.dp),
+                modifier =
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(start = 10.dp, top = 128.dp),
                 shape = RoundedCornerShape(8.dp),
                 color = Color.Black.copy(alpha = 0.68f),
                 contentColor = Color.White,
             ) {
                 Column(Modifier.padding(8.dp)) {
                     segmentStatus?.let { Text(it, fontSize = 11.sp) }
-                    if (progress.total > 0) Text(
-                        if (progress.running) {
-                            tr(
-                                "Скачано ${progress.downloaded} из ${progress.total}",
-                                "Downloaded ${progress.downloaded} of ${progress.total}",
-                            )
-                        } else {
-                            tr(
-                                "Скачано ${progress.downloaded} из ${progress.total}, недоступно: ${progress.unavailable}, ошибок: ${progress.failed}",
-                                "Downloaded ${progress.downloaded} of ${progress.total}, unavailable: ${progress.unavailable}, errors: ${progress.failed}",
-                            )
-                        },
-                        fontSize = 11.sp,
-                    )
+                    if (progress.total > 0) {
+                        Text(
+                            if (progress.running) {
+                                tr(
+                                    "Скачано ${progress.downloaded} из ${progress.total}",
+                                    "Downloaded ${progress.downloaded} of ${progress.total}",
+                                )
+                            } else {
+                                tr(
+                                    "Скачано ${progress.downloaded} из ${progress.total}, недоступно: ${progress.unavailable}, ошибок: ${progress.failed}",
+                                    "Downloaded ${progress.downloaded} of ${progress.total}, unavailable: ${progress.unavailable}, errors: ${progress.failed}",
+                                )
+                            },
+                            fontSize = 11.sp,
+                        )
+                    }
                     if (progress.running) {
                         Spacer(Modifier.height(4.dp))
                         LinearProgressIndicator(
                             progress = {
                                 if (progress.total > 0) progress.processed.toFloat() / progress.total else 0f
                             },
-                            modifier = Modifier
-                                .width(180.dp)
-                                .height(4.dp),
+                            modifier =
+                                Modifier
+                                    .width(180.dp)
+                                    .height(4.dp),
                         )
                         TextButton(onClick = { downloadCancelled = true }) {
                             Text(tr("Остановить", "Stop"), fontSize = 11.sp)
@@ -1126,9 +1225,10 @@ actual fun PlatformMap(
 
         selectionShape?.let { shape ->
             Surface(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 58.dp),
+                modifier =
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 58.dp),
                 shape = RoundedCornerShape(10.dp),
                 color = Color(0xFF1565C0).copy(alpha = 0.94f),
                 contentColor = Color.White,
@@ -1154,9 +1254,10 @@ actual fun PlatformMap(
         }
 
         Column(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = 10.dp),
+            modifier =
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             HoverTooltip(zoomInTooltip) {
@@ -1203,13 +1304,18 @@ actual fun PlatformMap(
         }
 
         Text(
-            text = if (mapLayer == "satellite") "Imagery © Esri, Maxar, Earthstar Geographics · Places © Esri"
-            else baseStyle.attribution,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(top = 58.dp, start = 10.dp)
-                .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(4.dp))
-                .padding(horizontal = 4.dp, vertical = 2.dp),
+            text =
+                if (mapLayer == "satellite") {
+                    "Imagery © Esri, Maxar, Earthstar Geographics · Places © Esri"
+                } else {
+                    baseStyle.attribution
+                },
+            modifier =
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(top = 58.dp, start = 10.dp)
+                    .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
             color = Color.White.copy(alpha = 0.85f),
             fontSize = 9.sp,
         )
@@ -1226,20 +1332,25 @@ actual fun PlatformMap(
                             "Тайлов: ${plan.total} (≈ ${formatDownloadSize(plan.total)}). " +
                             "Чем ближе карта, тем меньше загрузка. Скачивание можно остановить." +
                             if (plan.baseMax < baseUnderlayFrom ?: 0 || plan.satMax < MapStyles.byId(mapStyle).maxZoom) {
-                                "\n" + tr(
-                                    "Область велика — детализация снижена, чтобы загрузка была реальной. " +
-                                        "Для большего зума скачайте район частями.",
-                                    "The area is large — detail levels were reduced to keep the download feasible. " +
-                                        "Download the district in parts for deeper zoom.",
-                                )
-                            } else "",
+                                "\n" +
+                                    tr(
+                                        "Область велика — детализация снижена, чтобы загрузка была реальной. " +
+                                            "Для большего зума скачайте район частями.",
+                                        "The area is large — detail levels were reduced to keep the download feasible. " +
+                                            "Download the district in parts for deeper zoom.",
+                                    )
+                            } else {
+                                ""
+                            },
                         "Visible area. Map up to z${plan.baseMax}, satellite up to z${plan.satMax}, labels up to z16. " +
                             "Tiles: ${plan.total} (≈ ${formatDownloadSize(plan.total)}). " +
                             "The closer the map, the smaller the download. You can stop it at any time." +
                             if (plan.baseMax < baseUnderlayFrom ?: 0 || plan.satMax < MapStyles.byId(mapStyle).maxZoom) {
                                 "\n" + "The area is large — detail levels were reduced to keep the download feasible. " +
                                     "Download the district in parts for deeper zoom."
-                            } else "",
+                            } else {
+                                ""
+                            },
                     ),
                 )
             },
@@ -1312,7 +1423,7 @@ actual fun PlatformMap(
                             "The downloaded area will be saved as .mbtiles (map and satellite as separate files) " +
                                 "to NavData/export. Copy them to the phone and import via " +
                                 "Settings → Maps & layers → Import map. The map then works offline.",
-                        )
+                        ),
                     )
                     if (exporting) LinearProgressIndicator(Modifier.width(220.dp))
                 }
@@ -1323,11 +1434,12 @@ actual fun PlatformMap(
                     onClick = {
                         exporting = true
                         scope.launch {
-                            val files = withContext(Dispatchers.IO) {
-                                runCatching {
-                                    exportArea(repository, File(dataRoot, "export"), baseStyle.id, jobs)
-                                }.getOrElse { listOf("Error: ${it.message}") }
-                            }
+                            val files =
+                                withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        exportArea(repository, File(dataRoot, "export"), baseStyle.id, jobs)
+                                    }.getOrElse { listOf("Error: ${it.message}") }
+                                }
                             exporting = false
                             exportOffer = null
                             exportMessage = files.joinToString("\n")
@@ -1392,22 +1504,32 @@ private fun exportArea(
     jobs: List<Pair<String, TileKey>>,
     prefix: String? = null,
 ): List<String> {
-    val stamp = java.time.LocalDateTime.now()
-        .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmm"))
-    return jobs.filter { it.first != "places" }
+    val stamp =
+        java.time.LocalDateTime
+            .now()
+            .format(
+                java.time.format.DateTimeFormatter
+                    .ofPattern("yyyyMMdd-HHmm"),
+            )
+    return jobs
+        .filter { it.first != "places" }
         .groupBy({ it.first }, { it.second })
         .mapNotNull { (layer, tiles) ->
             val layerTitle = if (layer.startsWith("satellite")) "satellite" else styleId
             val title = prefix?.let { "$it-$layerTitle" } ?: layerTitle
             val dest = File(dir, "$title-$stamp.mbtiles")
-            val count = MbTiles.write(dest, "$title $stamp", tiles.map { Triple(it.z, it.x, it.y) }) { z, x, y ->
-                repository.cachedBytes(layer, z, x, y)
-            }
+            val count =
+                MbTiles.write(dest, "$title $stamp", tiles.map { Triple(it.z, it.x, it.y) }) { z, x, y ->
+                    repository.cachedBytes(layer, z, x, y)
+                }
             if (count > 0) "${dest.absolutePath} — $count" else null
         }
 }
 
-private class SlippyMapState(initial: GeoPoint, initialZoom: Double = 12.0) {
+private class SlippyMapState(
+    initial: GeoPoint,
+    initialZoom: Double = 12.0,
+) {
     var centerLat by mutableStateOf(initial.lat)
     var centerLon by mutableStateOf(initial.lon)
     var zoom by mutableStateOf(initialZoom)
@@ -1416,25 +1538,37 @@ private class SlippyMapState(initial: GeoPoint, initialZoom: Double = 12.0) {
     var bearing by mutableStateOf(0.0)
 
     /** Screen offset from the centre → north-up world offset. */
-    fun toWorld(dx: Double, dy: Double): Pair<Double, Double> {
+    fun toWorld(
+        dx: Double,
+        dy: Double,
+    ): Pair<Double, Double> {
         val r = bearing * PI / 180.0
         return Pair(dx * cos(r) - dy * sin(r), dx * sin(r) + dy * cos(r))
     }
 
     /** North-up world offset from the centre → screen offset. */
-    fun toScreen(dx: Double, dy: Double): Offset {
+    fun toScreen(
+        dx: Double,
+        dy: Double,
+    ): Offset {
         val r = -bearing * PI / 180.0
         return Offset((dx * cos(r) - dy * sin(r)).toFloat(), (dx * sin(r) + dy * cos(r)).toFloat())
     }
 
     /** A rotated viewport needs tiles for its bounding square. */
-    fun coverSize(width: Int, height: Int): Pair<Int, Int> {
+    fun coverSize(
+        width: Int,
+        height: Int,
+    ): Pair<Int, Int> {
         if (bearing == 0.0) return width to height
         val diagonal = ceil(sqrt(width.toDouble() * width + height.toDouble() * height)).toInt()
         return diagonal to diagonal
     }
 
-    fun pan(dx: Float, dy: Float) {
+    fun pan(
+        dx: Float,
+        dy: Float,
+    ) {
         val (wx, wy) = toWorld(dx.toDouble(), dy.toDouble())
         centerLon = worldXToLon(lonToWorldX(centerLon, zoom) - wx, zoom)
         centerLat = worldYToLat(latToWorldY(centerLat, zoom) - wy, zoom).coerceIn(-85.0, 85.0)
@@ -1453,18 +1587,30 @@ private class SlippyMapState(initial: GeoPoint, initialZoom: Double = 12.0) {
         bearing = ((value % 360.0) + 360.0) % 360.0
     }
 
-    fun zoomAt(x: Float, y: Float, width: Int, height: Int, delta: Double) {
+    fun zoomAt(
+        x: Float,
+        y: Float,
+        width: Int,
+        height: Int,
+        delta: Double,
+    ) {
         val newZoom = (zoom + delta).coerceIn(2.0, 19.0)
         if (newZoom == zoom) return
         val anchor = screenToGeo(x, y, width, height)
         val (wx, wy) = toWorld(x - width / 2.0, y - height / 2.0)
         zoom = newZoom
         centerLon = worldXToLon(lonToWorldX(anchor.lon, newZoom) - wx, newZoom)
-        centerLat = worldYToLat(latToWorldY(anchor.lat, newZoom) - wy, newZoom)
-            .coerceIn(-85.0, 85.0)
+        centerLat =
+            worldYToLat(latToWorldY(anchor.lat, newZoom) - wy, newZoom)
+                .coerceIn(-85.0, 85.0)
     }
 
-    fun screenToGeo(x: Float, y: Float, width: Int, height: Int): GeoPoint {
+    fun screenToGeo(
+        x: Float,
+        y: Float,
+        width: Int,
+        height: Int,
+    ): GeoPoint {
         val (wx, wy) = toWorld(x - width / 2.0, y - height / 2.0)
         val worldX = lonToWorldX(centerLon, zoom) + wx
         val worldY = latToWorldY(centerLat, zoom) + wy
@@ -1475,7 +1621,11 @@ private class SlippyMapState(initial: GeoPoint, initialZoom: Double = 12.0) {
     }
 }
 
-internal data class TileKey(val z: Int, val x: Int, val y: Int)
+internal data class TileKey(
+    val z: Int,
+    val x: Int,
+    val y: Int,
+)
 
 private enum class TileCacheResult { USABLE, UNAVAILABLE, FAILED }
 
@@ -1517,11 +1667,12 @@ private fun planAreaDownload(
     val fromZoom = (floor(state.zoom).toInt() - 2).coerceAtLeast(0)
     val specs = ArrayList<Pair<String, Int>>()
     for ((layer, maxZ) in listOf("places" to 16, "satellite_hd" to satMax, baseLayer to baseMax)) {
-        val start = when (layer) {
-            "places" -> fromZoom.coerceAtMost(maxZ)
-            "satellite_hd" -> fromZoom.coerceAtMost(18).coerceAtMost(maxZ)
-            else -> fromZoom.coerceAtMost(baseStart).coerceAtMost(maxZ)
-        }
+        val start =
+            when (layer) {
+                "places" -> fromZoom.coerceAtMost(maxZ)
+                "satellite_hd" -> fromZoom.coerceAtMost(18).coerceAtMost(maxZ)
+                else -> fromZoom.coerceAtMost(baseStart).coerceAtMost(maxZ)
+            }
         for (z in maxZ downTo start) specs.add(layer to z)
     }
     var total = 0L
@@ -1585,11 +1736,21 @@ private fun viewportTileRanges(
 }
 
 @Composable
-private fun WaypointHoverCard(waypoint: Waypoint, offset: Offset, modifier: Modifier = Modifier) {
+private fun WaypointHoverCard(
+    waypoint: Waypoint,
+    offset: Offset,
+    modifier: Modifier = Modifier,
+) {
     val lang = LocalLang.current
     val photo = waypoint.photos.firstOrNull()
     val bitmap by androidx.compose.runtime.produceState<ImageBitmap?>(null, photo) {
-        value = photo?.let { withContext(Dispatchers.Default) { ru.azimut.app.ui.components.loadPhoto(it, 320) } }
+        value =
+            photo?.let {
+                withContext(Dispatchers.Default) {
+                    ru.azimut.app.ui.components
+                        .loadPhoto(it, 320)
+                }
+            }
     }
     Box(modifier.fillMaxSize()) {
         val density = androidx.compose.ui.platform.LocalDensity.current
@@ -1605,12 +1766,16 @@ private fun WaypointHoverCard(waypoint: Waypoint, offset: Offset, modifier: Modi
         ) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    waypoint.name.ifBlank { ru.azimut.app.ui.components.poiTypeShortLabel(waypoint.poiType, lang) },
+                    waypoint.name.ifBlank {
+                        ru.azimut.app.ui.components
+                            .poiTypeShortLabel(waypoint.poiType, lang)
+                    },
                     fontSize = 14.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                 )
                 Text(
-                    ru.azimut.app.ui.components.poiTypeShortLabel(waypoint.poiType, lang),
+                    ru.azimut.app.ui.components
+                        .poiTypeShortLabel(waypoint.poiType, lang),
                     fontSize = 11.sp,
                     color = Color(0xFFB0BEC5),
                 )
@@ -1641,14 +1806,18 @@ internal fun formatDownloadSize(tiles: Long): String {
     }
 }
 
-private fun tileZoom(zoom: Double, layer: String): Int = when (layer) {
-    "satellite_hd" -> ceil(zoom).toInt().coerceIn(0, 19)
-    "places" -> floor(zoom).toInt().coerceIn(0, 16)
-    else -> {
-        val maxZoom = MapStyles.byCacheLayer(layer)?.maxZoom ?: 19
-        floor(zoom).toInt().coerceIn(0, maxZoom)
+private fun tileZoom(
+    zoom: Double,
+    layer: String,
+): Int =
+    when (layer) {
+        "satellite_hd" -> ceil(zoom).toInt().coerceIn(0, 19)
+        "places" -> floor(zoom).toInt().coerceIn(0, 16)
+        else -> {
+            val maxZoom = MapStyles.byCacheLayer(layer)?.maxZoom ?: 19
+            floor(zoom).toInt().coerceIn(0, maxZoom)
+        }
     }
-}
 
 private fun visibleTiles(
     state: SlippyMapState,
@@ -1679,7 +1848,9 @@ private fun visibleTiles(
     return result
 }
 
-private class TileRepository(private val cacheRoot: File) {
+private class TileRepository(
+    private val cacheRoot: File,
+) {
     val images = mutableStateMapOf<String, ImageBitmap>()
     private val inFlight = ConcurrentHashMap.newKeySet<String>()
     private val knownMissing = ConcurrentHashMap.newKeySet<String>()
@@ -1694,7 +1865,13 @@ private class TileRepository(private val cacheRoot: File) {
     /** Volunteer-run OSM tile servers get at most 2 parallel bulk requests from us. */
     private val volunteerServerLimit = Semaphore(2)
 
-    fun request(scope: CoroutineScope, layer: String, z: Int, x: Int, y: Int) {
+    fun request(
+        scope: CoroutineScope,
+        layer: String,
+        z: Int,
+        x: Int,
+        y: Int,
+    ) {
         val key = "$layer/$z/$x/$y"
         if (images.containsKey(key)) {
             synchronized(accessOrder) { accessOrder[key] = Unit }
@@ -1726,46 +1903,75 @@ private class TileRepository(private val cacheRoot: File) {
         }
     }
 
-    suspend fun cacheTile(layer: String, z: Int, x: Int, y: Int): TileCacheResult = withContext(Dispatchers.IO) {
-        val key = "$layer/$z/$x/$y"
-        if (key in knownMissing) return@withContext TileCacheResult.UNAVAILABLE
-        val file = File(cacheRoot, "$layer/$z/$x/$y.tile")
-        if (file.length() > 0) {
-            if (isUsableTileSize(layer, file.length())) return@withContext TileCacheResult.USABLE
-            file.delete()
+    suspend fun cacheTile(
+        layer: String,
+        z: Int,
+        x: Int,
+        y: Int,
+    ): TileCacheResult =
+        withContext(Dispatchers.IO) {
+            val key = "$layer/$z/$x/$y"
+            if (key in knownMissing) return@withContext TileCacheResult.UNAVAILABLE
+            val file = File(cacheRoot, "$layer/$z/$x/$y.tile")
+            if (file.length() > 0) {
+                if (isUsableTileSize(layer, file.length())) return@withContext TileCacheResult.USABLE
+                file.delete()
+            }
+            val url = urlFor(layer, z, x, y)
+            val data =
+                (if (url.contains("arcgisonline.com")) download(url) else volunteerServerLimit.withPermit { download(url) })
+                    ?: return@withContext TileCacheResult.FAILED
+            if (!isUsableTileSize(layer, data.size.toLong())) {
+                knownMissing.add(key)
+                return@withContext TileCacheResult.UNAVAILABLE
+            }
+            if (runCatching {
+                    file.parentFile?.mkdirs()
+                    file.writeBytes(data)
+                }.isSuccess
+            ) {
+                TileCacheResult.USABLE
+            } else {
+                TileCacheResult.FAILED
+            }
         }
-        val url = urlFor(layer, z, x, y)
-        val data = (if (url.contains("arcgisonline.com")) download(url) else volunteerServerLimit.withPermit { download(url) })
-            ?: return@withContext TileCacheResult.FAILED
-        if (!isUsableTileSize(layer, data.size.toLong())) {
-            knownMissing.add(key)
-            return@withContext TileCacheResult.UNAVAILABLE
-        }
-        if (runCatching {
-                file.parentFile?.mkdirs()
-                file.writeBytes(data)
-            }.isSuccess) TileCacheResult.USABLE else TileCacheResult.FAILED
-    }
 
-    suspend fun probeMaxZoom(layer: String, lat: Double, lon: Double, nativeMax: Int = 19): Int =
+    suspend fun probeMaxZoom(
+        layer: String,
+        lat: Double,
+        lon: Double,
+        nativeMax: Int = 19,
+    ): Int =
         withContext(Dispatchers.IO) {
             val n = 1 shl nativeMax
             val x = floor((lon + 180.0) / 360.0 * n).toInt().coerceIn(0, n - 1)
             val latR = lat.coerceIn(-85.05112878, 85.05112878) * PI / 180.0
-            val y = floor((1.0 - ln(tan(latR) + 1.0 / cos(latR)) / PI) / 2.0 * n)
-                .toInt().coerceIn(0, n - 1)
+            val y =
+                floor((1.0 - ln(tan(latR) + 1.0 / cos(latR)) / PI) / 2.0 * n)
+                    .toInt()
+                    .coerceIn(0, n - 1)
             val data = download(urlFor(layer, nativeMax, x, y))
             if (data != null && isUsableTileSize(layer, data.size.toLong())) nativeMax else nativeMax - 1
         }
 
     /** Bytes of a cached tile that is good enough to show, or null. */
-    fun cachedBytes(layer: String, z: Int, x: Int, y: Int): ByteArray? {
+    fun cachedBytes(
+        layer: String,
+        z: Int,
+        x: Int,
+        y: Int,
+    ): ByteArray? {
         val file = File(cacheRoot, "$layer/$z/$x/$y.tile")
         if (!file.isFile || !isUsableTileSize(layer, file.length())) return null
         return runCatching { file.readBytes() }.getOrNull()
     }
 
-    private fun load(layer: String, z: Int, x: Int, y: Int): ImageBitmap? {
+    private fun load(
+        layer: String,
+        z: Int,
+        x: Int,
+        y: Int,
+    ): ImageBitmap? {
         val key = "$layer/$z/$x/$y"
         if (key in knownMissing) return null
         MapStyles.byCacheLayer(layer)?.localPath?.let { path ->
@@ -1774,26 +1980,27 @@ private class TileRepository(private val cacheRoot: File) {
             return bytes?.let { runCatching { Image.makeFromEncoded(it).toComposeImageBitmap() }.getOrNull() }
         }
         val file = File(cacheRoot, "$layer/$z/$x/$y.tile")
-        val bytes = if (file.exists()) {
-            if (!isUsableTileSize(layer, file.length())) {
-                file.delete()
-                knownMissing.add(key)
-                return null
+        val bytes =
+            if (file.exists()) {
+                if (!isUsableTileSize(layer, file.length())) {
+                    file.delete()
+                    knownMissing.add(key)
+                    return null
+                }
+                runCatching { file.readBytes() }.getOrNull()
+            } else {
+                if (cacheOnly) return null
+                val data = download(urlFor(layer, z, x, y)) ?: return null
+                if (!isUsableTileSize(layer, data.size.toLong())) {
+                    knownMissing.add(key)
+                    return null
+                }
+                runCatching {
+                    file.parentFile?.mkdirs()
+                    file.writeBytes(data)
+                }
+                data
             }
-            runCatching { file.readBytes() }.getOrNull()
-        } else {
-            if (cacheOnly) return null
-            val data = download(urlFor(layer, z, x, y)) ?: return null
-            if (!isUsableTileSize(layer, data.size.toLong())) {
-                knownMissing.add(key)
-                return null
-            }
-            runCatching {
-                file.parentFile?.mkdirs()
-                file.writeBytes(data)
-            }
-            data
-        }
         if (bytes == null) return null
         return runCatching { Image.makeFromEncoded(bytes).toComposeImageBitmap() }.getOrNull()
     }
@@ -1801,11 +2008,12 @@ private class TileRepository(private val cacheRoot: File) {
     private fun download(url: String): ByteArray? {
         var connection: HttpURLConnection? = null
         return try {
-            connection = (URI(url).toURL().openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15_000
-                readTimeout = 15_000
-                setRequestProperty("User-Agent", USER_AGENT)
-            }
+            connection =
+                (URI(url).toURL().openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15_000
+                    readTimeout = 15_000
+                    setRequestProperty("User-Agent", USER_AGENT)
+                }
             if (connection!!.responseCode !in 200..299) {
                 null
             } else {
@@ -1818,50 +2026,73 @@ private class TileRepository(private val cacheRoot: File) {
         }
     }
 
-    private fun isUsableTileSize(layer: String, size: Long): Boolean = when (layer) {
-        "satellite_hd", "satellite_esri", "satellite_google" -> size >= 2000
-        "places" -> size > 0
-        else -> size >= (MapStyles.byCacheLayer(layer)?.minTileBytes ?: 1)
-    }
+    private fun isUsableTileSize(
+        layer: String,
+        size: Long,
+    ): Boolean =
+        when (layer) {
+            "satellite_hd", "satellite_esri", "satellite_google" -> size >= 2000
+            "places" -> size > 0
+            else -> size >= (MapStyles.byCacheLayer(layer)?.minTileBytes ?: 1)
+        }
 
-    private fun urlFor(layer: String, z: Int, x: Int, y: Int): String = when (layer) {
-        "satellite_hd" ->
-            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$y/$x"
-        "satellite_esri" ->
-            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$y/$x"
-        // "satellite_google" existed once; Google tile access from third-party apps
-        // violates their ToS, so saved settings fall back to Esri imagery.
-        "satellite_google" ->
-            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$y/$x"
-        "places" ->
-            "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/$z/$y/$x"
-        else -> MapStyles.byCacheLayer(layer)?.let { MapStyles.url(it, z, x, y) }
-            ?: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/$z/$y/$x"
-    }
+    private fun urlFor(
+        layer: String,
+        z: Int,
+        x: Int,
+        y: Int,
+    ): String =
+        when (layer) {
+            "satellite_hd" ->
+                "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$y/$x"
+            "satellite_esri" ->
+                "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$y/$x"
+            // "satellite_google" existed once; Google tile access from third-party apps
+            // violates their ToS, so saved settings fall back to Esri imagery.
+            "satellite_google" ->
+                "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$y/$x"
+            "places" ->
+                "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/$z/$y/$x"
+            else ->
+                MapStyles.byCacheLayer(layer)?.let { MapStyles.url(it, z, x, y) }
+                    ?: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/$z/$y/$x"
+        }
 
     companion object {
         private const val USER_AGENT = "Azimuth/0.1 (alexsandr23.83@mail.ru)"
     }
 }
 
-private fun lonToWorldX(lon: Double, zoom: Double): Double {
+private fun lonToWorldX(
+    lon: Double,
+    zoom: Double,
+): Double {
     val world = 256.0 * 2.0.pow(zoom)
     return (lon + 180.0) / 360.0 * world
 }
 
-private fun latToWorldY(lat: Double, zoom: Double): Double {
+private fun latToWorldY(
+    lat: Double,
+    zoom: Double,
+): Double {
     val world = 256.0 * 2.0.pow(zoom)
     val clamped = lat.coerceIn(-85.05112878, 85.05112878) * PI / 180.0
     val y = ln(tan(clamped) + 1.0 / cos(clamped))
     return (1.0 - y / PI) / 2.0 * world
 }
 
-private fun worldXToLon(x: Double, zoom: Double): Double {
+private fun worldXToLon(
+    x: Double,
+    zoom: Double,
+): Double {
     val world = 256.0 * 2.0.pow(zoom)
     return x / world * 360.0 - 180.0
 }
 
-private fun worldYToLat(y: Double, zoom: Double): Double {
+private fun worldYToLat(
+    y: Double,
+    zoom: Double,
+): Double {
     val world = 256.0 * 2.0.pow(zoom)
     val n = PI - 2.0 * PI * y / world
     return 180.0 / PI * atan(sinh(n))
@@ -1871,10 +2102,15 @@ private fun worldYToLat(y: Double, zoom: Double): Double {
 internal fun gradeColor(percent: Float): Color = Color(GRADE_COLORS[gradeBucketOf(percent) - 1])
 
 /** Vivid per-track colors for journal «eye» lines (cycled by track index). */
-internal val BG_TRACK_COLORS = listOf(
-    0xFF7E57C2.toInt(), 0xFF00ACC1.toInt(), 0xFFFF7043.toInt(),
-    0xFF66BB6A.toInt(), 0xFF5C6BC0.toInt(), 0xFFEC407A.toInt(),
-)
+internal val BG_TRACK_COLORS =
+    listOf(
+        0xFF7E57C2.toInt(),
+        0xFF00ACC1.toInt(),
+        0xFFFF7043.toInt(),
+        0xFF66BB6A.toInt(),
+        0xFF5C6BC0.toInt(),
+        0xFFEC407A.toInt(),
+    )
 
 /** ARGB pixels of a shade tile -> Compose ImageBitmap. */
 private fun parseHexColor(hex: String): Color {
@@ -1882,15 +2118,27 @@ private fun parseHexColor(hex: String): Color {
     return Color(0xFF000000.toInt() or rgb)
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPoiIcon(center: Offset, type: String, scale: Float) {
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPoiIcon(
+    center: Offset,
+    type: String,
+    scale: Float,
+) {
     val s = 15.dp.toPx() * scale
     if (type == ru.azimut.app.core.model.PoiTypes.CACHE) {
         drawGeocacheEmblem(center, s, scale)
         return
     }
-    val color = parseHexColor(ru.azimut.app.ui.components.poiTypeColorHex(type))
+    val color =
+        parseHexColor(
+            ru.azimut.app.ui.components
+                .poiTypeColorHex(type),
+        )
     val (paths, accents, circles) = poiGlyphPaths(type, center, s)
-    fun paint(color: androidx.compose.ui.graphics.Color, width: Float) {
+
+    fun paint(
+        color: androidx.compose.ui.graphics.Color,
+        width: Float,
+    ) {
         paths.forEach { path ->
             drawPath(path, color)
             drawPath(path, color, style = Stroke(width = width, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
@@ -1938,12 +2186,13 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGeocacheEmblem(
     val poleW = s * 0.18f
     val poleX = center.x - s * 0.5f
     drawRect(dark, topLeft = Offset(poleX, center.y - s * 0.85f), size = Size(poleW, s * 1.7f))
-    val flag = Path().apply {
-        moveTo(poleX + poleW, center.y - s * 0.85f)
-        lineTo(center.x + s * 0.85f, center.y - s * 0.52f)
-        lineTo(poleX + poleW, center.y - s * 0.18f)
-        close()
-    }
+    val flag =
+        Path().apply {
+            moveTo(poleX + poleW, center.y - s * 0.85f)
+            lineTo(center.x + s * 0.85f, center.y - s * 0.52f)
+            lineTo(poleX + poleW, center.y - s * 0.18f)
+            close()
+        }
     drawPath(flag, dark)
 }
 
@@ -1958,6 +2207,7 @@ private fun poiGlyphPaths(
     val paths = mutableListOf<Path>()
     val accents = mutableListOf<Path>()
     val circles = mutableListOf<Triple<Float, Float, Float>>()
+
     fun poly(vararg pts: Float): Path {
         val path = Path()
         path.moveTo(pts[0], pts[1])
@@ -1969,7 +2219,13 @@ private fun poiGlyphPaths(
         path.close()
         return path
     }
-    fun rect(l: Float, t: Float, r: Float, b: Float) = poly(l, t, r, t, r, b, l, b)
+
+    fun rect(
+        l: Float,
+        t: Float,
+        r: Float,
+        b: Float,
+    ) = poly(l, t, r, t, r, b, l, b)
     when (type) {
         ru.azimut.app.core.model.PoiTypes.WATER -> {
             val d = Path()
@@ -1980,10 +2236,19 @@ private fun poiGlyphPaths(
             paths += d
         }
         ru.azimut.app.core.model.PoiTypes.SHELTER -> {
-            paths += poly(
-                cx - s, cy + s * 0.85f, cx - s, cy - s * 0.05f, cx, cy - s,
-                cx + s, cy - s * 0.05f, cx + s, cy + s * 0.85f,
-            )
+            paths +=
+                poly(
+                    cx - s,
+                    cy + s * 0.85f,
+                    cx - s,
+                    cy - s * 0.05f,
+                    cx,
+                    cy - s,
+                    cx + s,
+                    cy - s * 0.05f,
+                    cx + s,
+                    cy + s * 0.85f,
+                )
             accents += rect(cx - s * 0.22f, cy + s * 0.2f, cx + s * 0.22f, cy + s * 0.85f)
         }
         ru.azimut.app.core.model.PoiTypes.CAMP -> {
@@ -1992,48 +2257,110 @@ private fun poiGlyphPaths(
         }
         ru.azimut.app.core.model.PoiTypes.FOOD -> {
             // Cup with a saucer: reads as food/cafe at small sizes.
-            paths += poly(
-                cx - s * 0.58f, cy - s * 0.42f,
-                cx + s * 0.46f, cy - s * 0.42f,
-                cx + s * 0.30f, cy + s * 0.48f,
-                cx - s * 0.38f, cy + s * 0.48f,
-            )
-            paths += Path().apply {
-                fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
-                addOval(androidx.compose.ui.geometry.Rect(cx + s * 0.30f, cy - s * 0.28f, cx + s * 0.86f, cy + s * 0.28f))
-                addOval(androidx.compose.ui.geometry.Rect(cx + s * 0.44f, cy - s * 0.14f, cx + s * 0.72f, cy + s * 0.14f))
-            }
-            paths += poly(
-                cx - s * 0.78f, cy + s * 0.56f,
-                cx + s * 0.62f, cy + s * 0.56f,
-                cx + s * 0.58f, cy + s * 0.72f,
-                cx - s * 0.72f, cy + s * 0.72f,
-            )
-        }        ru.azimut.app.core.model.PoiTypes.SHOP -> {
+            paths +=
+                poly(
+                    cx - s * 0.58f,
+                    cy - s * 0.42f,
+                    cx + s * 0.46f,
+                    cy - s * 0.42f,
+                    cx + s * 0.30f,
+                    cy + s * 0.48f,
+                    cx - s * 0.38f,
+                    cy + s * 0.48f,
+                )
+            paths +=
+                Path().apply {
+                    fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+                    addOval(
+                        androidx.compose.ui.geometry
+                            .Rect(cx + s * 0.30f, cy - s * 0.28f, cx + s * 0.86f, cy + s * 0.28f),
+                    )
+                    addOval(
+                        androidx.compose.ui.geometry
+                            .Rect(cx + s * 0.44f, cy - s * 0.14f, cx + s * 0.72f, cy + s * 0.14f),
+                    )
+                }
+            paths +=
+                poly(
+                    cx - s * 0.78f,
+                    cy + s * 0.56f,
+                    cx + s * 0.62f,
+                    cy + s * 0.56f,
+                    cx + s * 0.58f,
+                    cy + s * 0.72f,
+                    cx - s * 0.72f,
+                    cy + s * 0.72f,
+                )
+        } ru.azimut.app.core.model.PoiTypes.SHOP -> {
             paths += rect(cx - s * 0.62f, cy - s * 0.08f, cx + s * 0.62f, cy + s * 0.86f)
-            paths += Path().apply {
-                fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
-                addOval(androidx.compose.ui.geometry.Rect(cx - s * 0.3f, cy - s * 0.66f, cx + s * 0.3f, cy + s * 0.06f))
-                addOval(androidx.compose.ui.geometry.Rect(cx - s * 0.17f, cy - s * 0.52f, cx + s * 0.17f, cy - s * 0.08f))
-            }
+            paths +=
+                Path().apply {
+                    fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+                    addOval(
+                        androidx.compose.ui.geometry
+                            .Rect(cx - s * 0.3f, cy - s * 0.66f, cx + s * 0.3f, cy + s * 0.06f),
+                    )
+                    addOval(
+                        androidx.compose.ui.geometry
+                            .Rect(cx - s * 0.17f, cy - s * 0.52f, cx + s * 0.17f, cy - s * 0.08f),
+                    )
+                }
             accents += rect(cx - s * 0.62f, cy - s * 0.08f, cx + s * 0.62f, cy + s * 0.06f)
-        }        ru.azimut.app.core.model.PoiTypes.FUEL -> {
-            paths += poly(
-                cx - s * 0.72f, cy - s, cx + s * 0.18f, cy - s, cx + s * 0.18f, cy + s, cx - s * 0.72f, cy + s,
-            )
-            paths += poly(
-                cx + s * 0.18f, cy - s * 0.45f, cx + s * 0.62f, cy - s * 0.05f, cx + s * 0.62f, cy + s * 0.7f,
-                cx + s * 0.25f, cy + s * 0.7f, cx + s * 0.25f, cy + s * 0.35f,
-            )
+        } ru.azimut.app.core.model.PoiTypes.FUEL -> {
+            paths +=
+                poly(
+                    cx - s * 0.72f,
+                    cy - s,
+                    cx + s * 0.18f,
+                    cy - s,
+                    cx + s * 0.18f,
+                    cy + s,
+                    cx - s * 0.72f,
+                    cy + s,
+                )
+            paths +=
+                poly(
+                    cx + s * 0.18f,
+                    cy - s * 0.45f,
+                    cx + s * 0.62f,
+                    cy - s * 0.05f,
+                    cx + s * 0.62f,
+                    cy + s * 0.7f,
+                    cx + s * 0.25f,
+                    cy + s * 0.7f,
+                    cx + s * 0.25f,
+                    cy + s * 0.35f,
+                )
             accents += rect(cx - s * 0.55f, cy - s * 0.75f, cx, cy - s * 0.3f)
         }
         ru.azimut.app.core.model.PoiTypes.MEDICAL -> {
-            paths += poly(
-                cx - s * 0.3f, cy - s, cx + s * 0.3f, cy - s, cx + s * 0.3f, cy - s * 0.3f,
-                cx + s, cy - s * 0.3f, cx + s, cy + s * 0.3f, cx + s * 0.3f, cy + s * 0.3f,
-                cx + s * 0.3f, cy + s, cx - s * 0.3f, cy + s, cx - s * 0.3f, cy + s * 0.3f,
-                cx - s, cy + s * 0.3f, cx - s, cy - s * 0.3f, cx - s * 0.3f, cy - s * 0.3f,
-            )
+            paths +=
+                poly(
+                    cx - s * 0.3f,
+                    cy - s,
+                    cx + s * 0.3f,
+                    cy - s,
+                    cx + s * 0.3f,
+                    cy - s * 0.3f,
+                    cx + s,
+                    cy - s * 0.3f,
+                    cx + s,
+                    cy + s * 0.3f,
+                    cx + s * 0.3f,
+                    cy + s * 0.3f,
+                    cx + s * 0.3f,
+                    cy + s,
+                    cx - s * 0.3f,
+                    cy + s,
+                    cx - s * 0.3f,
+                    cy + s * 0.3f,
+                    cx - s,
+                    cy + s * 0.3f,
+                    cx - s,
+                    cy - s * 0.3f,
+                    cx - s * 0.3f,
+                    cy - s * 0.3f,
+                )
         }
         ru.azimut.app.core.model.PoiTypes.SIGHT -> {
             val d = Path()
@@ -2048,9 +2375,17 @@ private fun poiGlyphPaths(
             paths += d
         }
         ru.azimut.app.core.model.PoiTypes.TRANSPORT -> {
-            paths += poly(
-                cx - s, cy - s * 0.55f, cx + s, cy - s * 0.55f, cx + s, cy + s * 0.55f, cx - s, cy + s * 0.55f,
-            )
+            paths +=
+                poly(
+                    cx - s,
+                    cy - s * 0.55f,
+                    cx + s,
+                    cy - s * 0.55f,
+                    cx + s,
+                    cy + s * 0.55f,
+                    cx - s,
+                    cy + s * 0.55f,
+                )
             circles += Triple(cx - s * 0.55f, cy + s * 0.75f, s * 0.24f)
             circles += Triple(cx + s * 0.55f, cy + s * 0.75f, s * 0.24f)
             accents += rect(cx - s * 0.7f, cy - s * 0.35f, cx - s * 0.1f, cy + s * 0.05f)
@@ -2058,9 +2393,15 @@ private fun poiGlyphPaths(
         }
         ru.azimut.app.core.model.PoiTypes.COMPETITION -> {
             paths += rect(cx - s * 0.62f, cy - s, cx - s * 0.38f, cy + s)
-            paths += poly(
-                cx - s * 0.38f, cy - s, cx + s * 0.95f, cy - s * 0.55f, cx - s * 0.38f, cy - s * 0.05f,
-            )
+            paths +=
+                poly(
+                    cx - s * 0.38f,
+                    cy - s,
+                    cx + s * 0.95f,
+                    cy - s * 0.55f,
+                    cx - s * 0.38f,
+                    cy - s * 0.05f,
+                )
         }
         ru.azimut.app.core.model.PoiTypes.OWN -> {
             val d = Path()
@@ -2097,37 +2438,58 @@ private fun findWaypointAtScreen(
         val dx = p.x - x
         val dy = p.y - y
         val d2 = dx * dx + dy * dy
-        if (d2 <= bestDist) { bestDist = d2; best = wp }
+        if (d2 <= bestDist) {
+            bestDist = d2
+            best = wp
+        }
     }
     return best
 }
 
 private fun bufferedShadeBitmap(tile: ru.azimut.app.core.dem.HillshadeTile): ImageBitmap {
-    val image = java.awt.image.BufferedImage(
-        tile.width, tile.height, java.awt.image.BufferedImage.TYPE_INT_ARGB,
-    )
+    val image =
+        java.awt.image.BufferedImage(
+            tile.width,
+            tile.height,
+            java.awt.image.BufferedImage.TYPE_INT_ARGB,
+        )
     image.setRGB(0, 0, tile.width, tile.height, tile.pixels, 0, tile.width)
     return image.toComposeImageBitmap()
 }
 
-private data class SavedMapView(val lat: Double, val lon: Double, val zoom: Double)
+private data class SavedMapView(
+    val lat: Double,
+    val lon: Double,
+    val zoom: Double,
+)
 
 private object MapViewStore {
     private fun file(root: String): File = File(root, "map_view.txt")
 
-    fun load(root: String): SavedMapView? = runCatching {
-        val saved = file(root)
-        if (!saved.exists()) return null
-        val parts = saved.readText(Charsets.UTF_8).removePrefix("\uFEFF").trim().split(',')
-        if (parts.size != 3) return null
-        val lat = parts[0].toDoubleOrNull() ?: return null
-        val lon = parts[1].toDoubleOrNull() ?: return null
-        val zoom = parts[2].toDoubleOrNull() ?: return null
-        if (lat !in -85.0..85.0 || lon !in -180.0..180.0 || zoom !in 2.0..19.0) return null
-        SavedMapView(lat, lon, zoom)
-    }.getOrNull()
+    fun load(root: String): SavedMapView? =
+        runCatching {
+            val saved = file(root)
+            if (!saved.exists()) return null
+            val parts =
+                saved
+                    .readText(Charsets.UTF_8)
+                    .removePrefix("\uFEFF")
+                    .trim()
+                    .split(',')
+            if (parts.size != 3) return null
+            val lat = parts[0].toDoubleOrNull() ?: return null
+            val lon = parts[1].toDoubleOrNull() ?: return null
+            val zoom = parts[2].toDoubleOrNull() ?: return null
+            if (lat !in -85.0..85.0 || lon !in -180.0..180.0 || zoom !in 2.0..19.0) return null
+            SavedMapView(lat, lon, zoom)
+        }.getOrNull()
 
-    fun save(root: String, lat: Double, lon: Double, zoom: Double) {
+    fun save(
+        root: String,
+        lat: Double,
+        lon: Double,
+        zoom: Double,
+    ) {
         runCatching {
             val saved = file(root)
             saved.parentFile?.mkdirs()

@@ -1,4 +1,4 @@
-﻿# Азимут 2 — состояние работы
+# Азимут 2 — состояние работы
 
 Рабочая папка: `D:\1_My_Project\Azimut_2` (копия `D:\Azimut-Dev`, старая папка не тронута).
 
@@ -342,3 +342,22 @@ uiautomator, черновики .py/.kt/.json, тестовые GPX, стары�
   убран — подсказка живёт в настройках.
 - Проверено: скриншоты десктопа и телефона (Горячий Ключ / р. Белая, «Вид на слияние…», «Киши»).
 - Тесты: 177, 0 падений.
+
+## Стиль: ktlint + detekt (2026-12-04)
+
+- Добавлены `ktlint` (12.3.0, движок 1.5.0) и `detekt` (1.23.7) в `gradle/libs.versions.toml`,
+  корневой `build.gradle.kts` и `composeApp/build.gradle.kts`; конфиг — `.editorconfig` и
+  `config/detekt.yml`.
+- Движок ktlint зафиксирован явно: версия по умолчанию (1.0.1) не разбирает Kotlin 2.1
+  (`App.kt`, `TrackImage.*.kt` падали с «failed to parse file»).
+- Отключены правила, которые дали бы шум без пользы: line length (длинные литералы и вызовы
+  Compose читаются лучше в строку), import-ordering, комментарии рядом с аргументами/параметрами,
+  naming для Compose-функций; `if-else-wrapping` выключен как зависимый от
+  `discouraged-comment-location`.
+- Detekt: правила сложности выключены до разбора `MapScreen` (иначе они требуют того же
+  рефакторинга дважды); включены potential-bugs/performance/style.
+- Прогон `ktlintFormat` переформатировал 207 файлов (переносы аргументов, отступы, пустые строки);
+  поведение не менялось — 177 тестов зелёные, Android и desktop компилируются.
+- Заодно приведены имена файлов к объявлениям: `SegmentDownload(.android/.desktop).kt` →
+  `SegmentDownloader…`, `FuelRange.kt` → `FuelRangeResult.kt`, `Nmea.kt` → `NmeaParser.kt`;
+  `_altitude` → `altitudeFlow` в обоих барометрах (правило backing-property-naming).

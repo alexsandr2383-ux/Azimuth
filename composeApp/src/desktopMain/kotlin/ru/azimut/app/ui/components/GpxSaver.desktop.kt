@@ -18,11 +18,12 @@ actual fun rememberGpxSaver(
     return remember {
         { suggestedName, content ->
             val exportDir = File(PlatformFiles.navDataRoot(), "export").apply { mkdirs() }
-            val chooser = JFileChooser(exportDir).apply {
-                dialogTitle = "Экспорт GPX / Export GPX"
-                fileFilter = FileNameExtensionFilter("GPX (*.gpx)", "gpx")
-                selectedFile = File(exportDir, suggestedName)
-            }
+            val chooser =
+                JFileChooser(exportDir).apply {
+                    dialogTitle = "Экспорт GPX / Export GPX"
+                    fileFilter = FileNameExtensionFilter("GPX (*.gpx)", "gpx")
+                    selectedFile = File(exportDir, suggestedName)
+                }
             if (chooser.showSaveDialog(null) == JFileChooser.APPROVE_OPTION) {
                 val chosen = chooser.selectedFile
                 val file = if (chosen.extension.equals("gpx", ignoreCase = true)) chosen else File(chosen.path + ".gpx")

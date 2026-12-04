@@ -30,10 +30,11 @@ import kotlin.concurrent.thread
 import kotlin.math.max
 
 private class AndroidWavRecorder {
-    private val file = File(
-        File(PlatformFiles.navDataRoot(), VOICE_DIR).apply { mkdirs() },
-        newVoiceFileName(),
-    )
+    private val file =
+        File(
+            File(PlatformFiles.navDataRoot(), VOICE_DIR).apply { mkdirs() },
+            newVoiceFileName(),
+        )
     private var record: AudioRecord? = null
     private var worker: Thread? = null
 
@@ -42,55 +43,61 @@ private class AndroidWavRecorder {
     fun start(): Boolean {
         if (ContextCompat.checkSelfPermission(AndroidApp.context, Manifest.permission.RECORD_AUDIO) !=
             PackageManager.PERMISSION_GRANTED
-        ) return false
-        val minBuffer = AudioRecord.getMinBufferSize(
-            VOICE_SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-        )
-        if (minBuffer <= 0) return false
-        val recorder = runCatching {
-            AudioRecord(
-                MediaRecorder.AudioSource.MIC,
+        ) {
+            return false
+        }
+        val minBuffer =
+            AudioRecord.getMinBufferSize(
                 VOICE_SAMPLE_RATE,
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,
-                max(minBuffer * 2, VOICE_SAMPLE_RATE / 5 * 2),
             )
-        }.getOrNull() ?: return false
+        if (minBuffer <= 0) return false
+        val recorder =
+            runCatching {
+                AudioRecord(
+                    MediaRecorder.AudioSource.MIC,
+                    VOICE_SAMPLE_RATE,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    max(minBuffer * 2, VOICE_SAMPLE_RATE / 5 * 2),
+                )
+            }.getOrNull() ?: return false
         if (recorder.state != AudioRecord.STATE_INITIALIZED) {
             recorder.release()
             return false
         }
-        val started = runCatching {
-            recorder.startRecording()
-            recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING
-        }.getOrDefault(false)
+        val started =
+            runCatching {
+                recorder.startRecording()
+                recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING
+            }.getOrDefault(false)
         if (!started) {
             runCatching { recorder.release() }
             return false
         }
         active = true
         record = recorder
-        worker = thread(name = "azimut-voice-recorder") {
-            runCatching {
-                FileOutputStream(file).use { out ->
-                    out.write(ByteArray(44))
-                    val samples = ShortArray(2_048)
-                    val bytes = ByteArray(samples.size * 2)
-                    while (active) {
-                        val count = recorder.read(samples, 0, samples.size)
-                        if (count <= 0) continue
-                        for (i in 0 until count) {
-                            val value = samples[i].toInt()
-                            bytes[i * 2] = (value and 0xFF).toByte()
-                            bytes[i * 2 + 1] = ((value shr 8) and 0xFF).toByte()
+        worker =
+            thread(name = "azimut-voice-recorder") {
+                runCatching {
+                    FileOutputStream(file).use { out ->
+                        out.write(ByteArray(44))
+                        val samples = ShortArray(2_048)
+                        val bytes = ByteArray(samples.size * 2)
+                        while (active) {
+                            val count = recorder.read(samples, 0, samples.size)
+                            if (count <= 0) continue
+                            for (i in 0 until count) {
+                                val value = samples[i].toInt()
+                                bytes[i * 2] = (value and 0xFF).toByte()
+                                bytes[i * 2 + 1] = ((value shr 8) and 0xFF).toByte()
+                            }
+                            out.write(bytes, 0, count * 2)
                         }
-                        out.write(bytes, 0, count * 2)
                     }
                 }
             }
-        }
         return true
     }
 
@@ -107,12 +114,13 @@ private class AndroidWavRecorder {
             file.delete()
             return null
         }
-        val patched = runCatching {
-            RandomAccessFile(file, "rw").use { raf ->
-                raf.seek(0)
-                raf.write(wavHeader(dataLength))
-            }
-        }.isSuccess
+        val patched =
+            runCatching {
+                RandomAccessFile(file, "rw").use { raf ->
+                    raf.seek(0)
+                    raf.write(wavHeader(dataLength))
+                }
+            }.isSuccess
         if (!patched) {
             file.delete()
             return null
@@ -176,11 +184,12 @@ actual fun rememberVoiceRecorder(
         current.cancel()
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        if (granted) begin() else failed.value()
-    }
+    val permissionLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission(),
+        ) { granted ->
+            if (granted) begin() else failed.value()
+        }
 
     return remember(recording) {
         VoiceRecorder(

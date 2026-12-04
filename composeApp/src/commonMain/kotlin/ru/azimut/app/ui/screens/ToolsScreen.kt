@@ -57,25 +57,33 @@ import ru.azimut.app.ui.components.rememberTrackFilePicker
 import ru.azimut.app.ui.tr
 import kotlin.coroutines.coroutineContext
 
-private data class TrackExportResult(val saved: Int, val total: Int, val failed: List<String>)
+private data class TrackExportResult(
+    val saved: Int,
+    val total: Int,
+    val failed: List<String>,
+)
 
 /**
  * File name for one exported track: [gpxFileName] already replaces the characters
  * Windows rejects and appends ".gpx"; repeated names become "ride-2.gpx", "ride-3.gpx".
  */
-internal fun trackFileName(name: String, attempt: Int = 1): String {
+internal fun trackFileName(
+    name: String,
+    attempt: Int = 1,
+): String {
     val file = gpxFileName(name)
     if (attempt <= 1) return file
     return file.removeSuffix(".gpx") + "-$attempt.gpx"
 }
 
-private fun pointsMime(format: PointsIO.Format): String = when (format) {
-    PointsIO.Format.GPX -> "application/gpx+xml"
-    PointsIO.Format.KML -> "application/vnd.google-earth.kml+xml"
-    PointsIO.Format.KMZ -> "application/vnd.google-earth.kmz"
-    PointsIO.Format.CSV -> "text/csv"
-    PointsIO.Format.GEOJSON -> "application/geo+json"
-}
+private fun pointsMime(format: PointsIO.Format): String =
+    when (format) {
+        PointsIO.Format.GPX -> "application/gpx+xml"
+        PointsIO.Format.KML -> "application/vnd.google-earth.kml+xml"
+        PointsIO.Format.KMZ -> "application/vnd.google-earth.kmz"
+        PointsIO.Format.CSV -> "text/csv"
+        PointsIO.Format.GEOJSON -> "application/geo+json"
+    }
 
 /**
  * Desktop-only «Инструменты»: batch import of a folder, waypoint and track export,
@@ -125,21 +133,24 @@ fun ToolsScreen(
     val mapCopyFailedMessage = tr("Не удалось скопировать файл карты.", "Could not copy the map file.")
     val obfEmptyMessage = tr("В этом файле не нашлось точек POI.", "This file has no POI.")
     val mapConvertedPrefix = tr("Карта конвертирована: ", "Map converted: ")
-    val mapConvertFailedMessage = tr(
-        "Не удалось конвертировать базу тайлов (нужен растровый .sqlitedb или .gpkg).",
-        "Could not convert the tile database (a raster .sqlitedb or .gpkg is required).",
-    )
-    val mapVectorMessage = tr(
-        "векторные .mbtiles пока не поддерживаются",
-        "vector .mbtiles are not supported yet",
-    )
+    val mapConvertFailedMessage =
+        tr(
+            "Не удалось конвертировать базу тайлов (нужен растровый .sqlitedb или .gpkg).",
+            "Could not convert the tile database (a raster .sqlitedb or .gpkg is required).",
+        )
+    val mapVectorMessage =
+        tr(
+            "векторные .mbtiles пока не поддерживаются",
+            "vector .mbtiles are not supported yet",
+        )
     val mapBrokenMessage = tr("не является файлом MBTiles", "is not an MBTiles file")
     val mapsImportedLabel = tr("Импортировано карт", "Imported maps")
 
-    val saveBytes = rememberBytesSaver(
-        onSaved = { saved -> message = savedPrefix + saved },
-        onError = { message = saveFailedMessage },
-    )
+    val saveBytes =
+        rememberBytesSaver(
+            onSaved = { saved -> message = savedPrefix + saved },
+            onError = { message = saveFailedMessage },
+        )
     val pointsExportTitle = tr("Точки Azimuth", "Azimuth waypoints")
 
     fun exportPoints(format: PointsIO.Format) {
@@ -148,7 +159,11 @@ fun ToolsScreen(
         scope.launch {
             // Serializing thousands of POIs belongs off the UI thread; the saver dialog opens on it.
             val (ext, bytes) = withContext(Dispatchers.IO) { PointsIO.export(format, points, title) }
-            val date = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+            val date =
+                Clock.System
+                    .now()
+                    .toLocalDateTime(TimeZone.currentSystemDefault())
+                    .date
             saveBytes("points-$date$ext", bytes, pointsMime(format))
         }
     }
@@ -160,35 +175,37 @@ fun ToolsScreen(
         importDone = 0
         importTotal = 0
         importFile = ""
-        importJob = scope.launch {
-            val context = coroutineContext
-            try {
-                val outcome = withContext(Dispatchers.IO) {
-                    BatchImport.fromFolder(
-                        location = folder,
-                        profile = profile,
-                        onProgress = { done, total, name ->
-                            // BatchImport is blocking once started: the cancel button only
-                            // takes effect when this checkpoint throws.
-                            context.ensureActive()
-                            importDone = done
-                            importTotal = total
-                            importFile = name
-                        },
-                    )
+        importJob =
+            scope.launch {
+                val context = coroutineContext
+                try {
+                    val outcome =
+                        withContext(Dispatchers.IO) {
+                            BatchImport.fromFolder(
+                                location = folder,
+                                profile = profile,
+                                onProgress = { done, total, name ->
+                                    // BatchImport is blocking once started: the cancel button only
+                                    // takes effect when this checkpoint throws.
+                                    context.ensureActive()
+                                    importDone = done
+                                    importTotal = total
+                                    importFile = name
+                                },
+                            )
+                        }
+                    onImportTracks(outcome.tracks)
+                    onImportPoints(outcome.waypoints)
+                    importOutcome = outcome
+                } catch (_: CancellationException) {
+                    message = importCancelledMessage
+                } catch (_: Throwable) {
+                    message = importFailedMessage
+                } finally {
+                    importRunning = false
+                    importJob = null
                 }
-                onImportTracks(outcome.tracks)
-                onImportPoints(outcome.waypoints)
-                importOutcome = outcome
-            } catch (_: CancellationException) {
-                message = importCancelledMessage
-            } catch (_: Throwable) {
-                message = importFailedMessage
-            } finally {
-                importRunning = false
-                importJob = null
             }
-        }
     }
 
     fun startTrackExport(folder: String) {
@@ -204,9 +221,15 @@ fun ToolsScreen(
                 withContext(Dispatchers.IO) {
                     val storage = LocalFolderStorage(folder)
                     // Existing files count too: an export must never silently overwrite one.
-                    val used = storage.listAll()
-                        .map { entry -> entry.path.substringAfterLast('/').substringAfterLast('\\').lowercase() }
-                        .toMutableSet()
+                    val used =
+                        storage
+                            .listAll()
+                            .map { entry ->
+                                entry.path
+                                    .substringAfterLast('/')
+                                    .substringAfterLast('\\')
+                                    .lowercase()
+                            }.toMutableSet()
                     snapshot.forEachIndexed { index, summary ->
                         val track = runCatching { onLoadTrack(summary.id) }.getOrNull()
                         if (track == null) {
@@ -218,9 +241,10 @@ fun ToolsScreen(
                                 attempt += 1
                                 fileName = trackFileName(track.name, attempt)
                             }
-                            val ok = runCatching {
-                                storage.write(fileName, Gpx.writeTrack(track).toByteArray(Charsets.UTF_8))
-                            }.getOrDefault(false)
+                            val ok =
+                                runCatching {
+                                    storage.write(fileName, Gpx.writeTrack(track).toByteArray(Charsets.UTF_8))
+                                }.getOrDefault(false)
                             if (ok) saved += 1 else failed += summary.name
                         }
                         trackDone = index + 1
@@ -237,72 +261,78 @@ fun ToolsScreen(
     val pickTrackFolder = rememberFolderPicker { folder -> startTrackExport(folder) }
 
     // MBTiles: the desktop picker already copies the files into NavData/maps; we only validate them.
-    val pickMap = rememberMapFilePicker(
-        onImported = { names ->
-            val results = names.map { it to UserMaps.checkImported(it) }
-            UserMaps.refresh()
-            val ok = results.filter { it.second == MapImportResult.OK }.map { it.first }
-            val problems = results.filter { it.second != MapImportResult.OK }.map { (name, result) ->
-                "$name: " + if (result == MapImportResult.VECTOR) mapVectorMessage else mapBrokenMessage
-            }
-            message = (listOf("$mapsImportedLabel: ${ok.size}.") + problems).joinToString("\n")
-        },
-        onError = { message = mapCopyFailedMessage },
-    )
+    val pickMap =
+        rememberMapFilePicker(
+            onImported = { names ->
+                val results = names.map { it to UserMaps.checkImported(it) }
+                UserMaps.refresh()
+                val ok = results.filter { it.second == MapImportResult.OK }.map { it.first }
+                val problems =
+                    results.filter { it.second != MapImportResult.OK }.map { (name, result) ->
+                        "$name: " + if (result == MapImportResult.VECTOR) mapVectorMessage else mapBrokenMessage
+                    }
+                message = (listOf("$mapsImportedLabel: ${ok.size}.") + problems).joinToString("\n")
+            },
+            onError = { message = mapCopyFailedMessage },
+        )
 
     // .sqlitedb/.gpkg must be staged into NavData/import first, exactly like the settings screen does.
-    val pickTileDb = rememberTrackFilePicker(
-        onPicked = { fileName, _, bytes ->
-            if (bytes == null) {
-                message = readFailedMessage
-            } else if (!convertRunning) {
-                convertRunning = true
-                scope.launch {
-                    val safeName = fileName.substringAfterLast('/').substringAfterLast('\\')
-                    val ok = withContext(Dispatchers.IO) {
-                        runCatching {
-                            PlatformFiles.writeBytes("import/$safeName", bytes)
-                            AutoScan.importTileDb(safeName)
-                        }.getOrDefault(false)
-                    }
-                    withContext(Dispatchers.IO) { PlatformFiles.delete("import/$safeName") }
-                    convertRunning = false
-                    if (ok) {
-                        UserMaps.refresh()
-                        message = mapConvertedPrefix + safeName.substringBeforeLast('.') + ".mbtiles"
-                    } else {
-                        message = mapConvertFailedMessage
+    val pickTileDb =
+        rememberTrackFilePicker(
+            onPicked = { fileName, _, bytes ->
+                if (bytes == null) {
+                    message = readFailedMessage
+                } else if (!convertRunning) {
+                    convertRunning = true
+                    scope.launch {
+                        val safeName = fileName.substringAfterLast('/').substringAfterLast('\\')
+                        val ok =
+                            withContext(Dispatchers.IO) {
+                                runCatching {
+                                    PlatformFiles.writeBytes("import/$safeName", bytes)
+                                    AutoScan.importTileDb(safeName)
+                                }.getOrDefault(false)
+                            }
+                        withContext(Dispatchers.IO) { PlatformFiles.delete("import/$safeName") }
+                        convertRunning = false
+                        if (ok) {
+                            UserMaps.refresh()
+                            message = mapConvertedPrefix + safeName.substringBeforeLast('.') + ".mbtiles"
+                        } else {
+                            message = mapConvertFailedMessage
+                        }
                     }
                 }
-            }
-        },
-        onError = { message = readFailedMessage },
-    )
+            },
+            onError = { message = readFailedMessage },
+        )
 
     // OsmAnd offline map: the same reader the Python tool used, now built in.
-    val pickObf = rememberTrackFilePicker(
-        onPicked = { fileName, _, bytes ->
-            val safeName = fileName.substringAfterLast('/').substringAfterLast('\\')
-            if (bytes == null) {
-                message = readFailedMessage
-            } else if (!obfRunning) {
-                obfRunning = true
-                scope.launch {
-                    val result = withContext(Dispatchers.Default) {
-                        runCatching { ObfReader.readPois(bytes, topPerCategory = 400) }.getOrNull()
-                    }
-                    obfRunning = false
-                    if (result == null || result.waypoints.isEmpty()) {
-                        message = obfEmptyMessage
-                    } else {
-                        obfSource = safeName
-                        obfResult = result
+    val pickObf =
+        rememberTrackFilePicker(
+            onPicked = { fileName, _, bytes ->
+                val safeName = fileName.substringAfterLast('/').substringAfterLast('\\')
+                if (bytes == null) {
+                    message = readFailedMessage
+                } else if (!obfRunning) {
+                    obfRunning = true
+                    scope.launch {
+                        val result =
+                            withContext(Dispatchers.Default) {
+                                runCatching { ObfReader.readPois(bytes, topPerCategory = 400) }.getOrNull()
+                            }
+                        obfRunning = false
+                        if (result == null || result.waypoints.isEmpty()) {
+                            message = obfEmptyMessage
+                        } else {
+                            obfSource = safeName
+                            obfResult = result
+                        }
                     }
                 }
-            }
-        },
-        onError = { message = readFailedMessage },
-    )
+            },
+            onError = { message = readFailedMessage },
+        )
     Column(Modifier.fillMaxSize()) {
         BackHeader(tr("Инструменты", "Tools"), onBack)
         Column(
@@ -339,8 +369,11 @@ fun ToolsScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        if (importFile.isBlank()) "$importDone/$importTotal"
-                        else "$importDone/$importTotal · $importFile",
+                        if (importFile.isBlank()) {
+                            "$importDone/$importTotal"
+                        } else {
+                            "$importDone/$importTotal · $importFile"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                     )
                 } else {

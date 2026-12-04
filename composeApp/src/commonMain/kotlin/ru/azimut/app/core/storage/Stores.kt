@@ -16,14 +16,14 @@ import ru.azimut.app.core.model.Waypoint
 import ru.azimut.app.core.model.toSummary
 import ru.azimut.app.core.platform.PlatformFiles
 
-private val json = Json {
-    ignoreUnknownKeys = true
-    prettyPrint = true
-    encodeDefaults = true
-}
+private val json =
+    Json {
+        ignoreUnknownKeys = true
+        prettyPrint = true
+        encodeDefaults = true
+    }
 
-private inline fun <reified T> decode(text: String): T? =
-    runCatching { json.decodeFromString<T>(text.removePrefix("\uFEFF")) }.getOrNull()
+private inline fun <reified T> decode(text: String): T? = runCatching { json.decodeFromString<T>(text.removePrefix("\uFEFF")) }.getOrNull()
 
 /**
  * Decodes [path]; if the file exists but is unreadable, keeps a copy next to it so the
@@ -44,35 +44,40 @@ class SettingsStore {
         // Existing installs keep a saved poiTypes set, so new types stay invisible without this.
         var next = stored
         if (next.poiTypesVersion < 1) {
-            next = next.copy(
-                poiTypes = if (next.poiTypes.isEmpty()) PoiTypes.defaults else next.poiTypes + PoiTypes.CACHE,
-                poiTypesVersion = 1,
-            )
+            next =
+                next.copy(
+                    poiTypes = if (next.poiTypes.isEmpty()) PoiTypes.defaults else next.poiTypes + PoiTypes.CACHE,
+                    poiTypesVersion = 1,
+                )
         }
         if (next.poiTypesVersion < 2) {
-            next = next.copy(
-                poiTypes = if (next.poiTypes.isEmpty()) PoiTypes.defaults else next.poiTypes + PoiTypes.COMPETITION,
-                poiTypesVersion = 2,
-            )
+            next =
+                next.copy(
+                    poiTypes = if (next.poiTypes.isEmpty()) PoiTypes.defaults else next.poiTypes + PoiTypes.COMPETITION,
+                    poiTypesVersion = 2,
+                )
         }
         // v3: food, fuel and transport existed as types but were missing from the saved set,
         // so hundreds of imported POIs of these kinds stayed invisible on the map.
         if (next.poiTypesVersion < 3) {
-            next = next.copy(
-                poiTypes = if (next.poiTypes.isEmpty()) {
-                    PoiTypes.defaults
-                } else {
-                    next.poiTypes + listOf(PoiTypes.FOOD, PoiTypes.SHOP, PoiTypes.FUEL, PoiTypes.TRANSPORT)
-                },
-                poiTypesVersion = 3,
-            )
+            next =
+                next.copy(
+                    poiTypes =
+                        if (next.poiTypes.isEmpty()) {
+                            PoiTypes.defaults
+                        } else {
+                            next.poiTypes + listOf(PoiTypes.FOOD, PoiTypes.SHOP, PoiTypes.FUEL, PoiTypes.TRANSPORT)
+                        },
+                    poiTypesVersion = 3,
+                )
         }
         // v4: shops got their own type (a bag instead of the food cup).
         if (next.poiTypesVersion < 4) {
-            next = next.copy(
-                poiTypes = if (next.poiTypes.isEmpty()) PoiTypes.defaults else next.poiTypes + PoiTypes.SHOP,
-                poiTypesVersion = 4,
-            )
+            next =
+                next.copy(
+                    poiTypes = if (next.poiTypes.isEmpty()) PoiTypes.defaults else next.poiTypes + PoiTypes.SHOP,
+                    poiTypesVersion = 4,
+                )
         }
         return next
     }
@@ -109,14 +114,22 @@ object PointsBackup {
     private const val PREFIX = "points-"
 
     /** Snapshot names, oldest first. */
-    fun list(): List<String> = PlatformFiles.listFiles(DIR)
-        .filter { it.startsWith(PREFIX) && it.endsWith(".json") }
-        .sorted()
+    fun list(): List<String> =
+        PlatformFiles
+            .listFiles(DIR)
+            .filter { it.startsWith(PREFIX) && it.endsWith(".json") }
+            .sorted()
 
     /** Names that must go so that at most [keep] snapshots survive (oldest first). */
-    fun prune(names: List<String>, keep: Int = KEEP): List<String> = names.dropLast(keep.coerceAtLeast(0))
+    fun prune(
+        names: List<String>,
+        keep: Int = KEEP,
+    ): List<String> = names.dropLast(keep.coerceAtLeast(0))
 
-    fun capture(nextJson: String, nowMillis: Long = System.currentTimeMillis()) {
+    fun capture(
+        nextJson: String,
+        nowMillis: Long = System.currentTimeMillis(),
+    ) {
         val current = PlatformFiles.readText("points.json") ?: return
         if (current == nextJson) return
         var stamp = nowMillis
@@ -127,17 +140,24 @@ object PointsBackup {
 }
 
 @Serializable
-data class TrashedTrack(val summary: TrackSummary, val deletedAt: Long)
+data class TrashedTrack(
+    val summary: TrackSummary,
+    val deletedAt: Long,
+)
 
 /** Pure trash rules, kept free of I/O so they can be unit-tested. */
 object TrashPolicy {
     const val RETENTION_MS = 30L * 24 * 60 * 60 * 1000
 
-    fun expired(items: List<TrashedTrack>, now: Long): List<TrashedTrack> =
-        items.filter { now - it.deletedAt > RETENTION_MS }
+    fun expired(
+        items: List<TrashedTrack>,
+        now: Long,
+    ): List<TrashedTrack> = items.filter { now - it.deletedAt > RETENTION_MS }
 
-    fun add(items: List<TrashedTrack>, entry: TrashedTrack): List<TrashedTrack> =
-        listOf(entry) + items.filterNot { it.summary.id == entry.summary.id }
+    fun add(
+        items: List<TrashedTrack>,
+        entry: TrashedTrack,
+    ): List<TrashedTrack> = listOf(entry) + items.filterNot { it.summary.id == entry.summary.id }
 }
 
 class TrackStore {
@@ -172,7 +192,8 @@ class TrackStore {
      */
     fun listQuick(): List<TrackSummary> {
         loadOrPreserve<List<TrackSummary>>("tracks/index.json")?.let { return it }
-        return PlatformFiles.listFiles("tracks")
+        return PlatformFiles
+            .listFiles("tracks")
             .filter { it.endsWith(".gpx", ignoreCase = true) && it != "autosave.gpx" }
             .map {
                 val id = it.substringBeforeLast('.')
@@ -185,15 +206,15 @@ class TrackStore {
                     pointCount = 0,
                     kind = KIND_TRACK,
                 )
-            }
-            .sortedByDescending { it.startedAt }
+            }.sortedByDescending { it.startedAt }
     }
 
     /** Returns the freshly rebuilt index when it was stale, or null when nothing changed. */
     fun rebuildIfStale(): List<TrackSummary>? {
         val stored = loadOrPreserve<List<TrackSummary>>("tracks/index.json")
-        val stale = stored == null ||
-            stored.any { it.durationSeconds == null && it.kind != KIND_ROUTE }
+        val stale =
+            stored == null ||
+                stored.any { it.durationSeconds == null && it.kind != KIND_ROUTE }
         if (!stale) return null
         return rebuildIndex().ifEmpty { stored }
     }
@@ -201,18 +222,22 @@ class TrackStore {
     /** Recreates the journal index from the GPX files in tracks/ when it is missing or damaged. */
     private fun rebuildIndex(): List<TrackSummary> {
         val t0 = System.currentTimeMillis()
-        val summaries = PlatformFiles.listFiles("tracks")
-            .filter { it.endsWith(".gpx", ignoreCase = true) && it != "autosave.gpx" }
-            .mapNotNull { fileName ->
-                val fileStart = System.currentTimeMillis()
-                val text = PlatformFiles.readText("tracks/$fileName") ?: return@mapNotNull null
-                val track = runCatching { Gpx.parseImport(text).tracks.firstOrNull() }.getOrNull()
-                    ?: return@mapNotNull null
-                ru.azimut.app.core.log.AppLog.debug("REBUILD", "$fileName ${System.currentTimeMillis() - fileStart} ms")
-                track.copy(id = fileName.substringBeforeLast('.')).toSummary()
-            }
-            .sortedByDescending { it.startedAt }
-        ru.azimut.app.core.log.AppLog.debug("REBUILD", "total ${System.currentTimeMillis() - t0} ms, ${summaries.size} tracks")
+        val summaries =
+            PlatformFiles
+                .listFiles("tracks")
+                .filter { it.endsWith(".gpx", ignoreCase = true) && it != "autosave.gpx" }
+                .mapNotNull { fileName ->
+                    val fileStart = System.currentTimeMillis()
+                    val text = PlatformFiles.readText("tracks/$fileName") ?: return@mapNotNull null
+                    val track =
+                        runCatching { Gpx.parseImport(text).tracks.firstOrNull() }.getOrNull()
+                            ?: return@mapNotNull null
+                    ru.azimut.app.core.log.AppLog
+                        .debug("REBUILD", "$fileName ${System.currentTimeMillis() - fileStart} ms")
+                    track.copy(id = fileName.substringBeforeLast('.')).toSummary()
+                }.sortedByDescending { it.startedAt }
+        ru.azimut.app.core.log.AppLog
+            .debug("REBUILD", "total ${System.currentTimeMillis() - t0} ms, ${summaries.size} tracks")
         if (summaries.isNotEmpty()) {
             runCatching { PlatformFiles.writeText("tracks/index.json", json.encodeToString(summaries)) }
         }
@@ -243,11 +268,9 @@ class TrackStore {
         return deleted
     }
 
-    fun listTrash(): List<TrashedTrack> =
-        loadOrPreserve<List<TrashedTrack>>(TRASH_INDEX) ?: emptyList()
+    fun listTrash(): List<TrashedTrack> = loadOrPreserve<List<TrashedTrack>>(TRASH_INDEX) ?: emptyList()
 
-    private fun saveTrash(items: List<TrashedTrack>) =
-        PlatformFiles.writeText(TRASH_INDEX, json.encodeToString(items))
+    private fun saveTrash(items: List<TrashedTrack>) = PlatformFiles.writeText(TRASH_INDEX, json.encodeToString(items))
 
     fun restore(id: String): Boolean {
         val entry = listTrash().firstOrNull { it.summary.id == id } ?: return false
@@ -298,7 +321,12 @@ class TrackStore {
         }
     }
 
-    private fun writeAutosaveChunk(index: Int, track: Track, from: Int, count: Int) {
+    private fun writeAutosaveChunk(
+        index: Int,
+        track: Track,
+        from: Int,
+        count: Int,
+    ) {
         val sb = StringBuilder()
         if (index == 0) {
             sb.append(autosaveJson.encodeToString(AutosaveHeader.from(track))).append('\n')
@@ -310,9 +338,11 @@ class TrackStore {
     }
 
     fun loadAutosave(): Track? {
-        val chunks = PlatformFiles.listFiles("tracks")
-            .filter { it.startsWith(AUTOSAVE_PREFIX) && it.endsWith(".jsonl") }
-            .sortedBy { it.removePrefix(AUTOSAVE_PREFIX).removeSuffix(".jsonl").toIntOrNull() ?: Int.MAX_VALUE }
+        val chunks =
+            PlatformFiles
+                .listFiles("tracks")
+                .filter { it.startsWith(AUTOSAVE_PREFIX) && it.endsWith(".jsonl") }
+                .sortedBy { it.removePrefix(AUTOSAVE_PREFIX).removeSuffix(".jsonl").toIntOrNull() ?: Int.MAX_VALUE }
         if (chunks.isNotEmpty()) {
             var header: AutosaveHeader? = null
             val points = mutableListOf<TrackPoint>()
@@ -350,7 +380,8 @@ class TrackStore {
 
     fun clearAutosave() {
         runCatching {
-            PlatformFiles.listFiles("tracks")
+            PlatformFiles
+                .listFiles("tracks")
                 .filter { (it.startsWith(AUTOSAVE_PREFIX) && it.endsWith(".jsonl")) || it == "autosave.gpx" }
                 .forEach { PlatformFiles.delete("tracks/$it") }
         }
@@ -369,9 +400,15 @@ class TrackStore {
         val kind: String = KIND_TRACK,
     ) {
         companion object {
-            fun from(track: Track) = AutosaveHeader(
-                track.id, track.name, track.profile, track.startedAt, track.susanin, track.kind,
-            )
+            fun from(track: Track) =
+                AutosaveHeader(
+                    track.id,
+                    track.name,
+                    track.profile,
+                    track.startedAt,
+                    track.susanin,
+                    track.kind,
+                )
         }
     }
 

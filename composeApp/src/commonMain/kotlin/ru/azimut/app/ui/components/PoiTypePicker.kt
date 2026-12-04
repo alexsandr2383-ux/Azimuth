@@ -19,23 +19,27 @@ import ru.azimut.app.core.model.PoiTypes
 import ru.azimut.app.ui.tr
 
 @Composable
-fun poiTypeLabel(type: String): String = when (type) {
-    PoiTypes.WATER -> tr("Вода", "Water")
-    PoiTypes.SHELTER -> tr("Жильё/приют", "Shelter")
-    PoiTypes.CAMP -> tr("Кемпинг", "Camp")
-    PoiTypes.FOOD -> tr("Еда/кафе", "Food/cafe")
-    PoiTypes.SHOP -> tr("Магазин", "Shop")
-    PoiTypes.FUEL -> tr("Топливо", "Fuel")
-    PoiTypes.MEDICAL -> tr("Медицина", "Medical")
-    PoiTypes.SIGHT -> tr("Достопримечательность", "Sight")
-    PoiTypes.CACHE -> tr("Тайник", "Geocache")
-    PoiTypes.COMPETITION -> tr("Соревнование", "Competition")
-    PoiTypes.TRANSPORT -> tr("Транспорт", "Transport")
-    PoiTypes.OWN -> tr("Мои точки", "My points")
-    else -> tr("Прочее", "Other")
-}
+fun poiTypeLabel(type: String): String =
+    when (type) {
+        PoiTypes.WATER -> tr("Вода", "Water")
+        PoiTypes.SHELTER -> tr("Жильё/приют", "Shelter")
+        PoiTypes.CAMP -> tr("Кемпинг", "Camp")
+        PoiTypes.FOOD -> tr("Еда/кафе", "Food/cafe")
+        PoiTypes.SHOP -> tr("Магазин", "Shop")
+        PoiTypes.FUEL -> tr("Топливо", "Fuel")
+        PoiTypes.MEDICAL -> tr("Медицина", "Medical")
+        PoiTypes.SIGHT -> tr("Достопримечательность", "Sight")
+        PoiTypes.CACHE -> tr("Тайник", "Geocache")
+        PoiTypes.COMPETITION -> tr("Соревнование", "Competition")
+        PoiTypes.TRANSPORT -> tr("Транспорт", "Transport")
+        PoiTypes.OWN -> tr("Мои точки", "My points")
+        else -> tr("Прочее", "Other")
+    }
 
-fun poiTypeShortLabel(type: String, lang: String): String {
+fun poiTypeShortLabel(
+    type: String,
+    lang: String,
+): String {
     val ru = lang != "en"
     return when (type) {
         PoiTypes.WATER -> if (ru) "Вода" else "Water"
@@ -54,37 +58,39 @@ fun poiTypeShortLabel(type: String, lang: String): String {
     }
 }
 
-fun poiTypeColorHex(type: String): String = when (type) {
-    PoiTypes.WATER -> "#1E88E5"
-    PoiTypes.SHELTER -> "#6D4C41"
-    PoiTypes.CAMP -> "#43A047"
-    PoiTypes.FOOD -> "#FB8C00"
-    PoiTypes.SHOP -> "#26A69A"
-    PoiTypes.FUEL -> "#FDD835"
-    PoiTypes.MEDICAL -> "#E53935"
-    PoiTypes.SIGHT -> "#8E24AA"
-    PoiTypes.CACHE -> "#B45309"
-    PoiTypes.COMPETITION -> "#DC2626"
-    PoiTypes.TRANSPORT -> "#546E7A"
-    PoiTypes.OWN -> "#2E7D32"
-    else -> "#00897B"
-}
+fun poiTypeColorHex(type: String): String =
+    when (type) {
+        PoiTypes.WATER -> "#1E88E5"
+        PoiTypes.SHELTER -> "#6D4C41"
+        PoiTypes.CAMP -> "#43A047"
+        PoiTypes.FOOD -> "#FB8C00"
+        PoiTypes.SHOP -> "#26A69A"
+        PoiTypes.FUEL -> "#FDD835"
+        PoiTypes.MEDICAL -> "#E53935"
+        PoiTypes.SIGHT -> "#8E24AA"
+        PoiTypes.CACHE -> "#B45309"
+        PoiTypes.COMPETITION -> "#DC2626"
+        PoiTypes.TRANSPORT -> "#546E7A"
+        PoiTypes.OWN -> "#2E7D32"
+        else -> "#00897B"
+    }
 
-fun poiTypeGlyph(type: String): String = when (type) {
-    PoiTypes.WATER -> "W"
-    PoiTypes.SHELTER -> "H"
-    PoiTypes.CAMP -> "C"
-    PoiTypes.FOOD -> "F"
-    PoiTypes.SHOP -> "M"
-    PoiTypes.FUEL -> "G"
-    PoiTypes.MEDICAL -> "+"
-    PoiTypes.SIGHT -> "S"
-    PoiTypes.CACHE -> "K"
-    PoiTypes.COMPETITION -> "Ф"
-    PoiTypes.TRANSPORT -> "T"
-    PoiTypes.OWN -> "*"
-    else -> "P"
-}
+fun poiTypeGlyph(type: String): String =
+    when (type) {
+        PoiTypes.WATER -> "W"
+        PoiTypes.SHELTER -> "H"
+        PoiTypes.CAMP -> "C"
+        PoiTypes.FOOD -> "F"
+        PoiTypes.SHOP -> "M"
+        PoiTypes.FUEL -> "G"
+        PoiTypes.MEDICAL -> "+"
+        PoiTypes.SIGHT -> "S"
+        PoiTypes.CACHE -> "K"
+        PoiTypes.COMPETITION -> "Ф"
+        PoiTypes.TRANSPORT -> "T"
+        PoiTypes.OWN -> "*"
+        else -> "P"
+    }
 
 @Composable
 fun PoiTypePicker(

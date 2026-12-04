@@ -56,7 +56,9 @@ object TrackRecorder {
     val state: StateFlow<TrackState> = _state.asStateFlow()
 
     @Volatile private var intervalMs = 1_000L
+
     @Volatile private var batterySaver = false
+
     @Volatile private var skipStops = false
 
     /** Next recorded point opens a new segment (after a pause, restart or long GPS gap). */
@@ -66,7 +68,11 @@ object TrackRecorder {
     private fun gapMs() = maxOf(30_000L, intervalMs * 10)
 
     /** Minimum time between recorded points. Battery saver never records more often than every 5 s. */
-    fun configure(intervalSec: Int, batterySaverEnabled: Boolean, skipStopsEnabled: Boolean = false) {
+    fun configure(
+        intervalSec: Int,
+        batterySaverEnabled: Boolean,
+        skipStopsEnabled: Boolean = false,
+    ) {
         intervalMs = intervalSec.coerceIn(1, 3_600) * 1_000L
         batterySaver = batterySaverEnabled
         skipStops = skipStopsEnabled
@@ -94,11 +100,11 @@ object TrackRecorder {
     private val stopSpeedThreshold = 0.8f
 
     /**
-     * Autosave runs off the caller's thread (on Android that is the main looper).
-     * The channel is conflated and drained by a single coroutine, so writes never overlap
-     * and only the latest request survives; `null` means "clear the autosave".
+     * Background saves (autosave drain and the deferred stop save) never touch the UI thread.
+     * Autosave runs off the caller's thread (on Android that is the main looper). The channel is
+     * conflated and drained by a single coroutine, so writes never overlap and only the latest
+     * request survives; `null` means "clear the autosave".
      */
-    /** Background saves (autosave drain and the deferred stop save) never touch the UI thread. */
     private val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val autosaveRequests = Channel<Track?>(Channel.CONFLATED)
 
@@ -117,7 +123,12 @@ object TrackRecorder {
         private set
 
     @Synchronized
-    fun start(profile: String, susanin: Boolean, name: String? = null, continueFrom: Track? = null) {
+    fun start(
+        profile: String,
+        susanin: Boolean,
+        name: String? = null,
+        continueFrom: Track? = null,
+    ) {
         // A failed stop keeps the autosave as the only copy of the track — do not wipe it.
         if (!lastSaveFailed) autosaveRequests.trySend(null)
         lastSaveFailed = false
@@ -126,16 +137,17 @@ object TrackRecorder {
         // stopAndSave overwrites the same GPX instead of creating a duplicate.
         continueTrackId = continueFrom?.id
         breakNext = continueFrom != null
-        _state.value = TrackState(
-            recording = true,
-            name = continueFrom?.name ?: name ?: "Трек " + now.toString().takeLast(6),
-            profile = continueFrom?.profile ?: profile,
-            susanin = continueFrom?.susanin ?: susanin,
-            startedAt = continueFrom?.startedAt ?: now,
-            points = continueFrom?.points ?: emptyList(),
-            distanceMeters = continueFrom?.distanceMeters ?: 0.0,
-            lastFix = _state.value.lastFix,
-        )
+        _state.value =
+            TrackState(
+                recording = true,
+                name = continueFrom?.name ?: name ?: "Трек " + now.toString().takeLast(6),
+                profile = continueFrom?.profile ?: profile,
+                susanin = continueFrom?.susanin ?: susanin,
+                startedAt = continueFrom?.startedAt ?: now,
+                points = continueFrom?.points ?: emptyList(),
+                distanceMeters = continueFrom?.distanceMeters ?: 0.0,
+                lastFix = _state.value.lastFix,
+            )
     }
 
     @Synchronized
@@ -165,32 +177,42 @@ object TrackRecorder {
             _state.value = current.copy(lastFix = fix)
             return
         }
-        val gap = previous != null && previous.timeMillis > 0 && fix.timeMillis > 0 &&
-            fix.timeMillis - previous.timeMillis > gapMs()
+        val gap =
+            previous != null &&
+                previous.timeMillis > 0 &&
+                fix.timeMillis > 0 &&
+                fix.timeMillis - previous.timeMillis > gapMs()
         val segStart = previous != null && (breakNext || gap)
         breakNext = false
-        val point = TrackPoint(
-            segStart = segStart,
-            lat = fix.lat,
-            lon = fix.lon,
-            altitude = fix.altitude,
-            timeMillis = fix.timeMillis,
-            accuracy = fix.accuracy,
-            speed = fix.speed,
-            bearing = fix.bearing,
-            susanin = current.susanin,
-        )
-        val add = if (previous == null || segStart) 0.0 else distanceMeters(
-            GeoPoint(previous.lat, previous.lon),
-            GeoPoint(point.lat, point.lon),
-        )
+        val point =
+            TrackPoint(
+                segStart = segStart,
+                lat = fix.lat,
+                lon = fix.lon,
+                altitude = fix.altitude,
+                timeMillis = fix.timeMillis,
+                accuracy = fix.accuracy,
+                speed = fix.speed,
+                bearing = fix.bearing,
+                susanin = current.susanin,
+            )
+        val add =
+            if (previous == null || segStart) {
+                0.0
+            } else {
+                distanceMeters(
+                    GeoPoint(previous.lat, previous.lon),
+                    GeoPoint(point.lat, point.lon),
+                )
+            }
         val points = current.points + point
-        val updated = current.copy(
-            points = points,
-            distanceMeters = current.distanceMeters + add,
-            lastFix = fix,
-            rejectedAccuracy = null,
-        )
+        val updated =
+            current.copy(
+                points = points,
+                distanceMeters = current.distanceMeters + add,
+                lastFix = fix,
+                rejectedAccuracy = null,
+            )
         _state.value = updated
         if (points.size == 1 || points.size % 5 == 0) {
             autosaveRequests.trySend(updated.toTrack(continueTrackId))
@@ -208,25 +230,28 @@ object TrackRecorder {
         if (track.points.isEmpty()) return false
         breakNext = true
         val last = track.points.last()
-        _state.value = TrackState(
-            recording = true,
-            name = track.name,
-            profile = track.profile,
-            susanin = track.susanin,
-            startedAt = track.startedAt,
-            points = track.points,
-            distanceMeters = track.distanceMeters,
-            lastFix = LocationFix(
-                lat = last.lat,
-                lon = last.lon,
-                altitude = last.altitude,
-                accuracy = last.accuracy,
-                speed = last.speed,
-                bearing = last.bearing,
-                timeMillis = last.timeMillis.takeIf { it > 0 }
-                    ?: Clock.System.now().toEpochMilliseconds(),
-            ),
-        )
+        _state.value =
+            TrackState(
+                recording = true,
+                name = track.name,
+                profile = track.profile,
+                susanin = track.susanin,
+                startedAt = track.startedAt,
+                points = track.points,
+                distanceMeters = track.distanceMeters,
+                lastFix =
+                    LocationFix(
+                        lat = last.lat,
+                        lon = last.lon,
+                        altitude = last.altitude,
+                        accuracy = last.accuracy,
+                        speed = last.speed,
+                        bearing = last.bearing,
+                        timeMillis =
+                            last.timeMillis.takeIf { it > 0 }
+                                ?: Clock.System.now().toEpochMilliseconds(),
+                    ),
+            )
         autosaveRequests.trySend(track)
         return true
     }
@@ -272,7 +297,11 @@ object TrackRecorder {
      * (and thus un-killable) until the write actually finished.
      */
     fun stopAndSaveAsync(onDone: (() -> Unit)? = null) {
-        val current = takeForStop() ?: run { onDone?.invoke(); return }
+        val current =
+            takeForStop() ?: run {
+                onDone?.invoke()
+                return
+            }
         saveScope.launch {
             val track = current.toTrack(continueTrackId)
             var saved = track.points.isEmpty() || runCatching { trackStore.save(track) }.isSuccess
@@ -316,23 +345,27 @@ private fun TrackState.toTrack(continueId: String?): Track {
     // The default "Трек 776000" carries no information; at save time it becomes
     // "Трек dd.MM · длина". A user-chosen name is kept as is.
     val defaultName = Regex("^Трек \\d{6}$").matches(name) || name.isBlank()
-    val resolvedName = if (defaultName) {
-        val dt = kotlinx.datetime.Instant.fromEpochMilliseconds(if (startedAt > 0) startedAt else now)
-            .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
-        val lenText = if (distanceMeters >= 950) {
-            "%.1f км".format(distanceMeters / 1000)
+    val resolvedName =
+        if (defaultName) {
+            val dt =
+                kotlinx.datetime.Instant
+                    .fromEpochMilliseconds(if (startedAt > 0) startedAt else now)
+                    .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
+            val lenText =
+                if (distanceMeters >= 950) {
+                    "%.1f км".format(distanceMeters / 1000)
+                } else {
+                    "${distanceMeters.toInt()} м"
+                }
+            // Minutes keep two same-day recordings apart (duplicate-name debt from v0.4).
+            "Трек ${dt.dayOfMonth.toString().padStart(2, '0')}.${dt.monthNumber.toString().padStart(2, '0')} " +
+                "${dt.hour.toString().padStart(2, '0')}:${dt.minute.toString().padStart(2, '0')} · $lenText"
         } else {
-            "${distanceMeters.toInt()} м"
+            name
         }
-        // Minutes keep two same-day recordings apart (duplicate-name debt from v0.4).
-        "Трек ${dt.dayOfMonth.toString().padStart(2, '0')}.${dt.monthNumber.toString().padStart(2, '0')} " +
-            "${dt.hour.toString().padStart(2, '0')}:${dt.minute.toString().padStart(2, '0')} · $lenText"
-    } else {
-        name
-    }
     return Track(
         // A continued recording overwrites the original journal file (same id).
-        id = continueId ?: "track-$startedAt-${profile}",
+        id = continueId ?: "track-$startedAt-$profile",
         name = resolvedName.ifBlank { "Трек" },
         profile = profile,
         startedAt = if (startedAt > 0) startedAt else now,

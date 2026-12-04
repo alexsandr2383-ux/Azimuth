@@ -25,54 +25,61 @@ class RouteEngineTest {
     }
 
     @Test
-    fun routesInsideImportedBodoSegment() = runBlocking {
-        val segment = File(PlatformFiles.navDataRoot(), "${RouteData.SEGMENTS_DIR}/E10_N65.rd5")
-        if (!segment.isFile) return@runBlocking
+    fun routesInsideImportedBodoSegment() =
+        runBlocking {
+            val segment = File(PlatformFiles.navDataRoot(), "${RouteData.SEGMENTS_DIR}/E10_N65.rd5")
+            if (!segment.isFile) return@runBlocking
 
-        val result = RouteEngine.route(
-            RouteRequest(
-                from = GeoPoint(67.2800, 14.4000),
-                to = GeoPoint(67.2900, 14.4100),
-                profile = TransportProfile.BIKE,
-            )
-        )
+            val result =
+                RouteEngine.route(
+                    RouteRequest(
+                        from = GeoPoint(67.2800, 14.4000),
+                        to = GeoPoint(67.2900, 14.4100),
+                        profile = TransportProfile.BIKE,
+                    ),
+                )
 
-        assertTrue(result.ok, result.details)
-        assertTrue(result.distanceMeters > 0)
-        assertTrue(result.points.size >= 2)
-        assertTrue(result.points.all { it.lat in 67.0..68.0 && it.lon in 14.0..15.0 })
-    }
+            assertTrue(result.ok, result.details)
+            assertTrue(result.distanceMeters > 0)
+            assertTrue(result.points.size >= 2)
+            assertTrue(result.points.all { it.lat in 67.0..68.0 && it.lon in 14.0..15.0 })
+        }
 
     @Test
-    fun enduroProfileRoutesAndReportsSections() = runBlocking {
-        val segment = File(PlatformFiles.navDataRoot(), "${RouteData.SEGMENTS_DIR}/E10_N65.rd5")
-        if (!segment.isFile) return@runBlocking
+    fun enduroProfileRoutesAndReportsSections() =
+        runBlocking {
+            val segment = File(PlatformFiles.navDataRoot(), "${RouteData.SEGMENTS_DIR}/E10_N65.rd5")
+            if (!segment.isFile) return@runBlocking
 
-        val result = RouteEngine.route(
-            RouteRequest(
-                from = GeoPoint(67.2800, 14.4000),
-                to = GeoPoint(67.2900, 14.4100),
-                profile = TransportProfile.ENDURO,
+            val result =
+                RouteEngine.route(
+                    RouteRequest(
+                        from = GeoPoint(67.2800, 14.4000),
+                        to = GeoPoint(67.2900, 14.4100),
+                        profile = TransportProfile.ENDURO,
+                    ),
+                )
+            assertTrue(result.ok, result.details)
+            assertTrue(result.sections.isNotEmpty())
+            assertEquals(result.points.size, result.sections.sumOf { it.points.size } - (result.sections.size - 1))
+            println(
+                "ENDURO dist=${result.distanceMeters} trail=${result.trailMeters}/${result.trailCount} " +
+                    "banned=${result.restrictedMeters} fords=${result.fordCount} grade=${result.maxGradePercent} " +
+                    "descent=${result.descentMeters} kinds=${result.sections.map { it.kind }}",
             )
-        )
-        assertTrue(result.ok, result.details)
-        assertTrue(result.sections.isNotEmpty())
-        assertEquals(result.points.size, result.sections.sumOf { it.points.size } - (result.sections.size - 1))
-        println("ENDURO dist=${result.distanceMeters} trail=${result.trailMeters}/${result.trailCount} " +
-            "banned=${result.restrictedMeters} fords=${result.fordCount} grade=${result.maxGradePercent} " +
-            "descent=${result.descentMeters} kinds=${result.sections.map { it.kind }}")
-    }
+        }
 
     @Test
     fun analysisSplitsTrailsAndFlagsBans() {
         val pts = (0..4).map { GeoPoint(60.0 + it * 0.001, 30.0, 100.0 + it * 10) }
-        val messages = RouteAnalysis.parseMessages(
-            listOf(
-                "30000000\t60001000\t110\t111\t1000\t0\t0\t0\t0\thighway=track ford=yes\t\t1\t1",
-                "30000000\t60003000\t130\t222\t1000\t0\t0\t0\t0\thighway=path motor_vehicle=no\t\t1\t1",
-                "30000000\t60004000\t140\t111\t1000\t0\t0\t0\t0\thighway=unclassified\t\t1\t1",
+        val messages =
+            RouteAnalysis.parseMessages(
+                listOf(
+                    "30000000\t60001000\t110\t111\t1000\t0\t0\t0\t0\thighway=track ford=yes\t\t1\t1",
+                    "30000000\t60003000\t130\t222\t1000\t0\t0\t0\t0\thighway=path motor_vehicle=no\t\t1\t1",
+                    "30000000\t60004000\t140\t111\t1000\t0\t0\t0\t0\thighway=unclassified\t\t1\t1",
+                ),
             )
-        )
         assertEquals(3, messages.size)
         val r = RouteAnalysis.analyze(RouteResult(points = pts), messages)
         assertEquals(

@@ -14,8 +14,8 @@ actual object PlatformBarometer : SensorEventListener {
     private var sensor: Sensor? = null
     private var listening = false
 
-    private val _altitude = MutableStateFlow<Double?>(null)
-    actual val altitudeMeters: StateFlow<Double?> = _altitude
+    private val altitudeFlow = MutableStateFlow<Double?>(null)
+    actual val altitudeMeters: StateFlow<Double?> = altitudeFlow
 
     actual val available: Boolean
         get() = sensor != null
@@ -39,12 +39,12 @@ actual object PlatformBarometer : SensorEventListener {
     actual fun stop() {
         manager?.unregisterListener(this)
         listening = false
-        _altitude.value = null
+        altitudeFlow.value = null
     }
 
     /** Refresh the offset from the latest GPS altitude (called on each fix that has one). */
     fun calibrate(gpsAltitude: Double) {
-        _altitude.value?.let { baro -> gpsOffsetMeters = gpsAltitude - baro }
+        altitudeFlow.value?.let { baro -> gpsOffsetMeters = gpsAltitude - baro }
     }
 
     override fun onSensorChanged(event: SensorEvent) {
@@ -52,8 +52,11 @@ actual object PlatformBarometer : SensorEventListener {
         val pressure = event.values[0].toDouble() // hPa
         val raw = 44330.0 * (1.0 - (pressure / 1013.25).pow(0.1903))
         val offset = if (gpsOffsetMeters.isNaN()) 0.0 else gpsOffsetMeters
-        _altitude.value = raw + offset
+        altitudeFlow.value = raw + offset
     }
 
-    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    override fun onAccuracyChanged(
+        sensor: Sensor?,
+        accuracy: Int,
+    ) = Unit
 }

@@ -35,16 +35,21 @@ data class TrackCompareResult(
  * Pure computation for the journal «Compare with route» feature. O(N×M) over the two
  * point lists plus two DEM profiles — callers run it on Dispatchers.Default.
  */
-fun compareTracks(recorded: Track, planned: Track, dem: DemStore): TrackCompareResult {
+fun compareTracks(
+    recorded: Track,
+    planned: Track,
+    dem: DemStore,
+): TrackCompareResult {
     val plannedGeo = planned.points.map { GeoPoint(it.lat, it.lon) }
 
     val lateralAvg: Double?
     val lateralMax: Double?
     val offShare: Double?
     if (recorded.points.isNotEmpty() && plannedGeo.size >= 2) {
-        val deviations = recorded.points.map { p ->
-            distanceToPolylineMeters(GeoPoint(p.lat, p.lon), plannedGeo)
-        }
+        val deviations =
+            recorded.points.map { p ->
+                distanceToPolylineMeters(GeoPoint(p.lat, p.lon), plannedGeo)
+            }
         lateralAvg = deviations.average()
         lateralMax = deviations.max()
         offShare = deviations.count { it > OFF_ROUTE_THRESHOLD_M }.toDouble() / deviations.size
@@ -54,23 +59,28 @@ fun compareTracks(recorded: Track, planned: Track, dem: DemStore): TrackCompareR
         offShare = null
     }
 
-    val actualDistance: Double? = if (recorded.points.size >= 2) {
-        var sum = 0.0
-        for (i in 1 until recorded.points.size) {
-            val a = recorded.points[i - 1]
-            val b = recorded.points[i]
-            sum += distanceMeters(GeoPoint(a.lat, a.lon), GeoPoint(b.lat, b.lon))
+    val actualDistance: Double? =
+        if (recorded.points.size >= 2) {
+            var sum = 0.0
+            for (i in 1 until recorded.points.size) {
+                val a = recorded.points[i - 1]
+                val b = recorded.points[i]
+                sum += distanceMeters(GeoPoint(a.lat, a.lon), GeoPoint(b.lat, b.lon))
+            }
+            sum
+        } else {
+            null
         }
-        sum
-    } else {
-        null
-    }
 
-    val actualTime: Double? = recorded.points.firstOrNull()?.timeMillis?.takeIf { it > 0 }
-        ?.let { start ->
-            val end = recorded.points.last().timeMillis
-            if (end > start) (end - start) / 1000.0 else null
-        }
+    val actualTime: Double? =
+        recorded.points
+            .firstOrNull()
+            ?.timeMillis
+            ?.takeIf { it > 0 }
+            ?.let { start ->
+                val end = recorded.points.last().timeMillis
+                if (end > start) (end - start) / 1000.0 else null
+            }
 
     val plannedElevation = TrackElevation.analyze(planned.points, dem).takeIf { it.hasData }
     val actualElevation = TrackElevation.analyze(recorded.points, dem).takeIf { it.hasData }

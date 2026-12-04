@@ -14,8 +14,10 @@ data class Bbox(
     val latMax: Double,
     val lonMax: Double,
 ) {
-    fun contains(lat: Double, lon: Double): Boolean =
-        lat >= latMin && lat <= latMax && lon >= lonMin && lon <= lonMax
+    fun contains(
+        lat: Double,
+        lon: Double,
+    ): Boolean = lat >= latMin && lat <= latMax && lon >= lonMin && lon <= lonMax
 }
 
 /**
@@ -37,7 +39,6 @@ data class Bbox(
  * an exception.
  */
 object ObfReader {
-
     /**
      * @property waypoints points after the bbox filter, deduplication and [topPerCategory];
      * @property categories number of returned points for each [PoiTypes] category;
@@ -54,7 +55,11 @@ object ObfReader {
     private const val DEDUP_SCALE = 100000.0 // 5 decimal digits, as in the Python reference.
     private val HEADER_FIELDS = setOf(1, 18, 32, 33)
 
-    fun readPois(bytes: ByteArray, bbox: Bbox? = null, topPerCategory: Int = 0): PoiResult {
+    fun readPois(
+        bytes: ByteArray,
+        bbox: Bbox? = null,
+        topPerCategory: Int = 0,
+    ): PoiResult {
         if (bytes.isEmpty()) return EMPTY
         val hash = bytes.contentHashCode().toUInt().toString(16)
         return try {
@@ -64,7 +69,12 @@ object ObfReader {
         }
     }
 
-    private fun parse(bytes: ByteArray, bbox: Bbox?, topPerCategory: Int, hash: String): PoiResult {
+    private fun parse(
+        bytes: ByteArray,
+        bbox: Bbox?,
+        topPerCategory: Int,
+        hash: String,
+    ): PoiResult {
         val poi = findPoiPart(bytes) ?: return EMPTY
         val categories = ArrayList<Category>()
         val subtypes = ArrayList<Subtype>()
@@ -85,11 +95,12 @@ object ObfReader {
         val seen = HashSet<DedupKey>()
         val unique = ArrayList<Parsed>(parsed.size)
         for (point in parsed) {
-            val key = DedupKey(
-                name = point.name,
-                lat = (point.lat * DEDUP_SCALE).roundToLong(),
-                lon = (point.lon * DEDUP_SCALE).roundToLong(),
-            )
+            val key =
+                DedupKey(
+                    name = point.name,
+                    lat = (point.lat * DEDUP_SCALE).roundToLong(),
+                    lon = (point.lon * DEDUP_SCALE).roundToLong(),
+                )
             if (seen.add(key)) unique.add(point)
         }
 
@@ -146,7 +157,11 @@ object ObfReader {
         }
     }
 
-    private fun readCategory(bytes: ByteArray, start: Int, end: Int): Category {
+    private fun readCategory(
+        bytes: ByteArray,
+        start: Int,
+        end: Int,
+    ): Category {
         var name: String? = null
         val subs = ArrayList<String>()
         val fields = ProtoFields(bytes, start, end)
@@ -160,7 +175,12 @@ object ObfReader {
         return Category(name, subs)
     }
 
-    private fun readSubtypes(bytes: ByteArray, start: Int, end: Int, out: MutableList<Subtype>) {
+    private fun readSubtypes(
+        bytes: ByteArray,
+        start: Int,
+        end: Int,
+        out: MutableList<Subtype>,
+    ) {
         val table = ProtoFields(bytes, start, end)
         while (table.next()) {
             if (table.num != 4 || table.wire != 2) continue
@@ -228,7 +248,9 @@ object ObfReader {
                     var name: String? = null
                     for (position in atom.textCategories.indices) {
                         val cid = atom.textCategories[position]
-                        if (cid >= 0 && cid < nameTag.size && nameTag[cid.toInt()] &&
+                        if (cid >= 0 &&
+                            cid < nameTag.size &&
+                            nameTag[cid.toInt()] &&
                             position < atom.textValues.size
                         ) {
                             name = atom.textValues[position]
@@ -238,18 +260,23 @@ object ObfReader {
                     if (name.isNullOrEmpty()) name = atom.textValues.firstOrNull()
                     if (name.isNullOrEmpty()) return@let
 
-                    val full = if (atom.categoryIds.isEmpty()) {
-                        PoiTypes.OTHER
-                    } else {
-                        categoryName(categories, atom.categoryIds[0])
-                    }
+                    val full =
+                        if (atom.categoryIds.isEmpty()) {
+                            PoiTypes.OTHER
+                        } else {
+                            categoryName(categories, atom.categoryIds[0])
+                        }
                     out.add(Parsed(name, lat, lon, full, toAzimut(full), atom.elo))
                 }
             }
         }
     }
 
-    private fun readAtom(bytes: ByteArray, start: Int, end: Int): Atom? {
+    private fun readAtom(
+        bytes: ByteArray,
+        start: Int,
+        end: Int,
+    ): Atom? {
         var dx: Long? = null
         var dy = 0L
         var elo = 0L
@@ -264,9 +291,10 @@ object ObfReader {
                 4 -> if (fields.wire == 0) categoryIds.add(fields.value)
                 12 -> if (fields.wire == 0) elo = fields.value
                 14 -> if (fields.wire == 0) textCategories.add(fields.value)
-                15 -> if (fields.wire == 2) {
-                    textValues.add(bytes.decodeToString(fields.offset, fields.offset + fields.length))
-                }
+                15 ->
+                    if (fields.wire == 2) {
+                        textValues.add(bytes.decodeToString(fields.offset, fields.offset + fields.length))
+                    }
             }
         }
         val dxValue = dx ?: return null
@@ -275,7 +303,10 @@ object ObfReader {
 
     // ---- mapping and output --------------------------------------------------
 
-    private fun categoryName(categories: List<Category>, cid: Long): String {
+    private fun categoryName(
+        categories: List<Category>,
+        cid: Long,
+    ): String {
         val catOrder = (cid and 0x7F).toInt()
         val subOrder = (cid ushr 7).toInt()
         if (catOrder >= categories.size) return cid.toString()
@@ -293,36 +324,42 @@ object ObfReader {
         val sub = if (slash >= 0) full.substring(slash + 1) else ""
         return when (category) {
             "natural", "waterway" -> if (sub == "waterfall") PoiTypes.SIGHT else PoiTypes.WATER
-            "tourism" -> when (sub) {
-                "alpine_hut", "wilderness_hut", "shelter", "guest_house", "hostel", "hotel" ->
-                    PoiTypes.SHELTER
-                "camp_site", "caravan_site", "picnic_site" -> PoiTypes.CAMP
-                else -> PoiTypes.SIGHT
-            }
-            "amenity" -> when (sub) {
-                "fuel", "charging_station" -> PoiTypes.FUEL
-                "pharmacy", "hospital", "clinic", "doctors", "dentist" -> PoiTypes.MEDICAL
-                "cafe", "restaurant", "fast_food", "food_court", "pub", "bar", "biergarten" ->
-                    PoiTypes.FOOD
-                "parking", "bus_station", "taxi", "ferry_terminal" -> PoiTypes.TRANSPORT
-                "drinking_water", "water_point", "fountain" -> PoiTypes.WATER
-                "shelter" -> PoiTypes.SHELTER
-                else -> PoiTypes.OTHER
-            }
+            "tourism" ->
+                when (sub) {
+                    "alpine_hut", "wilderness_hut", "shelter", "guest_house", "hostel", "hotel" ->
+                        PoiTypes.SHELTER
+                    "camp_site", "caravan_site", "picnic_site" -> PoiTypes.CAMP
+                    else -> PoiTypes.SIGHT
+                }
+            "amenity" ->
+                when (sub) {
+                    "fuel", "charging_station" -> PoiTypes.FUEL
+                    "pharmacy", "hospital", "clinic", "doctors", "dentist" -> PoiTypes.MEDICAL
+                    "cafe", "restaurant", "fast_food", "food_court", "pub", "bar", "biergarten" ->
+                        PoiTypes.FOOD
+                    "parking", "bus_station", "taxi", "ferry_terminal" -> PoiTypes.TRANSPORT
+                    "drinking_water", "water_point", "fountain" -> PoiTypes.WATER
+                    "shelter" -> PoiTypes.SHELTER
+                    else -> PoiTypes.OTHER
+                }
             "shop" -> PoiTypes.SHOP
             "historic", "man_made" -> PoiTypes.SIGHT
-            "highway" -> if (sub == "bus_stop" || sub == "rest_area" || sub == "services") {
-                PoiTypes.TRANSPORT
-            } else {
-                PoiTypes.OTHER
-            }
+            "highway" ->
+                if (sub == "bus_stop" || sub == "rest_area" || sub == "services") {
+                    PoiTypes.TRANSPORT
+                } else {
+                    PoiTypes.OTHER
+                }
             "landuse", "leisure" -> PoiTypes.SIGHT
             "emergency" -> PoiTypes.MEDICAL
             else -> PoiTypes.OTHER
         }
     }
 
-    private fun topPerCategory(points: List<Parsed>, limit: Int): List<Parsed> {
+    private fun topPerCategory(
+        points: List<Parsed>,
+        limit: Int,
+    ): List<Parsed> {
         // The reference groups by category and keeps the N most prominent (elo) points;
         // the output order therefore also becomes category-grouped.
         val byCategory = LinkedHashMap<String, MutableList<Parsed>>()
@@ -337,7 +374,11 @@ object ObfReader {
         return picked
     }
 
-    private fun buildResult(points: List<Parsed>, total: Int, hash: String): PoiResult {
+    private fun buildResult(
+        points: List<Parsed>,
+        total: Int,
+        hash: String,
+    ): PoiResult {
         val now = System.currentTimeMillis()
         val waypoints = ArrayList<Waypoint>(points.size)
         val counts = LinkedHashMap<String, Int>()
@@ -363,7 +404,10 @@ object ObfReader {
 
     private fun zigzag(value: Long): Long = (value ushr 1) xor -(value and 1L)
 
-    private fun readBigEndian32(bytes: ByteArray, pos: Int): Long =
+    private fun readBigEndian32(
+        bytes: ByteArray,
+        pos: Int,
+    ): Long =
         ((bytes[pos].toLong() and 0xFF) shl 24) or
             ((bytes[pos + 1].toLong() and 0xFF) shl 16) or
             ((bytes[pos + 2].toLong() and 0xFF) shl 8) or
@@ -371,11 +415,20 @@ object ObfReader {
 
     private val EMPTY = PoiResult(emptyList(), emptyMap(), 0)
 
-    private class ByteRange(val start: Int, val end: Int)
+    private class ByteRange(
+        val start: Int,
+        val end: Int,
+    )
 
-    private class Category(val name: String?, val subs: List<String>)
+    private class Category(
+        val name: String?,
+        val subs: List<String>,
+    )
 
-    private class Subtype(val name: String?, val tag: String?)
+    private class Subtype(
+        val name: String?,
+        val tag: String?,
+    )
 
     private class Atom(
         val dx: Long,
@@ -395,7 +448,11 @@ object ObfReader {
         val elo: Long,
     )
 
-    private data class DedupKey(val name: String, val lat: Long, val lon: Long)
+    private data class DedupKey(
+        val name: String,
+        val lat: Long,
+        val lon: Long,
+    )
 
     private class MalformedObf : Exception()
 
@@ -463,10 +520,11 @@ object ObfReader {
 
         private fun readFixed32(): Long {
             if (pos + 4 > end) throw MalformedObf()
-            val result = ((data[pos].toLong() and 0xFF) shl 24) or
-                ((data[pos + 1].toLong() and 0xFF) shl 16) or
-                ((data[pos + 2].toLong() and 0xFF) shl 8) or
-                (data[pos + 3].toLong() and 0xFF)
+            val result =
+                ((data[pos].toLong() and 0xFF) shl 24) or
+                    ((data[pos + 1].toLong() and 0xFF) shl 16) or
+                    ((data[pos + 2].toLong() and 0xFF) shl 8) or
+                    (data[pos + 3].toLong() and 0xFF)
             pos += 4
             return result
         }

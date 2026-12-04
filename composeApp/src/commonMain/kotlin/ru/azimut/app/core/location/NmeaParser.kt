@@ -55,7 +55,10 @@ class NmeaParser {
             accuracy = hdop?.let { it * UERE_M },
             speed = speed,
             bearing = course,
-            timeMillis = time ?: kotlinx.datetime.Clock.System.now().toEpochMilliseconds(),
+            timeMillis =
+                time ?: kotlinx.datetime.Clock.System
+                    .now()
+                    .toEpochMilliseconds(),
         )
     }
 
@@ -77,7 +80,11 @@ class NmeaParser {
         }
 
         /** ddmm.mmmm / dddmm.mmmm + hemisphere → decimal degrees. */
-        private fun coordinate(raw: String?, hemisphere: String?, degreeDigits: Int): Double? {
+        private fun coordinate(
+            raw: String?,
+            hemisphere: String?,
+            degreeDigits: Int,
+        ): Double? {
             if (raw.isNullOrBlank() || raw.length < degreeDigits + 2) return null
             val degrees = raw.substring(0, degreeDigits).toIntOrNull() ?: return null
             val minutes = raw.substring(degreeDigits).toDoubleOrNull() ?: return null
@@ -90,21 +97,25 @@ class NmeaParser {
         }
 
         /** hhmmss(.sss) + ddmmyy in UTC. */
-        private fun timeMillis(time: String?, date: String?): Long? {
+        private fun timeMillis(
+            time: String?,
+            date: String?,
+        ): Long? {
             if (time == null || date == null || time.length < 6 || date.length != 6) return null
             return runCatching {
                 val seconds = time.substring(4).toDouble()
                 val yy = date.substring(4, 6).toInt()
                 val year = if (yy >= 80) 1900 + yy else 2000 + yy
-                val dateTime = LocalDateTime(
-                    LocalDate(year, date.substring(2, 4).toInt(), date.substring(0, 2).toInt()),
-                    kotlinx.datetime.LocalTime(
-                        time.substring(0, 2).toInt(),
-                        time.substring(2, 4).toInt(),
-                        seconds.toInt(),
-                        ((seconds - seconds.toInt()) * 1_000_000_000).toInt(),
-                    ),
-                )
+                val dateTime =
+                    LocalDateTime(
+                        LocalDate(year, date.substring(2, 4).toInt(), date.substring(0, 2).toInt()),
+                        kotlinx.datetime.LocalTime(
+                            time.substring(0, 2).toInt(),
+                            time.substring(2, 4).toInt(),
+                            seconds.toInt(),
+                            ((seconds - seconds.toInt()) * 1_000_000_000).toInt(),
+                        ),
+                    )
                 dateTime.toInstant(TimeZone.UTC).toEpochMilliseconds()
             }.getOrNull()
         }

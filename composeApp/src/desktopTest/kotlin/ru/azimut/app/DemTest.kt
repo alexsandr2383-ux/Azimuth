@@ -8,11 +8,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlin.test.fail
 
 class DemTest {
-
     /** Synthetic 1201x1201 SRTM1 grid for tile N47E041: height = 100 + row*0 + col (0..1200). */
     private fun syntheticHgt(size: Int = 1201): ByteArray {
         val bytes = ByteArray(size * size * 2)
@@ -69,22 +67,29 @@ class DemTest {
         val header = byteArrayOf(0x49, 0x49, 42, 0, 8, 0, 0, 0)
         // IFD: 8 entries.
         val entries = mutableListOf<Int>()
-        fun tagEntry(tag: Int, type: Int, count: Int, value: Int): Pair<Int, Int> = tag to value // inline types
+
+        fun tagEntry(
+            tag: Int,
+            type: Int,
+            count: Int,
+            value: Int,
+        ): Pair<Int, Int> = tag to value // inline types
 
         // Build IFD manually: 8 tags x 12 bytes + 4 bytes next-IFD offset.
-        val tags = listOf(
-            Triple(256, 3, width), // ImageWidth SHORT
-            Triple(257, 3, height), // ImageLength SHORT
-            Triple(258, 3, 16), // BitsPerSample SHORT
-            Triple(259, 3, 1), // Compression = none
-            Triple(273, 4, 0), // StripOffsets LONG (patched below)
-            Triple(277, 3, 1), // SamplesPerPixel
-            Triple(278, 3, height), // RowsPerStrip
-            Triple(279, 4, width * height * 2), // StripByteCounts
-            Triple(33550, 12, -1), // ModelPixelScale DOUBLE x3 (needs external value)
-            Triple(33922, 12, -2), // ModelTiepoint DOUBLE x6 (needs external value)
-            Triple(339, 3, 2), // SampleFormat = signed
-        )
+        val tags =
+            listOf(
+                Triple(256, 3, width), // ImageWidth SHORT
+                Triple(257, 3, height), // ImageLength SHORT
+                Triple(258, 3, 16), // BitsPerSample SHORT
+                Triple(259, 3, 1), // Compression = none
+                Triple(273, 4, 0), // StripOffsets LONG (patched below)
+                Triple(277, 3, 1), // SamplesPerPixel
+                Triple(278, 3, height), // RowsPerStrip
+                Triple(279, 4, width * height * 2), // StripByteCounts
+                Triple(33550, 12, -1), // ModelPixelScale DOUBLE x3 (needs external value)
+                Triple(33922, 12, -2), // ModelTiepoint DOUBLE x6 (needs external value)
+                Triple(339, 3, 2), // SampleFormat = signed
+            )
         val entryCount = tags.size
         val ifdSize = 2 + entryCount * 12 + 4
         val dataOffset = 8 + ifdSize + 3 * 8 + 6 * 8 // strip data after double arrays
@@ -101,10 +106,12 @@ class DemTest {
             buffer.write(v and 0xFF)
             buffer.write((v shr 8) and 0xFF)
         }
+
         fun putInt(v: Int) {
             putShort(v and 0xFFFF)
             putShort((v shr 16) and 0xFFFF)
         }
+
         fun putDouble(v: Double) {
             val bits = java.lang.Double.doubleToLongBits(v)
             for (s in 0..7) buffer.write(((bits shr (8 * s)) and 0xFF).toInt())
@@ -114,11 +121,13 @@ class DemTest {
         for ((tag, type, value) in tags) {
             putShort(tag)
             putShort(type)
-            putInt(when (type) {
-                3 -> 1 // SHORT count
-                4 -> 1 // LONG count
-                else -> if (tag == 33550) 3 else 6 // DOUBLE arrays
-            })
+            putInt(
+                when (type) {
+                    3 -> 1 // SHORT count
+                    4 -> 1 // LONG count
+                    else -> if (tag == 33550) 3 else 6 // DOUBLE arrays
+                },
+            )
             when (tag) {
                 33550 -> putInt(pixelScaleOffset)
                 33922 -> putInt(tiepointOffset)
@@ -152,11 +161,12 @@ class DemTest {
 
     @Test
     fun geoTiffParsesGeoreferencingAndValues() {
-        val tile = try {
-            GeoTiffReader.parse(syntheticGeoTiff())
-        } catch (e: Exception) {
-            fail("parse failed: ${e.message}")
-        }
+        val tile =
+            try {
+                GeoTiffReader.parse(syntheticGeoTiff())
+            } catch (e: Exception) {
+                fail("parse failed: ${e.message}")
+            }
         assertNotNull(tile)
         assertEquals(47.0, tile.latTop, 1e-9)
         assertEquals(41.0, tile.lonLeft, 1e-9)
@@ -171,11 +181,16 @@ class DemTest {
     @Test
     fun bilinearInterpolationAndVoid() {
         // 2x2 grid: corners 0, 10, 20, 30; step 1 deg.
-        val tile = DemTile(
-            latTop = 10.0, lonLeft = 20.0, stepDeg = 1.0, rows = 2, cols = 2,
-            nodata = -32768.0,
-            data = shortArrayOf(0, 10, 20, 30),
-        )
+        val tile =
+            DemTile(
+                latTop = 10.0,
+                lonLeft = 20.0,
+                stepDeg = 1.0,
+                rows = 2,
+                cols = 2,
+                nodata = -32768.0,
+                data = shortArrayOf(0, 10, 20, 30),
+            )
         // Center of the cell = average of four corners = 15.
         assertEquals(15.0, tile.sample(9.5, 20.5)!!, 1e-9)
         // On the south edge, mid-x: interpolation between 20 and 30 gives 25.
@@ -189,11 +204,16 @@ class DemTest {
 
     @Test
     fun nodataIsNotZero() {
-        val tile = DemTile(
-            latTop = 10.0, lonLeft = 20.0, stepDeg = 1.0, rows = 2, cols = 2,
-            nodata = -32768.0,
-            data = shortArrayOf(-32768, -32768, -32768, -32768),
-        )
+        val tile =
+            DemTile(
+                latTop = 10.0,
+                lonLeft = 20.0,
+                stepDeg = 1.0,
+                rows = 2,
+                cols = 2,
+                nodata = -32768.0,
+                data = shortArrayOf(-32768, -32768, -32768, -32768),
+            )
         assertNull(tile.sample(9.5, 20.5))
     }
 }

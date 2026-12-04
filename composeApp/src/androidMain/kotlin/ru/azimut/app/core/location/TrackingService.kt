@@ -34,8 +34,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-class TrackingService : Service(), LocationListener {
-
+class TrackingService :
+    Service(),
+    LocationListener {
     private lateinit var locationManager: LocationManager
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var wakeLock: PowerManager.WakeLock? = null
@@ -45,10 +46,11 @@ class TrackingService : Service(), LocationListener {
         if (wakeLock?.isHeld == true) return
         runCatching {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "azimut:tracking").apply {
-                setReferenceCounted(false)
-                acquire(12 * 60 * 60 * 1000L)
-            }
+            wakeLock =
+                pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "azimut:tracking").apply {
+                    setReferenceCounted(false)
+                    acquire(12 * 60 * 60 * 1000L)
+                }
         }
     }
 
@@ -65,21 +67,26 @@ class TrackingService : Service(), LocationListener {
             settings.backgroundRecording,
         )
         // Barometric altimeter: fallback height source for fixes without GPS altitude.
-        ru.azimut.app.core.platform.PlatformBarometer.start()
+        ru.azimut.app.core.platform.PlatformBarometer
+            .start()
         createChannel()
         startForegroundCompat()
         acquireWakeLock()
     }
 
-    private val screenOffReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == Intent.ACTION_SCREEN_OFF) {
-                // Stay foregrounded until the save finishes: stopping the service first
-                // would leave the deferred write unprotected against process kill.
-                TrackRecorder.stopAndSaveAsync { stopSelf() }
+    private val screenOffReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context?,
+                intent: Intent?,
+            ) {
+                if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                    // Stay foregrounded until the save finishes: stopping the service first
+                    // would leave the deferred write unprotected against process kill.
+                    TrackRecorder.stopAndSaveAsync { stopSelf() }
+                }
             }
         }
-    }
     private var screenReceiverRegistered = false
 
     /** With background recording off, locking the screen ends the recording instead of continuing. */
@@ -104,35 +111,37 @@ class TrackingService : Service(), LocationListener {
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Azimuth tracking",
-                NotificationManager.IMPORTANCE_LOW,
-            ).apply {
-                description = "GPS track recording"
-                setShowBadge(false)
-            }
+            val channel =
+                NotificationChannel(
+                    CHANNEL_ID,
+                    "Azimuth tracking",
+                    NotificationManager.IMPORTANCE_LOW,
+                ).apply {
+                    description = "GPS track recording"
+                    setShowBadge(false)
+                }
             val manager = getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(channel)
         }
     }
 
-    private fun buildNotification() = NotificationCompat.Builder(this, CHANNEL_ID)
-        .setContentTitle("Азимут")
-        .setContentText("Запись GPS-трека")
-        .setSmallIcon(R.drawable.ic_stat_azimut)
-        .setOngoing(true)
-        .setOnlyAlertOnce(true)
-        .setPriority(NotificationCompat.PRIORITY_LOW)
-        .setContentIntent(
-            PendingIntent.getActivity(
-                this,
-                0,
-                Intent(this, MainActivity::class.java),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-        )
-        .build()
+    private fun buildNotification() =
+        NotificationCompat
+            .Builder(this, CHANNEL_ID)
+            .setContentTitle("Азимут")
+            .setContentText("Запись GPS-трека")
+            .setSmallIcon(R.drawable.ic_stat_azimut)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    this,
+                    0,
+                    Intent(this, MainActivity::class.java),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            ).build()
 
     private fun startForegroundCompat() {
         val notification = buildNotification()
@@ -162,9 +171,11 @@ class TrackingService : Service(), LocationListener {
             )
         } catch (_: Exception) {
         }
-        ru.azimut.app.core.platform.GeoidNmea.register(locationManager)
+        ru.azimut.app.core.platform.GeoidNmea
+            .register(locationManager)
         try {
-            locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+            locationManager
+                .getLastKnownLocation(LocationManager.GPS_PROVIDER)
                 ?.let { TrackRecorder.onPassiveFix(it.toFix()) }
         } catch (_: Exception) {
         }
@@ -175,30 +186,41 @@ class TrackingService : Service(), LocationListener {
         TrackRecorder.onFix(location.toFix())
     }
 
-    private fun Location.toFix() = LocationFix(
-        lat = latitude,
-        lon = longitude,
-        // GPS altitude first; when this fix has none, fall back to the calibrated
-        // barometer (the sensor also refreshes its offset from any GPS altitude here).
-        altitude = mslOrNull()?.also {
-            ru.azimut.app.core.platform.PlatformBarometer.calibrate(it)
-        } ?: run {
-            ru.azimut.app.core.platform.PlatformBarometer.altitudeMeters.value
-        },
-        accuracy = if (hasAccuracy()) accuracy else null,
-        speed = if (hasSpeed()) speed else null,
-        bearing = if (hasBearing()) bearing else null,
-        timeMillis = if (time > 0) time else System.currentTimeMillis(),
-    )
+    private fun Location.toFix() =
+        LocationFix(
+            lat = latitude,
+            lon = longitude,
+            // GPS altitude first; when this fix has none, fall back to the calibrated
+            // barometer (the sensor also refreshes its offset from any GPS altitude here).
+            altitude =
+                mslOrNull()?.also {
+                    ru.azimut.app.core.platform.PlatformBarometer
+                        .calibrate(it)
+                } ?: run {
+                    ru.azimut.app.core.platform.PlatformBarometer.altitudeMeters.value
+                },
+            accuracy = if (hasAccuracy()) accuracy else null,
+            speed = if (hasSpeed()) speed else null,
+            bearing = if (hasBearing()) bearing else null,
+            timeMillis = if (time > 0) time else System.currentTimeMillis(),
+        )
 
     @Deprecated("Deprecated in Java")
-    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+    override fun onStatusChanged(
+        provider: String?,
+        status: Int,
+        extras: Bundle?,
+    ) = Unit
 
     override fun onProviderEnabled(provider: String) = Unit
 
     override fun onProviderDisabled(provider: String) = Unit
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int,
+    ): Int {
         if (intent?.action == ACTION_STOP) {
             stopSelf()
             return START_NOT_STICKY
@@ -228,10 +250,12 @@ class TrackingService : Service(), LocationListener {
 
     override fun onDestroy() {
         runCatching { locationManager.removeUpdates(this) }
-        ru.azimut.app.core.platform.GeoidNmea.unregister(locationManager)
+        ru.azimut.app.core.platform.GeoidNmea
+            .unregister(locationManager)
         runCatching { wakeLock?.takeIf { it.isHeld }?.release() }
         wakeLock = null
-        ru.azimut.app.core.platform.PlatformBarometer.stop()
+        ru.azimut.app.core.platform.PlatformBarometer
+            .stop()
         if (screenReceiverRegistered) runCatching { unregisterReceiver(screenOffReceiver) }
         screenReceiverRegistered = false
         serviceScope.cancel()

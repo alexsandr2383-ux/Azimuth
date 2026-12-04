@@ -34,21 +34,26 @@ class AutosaveTest {
         temp?.deleteRecursively()
     }
 
-    private fun track(points: Int, id: String = "t-1"): Track = Track(
-        id = id,
-        name = "Тест",
-        profile = "enduro",
-        startedAt = 1_700_000_000_000L,
-        points = (0 until points).map {
-            TrackPoint(
-                lat = 55.0 + it * 1e-5,
-                lon = 37.0 + it * 1e-5,
-                altitude = 100.0 + it,
-                timeMillis = 1_700_000_000_000L + it * 1_000L,
-            )
-        },
-        susanin = true,
-    )
+    private fun track(
+        points: Int,
+        id: String = "t-1",
+    ): Track =
+        Track(
+            id = id,
+            name = "Тест",
+            profile = "enduro",
+            startedAt = 1_700_000_000_000L,
+            points =
+                (0 until points).map {
+                    TrackPoint(
+                        lat = 55.0 + it * 1e-5,
+                        lon = 37.0 + it * 1e-5,
+                        altitude = 100.0 + it,
+                        timeMillis = 1_700_000_000_000L + it * 1_000L,
+                    )
+                },
+            susanin = true,
+        )
 
     @Test
     fun roundTripsAcrossChunkBoundary() {

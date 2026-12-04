@@ -61,10 +61,14 @@ actual object SecretStore {
 
     private fun loadEntries(): MutableMap<String, String> {
         val secretKey = secretKey()
-        val blob = keyFile.readLines().firstOrNull { it.startsWith("\u0002") }
-            ?.substring(1)?.trim()
-            ?.let(::decodeB64)
-            ?: return mutableMapOf()
+        val blob =
+            keyFile
+                .readLines()
+                .firstOrNull { it.startsWith("\u0002") }
+                ?.substring(1)
+                ?.trim()
+                ?.let(::decodeB64)
+                ?: return mutableMapOf()
         if (blob.size < 12) return mutableMapOf()
         return runCatching {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -82,8 +86,9 @@ actual object SecretStore {
         val blob = cipher.iv + cipher.doFinal(payload.toByteArray(Charsets.UTF_8))
         val lines = keyFile.readLines()
         val keyLine = lines.firstOrNull { !it.startsWith("#") } ?: encodeB64(secretKey.encoded)
-        val comment = lines.firstOrNull { it.startsWith("#") }
-            ?: "# Azimuth local secret key (AES-256). Delete to invalidate stored passwords."
+        val comment =
+            lines.firstOrNull { it.startsWith("#") }
+                ?: "# Azimuth local secret key (AES-256). Delete to invalidate stored passwords."
         // Atomic write: a power cut mid-persist must not corrupt the key file
         // (every stored secret becomes unrecoverable then).
         val tmp = File(keyFile.parentFile, keyFile.name + ".tmp")
@@ -107,7 +112,10 @@ actual object SecretStore {
         }
     }
 
-    actual fun saveSecret(key: String, value: String) {
+    actual fun saveSecret(
+        key: String,
+        value: String,
+    ) {
         runCatching {
             val entries = loadEntries()
             entries[key] = value
@@ -126,7 +134,12 @@ actual object SecretStore {
     }
 
     private fun encodeB64(bytes: ByteArray): String =
-        java.util.Base64.getEncoder().encodeToString(bytes)
+        java.util.Base64
+            .getEncoder()
+            .encodeToString(bytes)
 
-    private fun decodeB64(text: String): ByteArray = java.util.Base64.getDecoder().decode(text.trim())
+    private fun decodeB64(text: String): ByteArray =
+        java.util.Base64
+            .getDecoder()
+            .decode(text.trim())
 }

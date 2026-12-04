@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ru.azimut.app.core.map.MapStyle
-import ru.azimut.app.core.map.MapStyles
 import ru.azimut.app.core.model.AppSettings
 import ru.azimut.app.ui.tr
 
@@ -101,8 +100,11 @@ internal fun MapLayersSheet(
                                 settings.mapLayer == "satellite" && !settings.overlayEnabled,
                             ) {
                                 onSettingsChange(
-                                    if (it) settings.copy(mapLayer = "satellite", overlayEnabled = false)
-                                    else settings.copy(mapLayer = "base", overlayEnabled = false),
+                                    if (it) {
+                                        settings.copy(mapLayer = "satellite", overlayEnabled = false)
+                                    } else {
+                                        settings.copy(mapLayer = "base", overlayEnabled = false)
+                                    },
                                 )
                             }
                             Divider()
@@ -117,7 +119,10 @@ internal fun MapLayersSheet(
                             ChoiceRow(
                                 tr("Типы POI", "POI types") + " (${settings.poiTypes.size}/${ru.azimut.app.core.model.PoiTypes.ALL.size})",
                                 false,
-                            ) { onDismiss(); onPoiTypes() }
+                            ) {
+                                onDismiss()
+                                onPoiTypes()
+                            }
                         }
                         Hint(tr("Наложение поверх базовой карты", "Overlay on top of the base map"))
                         Card {
@@ -157,7 +162,11 @@ internal fun MapLayersSheet(
 }
 
 @Composable
-private fun StyleRows(styles: List<MapStyle>, settings: AppSettings, onSettingsChange: (AppSettings) -> Unit) {
+private fun StyleRows(
+    styles: List<MapStyle>,
+    settings: AppSettings,
+    onSettingsChange: (AppSettings) -> Unit,
+) {
     styles.forEachIndexed { index, style ->
         if (index > 0) Divider()
         ChoiceRow(
@@ -172,14 +181,15 @@ private fun StyleRows(styles: List<MapStyle>, settings: AppSettings, onSettingsC
 @Composable
 private fun Card(content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
     ) { content() }
 }
 
 @Composable
-private fun Divider() =
-    HorizontalDivider(Modifier.padding(start = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+private fun Divider() = HorizontalDivider(Modifier.padding(start = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
 @Composable
 private fun Hint(text: String) =
@@ -191,7 +201,11 @@ private fun Hint(text: String) =
     )
 
 @Composable
-private fun ChoiceRow(title: String, selected: Boolean, onClick: () -> Unit) {
+private fun ChoiceRow(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -202,7 +216,11 @@ private fun ChoiceRow(title: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ToggleRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun ToggleRow(
+    title: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

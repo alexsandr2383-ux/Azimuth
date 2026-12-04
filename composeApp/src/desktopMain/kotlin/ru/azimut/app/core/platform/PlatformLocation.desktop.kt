@@ -28,6 +28,7 @@ actual object PlatformLocation {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
+
     @Volatile private var port: SerialPort? = null
     private var source = SIMULATOR_SOURCE
     private var baud = 9600
@@ -52,11 +53,13 @@ actual object PlatformLocation {
         halt()
     }
 
-    actual fun externalPorts(): List<String>? =
-        runCatching { SerialPort.getCommPorts().map { it.systemPortName } }.getOrDefault(emptyList())
+    actual fun externalPorts(): List<String>? = runCatching { SerialPort.getCommPorts().map { it.systemPortName } }.getOrDefault(emptyList())
 
     @Synchronized
-    actual fun configure(source: String, baud: Int) {
+    actual fun configure(
+        source: String,
+        baud: Int,
+    ) {
         if (source == this.source && baud == this.baud) return
         this.source = source
         this.baud = baud
@@ -66,7 +69,11 @@ actual object PlatformLocation {
         }
     }
 
-    actual fun applySettings(recordingIntervalSec: Int, batterySaver: Boolean, backgroundRecording: Boolean) = Unit
+    actual fun applySettings(
+        recordingIntervalSec: Int,
+        batterySaver: Boolean,
+        backgroundRecording: Boolean,
+    ) = Unit
 
     private fun halt() {
         job?.cancel()
@@ -76,33 +83,38 @@ actual object PlatformLocation {
         port = null
     }
 
-    private fun readSerial(name: String, baud: Int): Job = scope.launch {
-        while (isActive) {
-            val serial = SerialPort.getCommPort(name).apply {
-                baudRate = baud
-                setComPortTimeouts(SerialPort.TIMEOUT_READ_SEMI_BLOCKING, 3_000, 0)
-            }
-            if (!serial.openPort()) {
-                delay(3_000)
-                continue
-            }
-            port = serial
-            try {
-                val parser = NmeaParser()
-                val reader = serial.inputStream.bufferedReader(Charsets.US_ASCII)
-                while (isActive) {
-                    val line = reader.readLine() ?: break
-                    parser.feed(line)?.let(TrackRecorder::onFix)
+    private fun readSerial(
+        name: String,
+        baud: Int,
+    ): Job =
+        scope.launch {
+            while (isActive) {
+                val serial =
+                    SerialPort.getCommPort(name).apply {
+                        baudRate = baud
+                        setComPortTimeouts(SerialPort.TIMEOUT_READ_SEMI_BLOCKING, 3_000, 0)
+                    }
+                if (!serial.openPort()) {
+                    delay(3_000)
+                    continue
                 }
-            } catch (_: Exception) {
-                // Unplugged or silent receiver: reopen below.
-            } finally {
-                serial.closePort()
-                if (port === serial) port = null
+                port = serial
+                try {
+                    val parser = NmeaParser()
+                    val reader = serial.inputStream.bufferedReader(Charsets.US_ASCII)
+                    while (isActive) {
+                        val line = reader.readLine() ?: break
+                        parser.feed(line)?.let(TrackRecorder::onFix)
+                    }
+                } catch (_: Exception) {
+                    // Unplugged or silent receiver: reopen below.
+                } finally {
+                    serial.closePort()
+                    if (port === serial) port = null
+                }
+                delay(2_000)
             }
-            delay(2_000)
         }
-    }
 
     private fun simulate(): Job {
         if (TrackRecorder.state.value.lastFix == null) startAtSavedMapView()
@@ -122,7 +134,7 @@ actual object PlatformLocation {
                         speed = 3.5f + Random.nextDouble().toFloat() * 3f,
                         bearing = course.toFloat(),
                         timeMillis = System.currentTimeMillis(),
-                    )
+                    ),
                 )
             }
         }

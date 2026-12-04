@@ -18,13 +18,14 @@ actual fun rememberRouteDataPicker(
     val failed = rememberUpdatedState(onError)
     return remember {
         {
-            val chooser = JFileChooser().apply {
-                dialogTitle = "Импорт сегментов BRouter / Import BRouter segments"
-                fileSelectionMode = JFileChooser.FILES_ONLY
-                isMultiSelectionEnabled = true
-                isAcceptAllFileFilterUsed = false
-                fileFilter = FileNameExtensionFilter("BRouter segments (*.rd5)", "rd5")
-            }
+            val chooser =
+                JFileChooser().apply {
+                    dialogTitle = "Импорт сегментов BRouter / Import BRouter segments"
+                    fileSelectionMode = JFileChooser.FILES_ONLY
+                    isMultiSelectionEnabled = true
+                    isAcceptAllFileFilterUsed = false
+                    fileFilter = FileNameExtensionFilter("BRouter segments (*.rd5)", "rd5")
+                }
             if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
                 runCatching {
                     val target = File(PlatformFiles.navDataRoot(), RouteData.SEGMENTS_DIR).apply { mkdirs() }

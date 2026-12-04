@@ -87,75 +87,106 @@ internal fun MapMenuSheet(
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
-            Modifier.navigationBarsPadding().verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp).padding(bottom = 12.dp),
+            Modifier
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp)
+                .padding(bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             MenuSectionLabel(tr("На карте", "On the map"))
             MenuGroup {
                 MenuRow(
-                    Icons.Filled.Place, Color(0xFF0E7490), tr("Точки POI", "POI points"), onTogglePois,
+                    Icons.Filled.Place,
+                    Color(0xFF0E7490),
+                    tr("Точки POI", "POI points"),
+                    onTogglePois,
                     subtitle = if (poisShown) tr("показаны", "shown") else tr("скрыты", "hidden"),
                     checked = poisShown,
                 )
                 MenuDivider()
                 MenuRow(
-                    Icons.Filled.Route, Color(0xFF7C3AED), tr("Треки", "Tracks"), onToggleTracks,
-                    subtitle = if (tracksShown) {
-                        tr("показаны все включённые", "shown: all enabled")
-                    } else {
-                        tr("скрыты — включите журнал", "hidden — enable in the journal")
-                    },
+                    Icons.Filled.Route,
+                    Color(0xFF7C3AED),
+                    tr("Треки", "Tracks"),
+                    onToggleTracks,
+                    subtitle =
+                        if (tracksShown) {
+                            tr("показаны все включённые", "shown: all enabled")
+                        } else {
+                            tr("скрыты — включите журнал", "hidden — enable in the journal")
+                        },
                     checked = tracksShown,
                 )
             }
             MenuSectionLabel(tr("Мои данные", "My data"))
             MenuGroup {
                 MenuRow(
-                    Icons.Filled.Timeline, Color(0xFFEA580C), tr("Треки", "Tracks"), onJournal,
-                    subtitle = if (recording) {
-                        tr("идёт запись · $pointCount точ.", "recording · $pointCount pts")
-                    } else {
-                        tr("журнал и анализ", "journal and analysis")
-                    },
+                    Icons.Filled.Timeline,
+                    Color(0xFFEA580C),
+                    tr("Треки", "Tracks"),
+                    onJournal,
+                    subtitle =
+                        if (recording) {
+                            tr("идёт запись · $pointCount точ.", "recording · $pointCount pts")
+                        } else {
+                            tr("журнал и анализ", "journal and analysis")
+                        },
                     badge = if (recording) "REC" else null,
                 )
                 MenuDivider()
                 MenuRow(
-                    Icons.Filled.Place, Color(0xFF65A30D), tr("Точки", "Waypoints"), onPoints,
+                    Icons.Filled.Place,
+                    Color(0xFF65A30D),
+                    tr("Точки", "Waypoints"),
+                    onPoints,
                     subtitle = tr("свои точки, фото, голос", "own points, photos, voice"),
                 )
                 MenuDivider()
                 MenuRow(
-                    Icons.Filled.Route, Color(0xFF2563EB), tr("Маршруты", "Routes"), onRoutes,
+                    Icons.Filled.Route,
+                    Color(0xFF2563EB),
+                    tr("Маршруты", "Routes"),
+                    onRoutes,
                     subtitle = tr("сохранённые планы", "saved plans"),
                 )
             }
             MenuSectionLabel(tr("Навигация", "Navigation"))
             MenuGroup {
                 MenuRow(
-                    Icons.Filled.Home, Color(0xFF2E7D32), tr("База", "Base"), onSaveBase,
-                    subtitle = when {
-                        !baseSet -> tr("нажмите, чтобы поставить здесь", "tap to set it here")
-                        baseDistanceText != null -> tr("здесь · $baseDistanceText", "set · $baseDistanceText")
-                        else -> tr("задана", "set")
-                    },
+                    Icons.Filled.Home,
+                    Color(0xFF2E7D32),
+                    tr("База", "Base"),
+                    onSaveBase,
+                    subtitle =
+                        when {
+                            !baseSet -> tr("нажмите, чтобы поставить здесь", "tap to set it here")
+                            baseDistanceText != null -> tr("здесь · $baseDistanceText", "set · $baseDistanceText")
+                            else -> tr("задана", "set")
+                        },
                     showChevron = false,
                 )
                 MenuDivider()
                 MenuRow(
-                    Icons.Filled.Warning, Color(0xFFF59E0B), tr("Режим Сусанина", "Explorer Mode"), onToggleSusanin,
-                    subtitle = if (susaninOn) {
-                        tr("включён: эксперименты разрешены", "on: experimental paths allowed")
-                    } else {
-                        tr("выключен", "off")
-                    },
+                    Icons.Filled.Warning,
+                    Color(0xFFF59E0B),
+                    tr("Режим Сусанина", "Explorer Mode"),
+                    onToggleSusanin,
+                    subtitle =
+                        if (susaninOn) {
+                            tr("включён: эксперименты разрешены", "on: experimental paths allowed")
+                        } else {
+                            tr("выключен", "off")
+                        },
                     checked = susaninOn,
                 )
                 if (onExitHere != null) {
                     MenuDivider()
                     MenuRow(
-                        Icons.AutoMirrored.Filled.ExitToApp, Color(0xFFDC2626), tr("Выйти отсюда", "Get me out"), onExitHere,
+                        Icons.AutoMirrored.Filled.ExitToApp,
+                        Color(0xFFDC2626),
+                        tr("Выйти отсюда", "Get me out"),
+                        onExitHere,
                         subtitle = tr("кратчайший путь к дороге или базе", "shortest way back to a road"),
                     )
                 }
@@ -164,14 +195,20 @@ internal fun MapMenuSheet(
             MenuGroup {
                 if (onDownloadArea != null) {
                     MenuRow(
-                        Icons.Filled.CloudDownload, Color(0xFF7C3AED), tr("Карта этой области", "Map of this area"), onDownloadArea,
+                        Icons.Filled.CloudDownload,
+                        Color(0xFF7C3AED),
+                        tr("Карта этой области", "Map of this area"),
+                        onDownloadArea,
                         subtitle = tr("тайлы на выбранный зум", "tiles for a chosen zoom"),
                         showChevron = false,
                     )
                     MenuDivider()
                 }
                 MenuRow(
-                    Icons.Filled.Place, Color(0xFF0E7490), tr("POI этой области", "POI of this area"), onDownloadPoi,
+                    Icons.Filled.Place,
+                    Color(0xFF0E7490),
+                    tr("POI этой области", "POI of this area"),
+                    onDownloadPoi,
                     subtitle = tr("точки из OpenStreetMap", "points from OpenStreetMap"),
                     showChevron = false,
                 )
@@ -182,7 +219,10 @@ internal fun MapMenuSheet(
                 if (onTools != null) {
                     MenuDivider()
                     MenuRow(
-                        Icons.Filled.Build, Color(0xFF6366F1), tr("Инструменты", "Tools"), onTools,
+                        Icons.Filled.Build,
+                        Color(0xFF6366F1),
+                        tr("Инструменты", "Tools"),
+                        onTools,
                         subtitle = tr("импорт и экспорт файлов", "import and export files"),
                     )
                 }
@@ -207,7 +247,9 @@ internal fun MenuSectionLabel(text: String) {
 @Composable
 internal fun MenuGroup(content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
     ) { content() }
 }
@@ -257,10 +299,11 @@ internal fun MenuRow(
                 badge,
                 color = Color.White,
                 fontSize = 11.sp,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0xFFDC2626))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                modifier =
+                    Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color(0xFFDC2626))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }
         if (value != null) {
@@ -268,11 +311,12 @@ internal fun MenuRow(
         }
         when {
             checked != null -> Switch(checked = checked, onCheckedChange = { onClick() })
-            showChevron -> Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.outlineVariant,
-            )
+            showChevron ->
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.outlineVariant,
+                )
         }
     }
 }

@@ -32,10 +32,14 @@ import kotlin.math.roundToInt
 
 private fun photosDir() = File(PlatformFiles.navDataRoot(), PHOTOS_DIR)
 
-actual fun loadPhoto(fileName: String, maxSize: Int): ImageBitmap? = runCatching {
-    val file = File(photosDir(), fileName)
-    decodeSampled({ file.inputStream() }, maxSize)?.asImageBitmap()
-}.getOrNull()
+actual fun loadPhoto(
+    fileName: String,
+    maxSize: Int,
+): ImageBitmap? =
+    runCatching {
+        val file = File(photosDir(), fileName)
+        decodeSampled({ file.inputStream() }, maxSize)?.asImageBitmap()
+    }.getOrNull()
 
 @SuppressLint("RememberReturnType")
 @Composable
@@ -52,7 +56,10 @@ actual fun rememberPhotoCapture(
     // Survives the activity being recreated while the camera app is open.
     var pendingCapture by rememberSaveable { mutableStateOf<String?>(null) }
 
-    fun process(open: () -> InputStream?, cleanup: () -> Unit = {}) {
+    fun process(
+        open: () -> InputStream?,
+        cleanup: () -> Unit = {},
+    ) {
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { savePhoto(open, currentQuality.value) } }
                 .onSuccess { saved.value(it.first, it.second) }
@@ -61,18 +68,20 @@ actual fun rememberPhotoCapture(
         }
     }
 
-    val pickLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) process({ context.contentResolver.openInputStream(uri) })
-    }
-    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        val temp = pendingCapture?.let { File(photosDir(), it) }
-        pendingCapture = null
-        if (ok && temp != null && temp.length() > 0) {
-            process({ temp.inputStream() }) { temp.delete() }
-        } else {
-            temp?.delete()
+    val pickLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri != null) process({ context.contentResolver.openInputStream(uri) })
         }
-    }
+    val cameraLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+            val temp = pendingCapture?.let { File(photosDir(), it) }
+            pendingCapture = null
+            if (ok && temp != null && temp.length() > 0) {
+                process({ temp.inputStream() }) { temp.delete() }
+            } else {
+                temp?.delete()
+            }
+        }
 
     return remember(pickLauncher, cameraLauncher) {
         PhotoCapture(
@@ -101,29 +110,39 @@ private fun Context.fileAuthority() = "$packageName.files"
 
 /** Scales to the quality limit, applies EXIF rotation and stores a JPEG in NavData/photos/.
  *  Returns the stored name plus the EXIF GPS of the original (null when the photo has none). */
-private fun savePhoto(open: () -> InputStream?, quality: String): Pair<String, Pair<Double, Double>?> {
+private fun savePhoto(
+    open: () -> InputStream?,
+    quality: String,
+): Pair<String, Pair<Double, Double>?> {
     // One read of the original: bitmap decode, rotation flag and GPS tags all come from it
     // (rescaling to JPEG drops EXIF, so the tags must be taken before the write).
     val original = open()?.use { it.readBytes() } ?: error("Not an image")
-    val geo = ru.azimut.app.core.model.extractExifGeo(original)
+    val geo =
+        ru.azimut.app.core.model
+            .extractExifGeo(original)
     val reopen = { java.io.ByteArrayInputStream(original) }
     val (maxSide, jpegQuality) = photoLimits(quality)
     var bitmap = decodeSampled(reopen, maxSide) ?: error("Not an image")
     val longest = max(bitmap.width, bitmap.height)
     if (longest > maxSide) {
         val factor = maxSide.toFloat() / longest
-        bitmap = Bitmap.createScaledBitmap(
-            bitmap, (bitmap.width * factor).roundToInt(), (bitmap.height * factor).roundToInt(), true,
-        )
+        bitmap =
+            Bitmap.createScaledBitmap(
+                bitmap,
+                (bitmap.width * factor).roundToInt(),
+                (bitmap.height * factor).roundToInt(),
+                true,
+            )
     }
-    val degrees = reopen().use { stream ->
-        when (ExifInterface(stream).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-            else -> 0f
-        }
-    } ?: 0f
+    val degrees =
+        reopen().use { stream ->
+            when (ExifInterface(stream).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                else -> 0f
+            }
+        } ?: 0f
     if (degrees != 0f) {
         bitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(degrees) }, true)
     }
@@ -135,7 +154,10 @@ private fun savePhoto(open: () -> InputStream?, quality: String): Pair<String, P
 }
 
 /** Decodes with the largest power-of-two subsampling that keeps the long side ≥ [maxSide]. */
-private fun decodeSampled(open: () -> InputStream?, maxSide: Int): Bitmap? {
+private fun decodeSampled(
+    open: () -> InputStream?,
+    maxSide: Int,
+): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     open()?.use { BitmapFactory.decodeStream(it, null, bounds) }
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null

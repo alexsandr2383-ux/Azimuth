@@ -1,7 +1,6 @@
 package ru.azimut.app.core.poi
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
@@ -22,14 +21,16 @@ import ru.azimut.app.core.platform.PlatformHttp
  */
 object PoiCache {
     private const val DIR = "poi"
+
     /** Mirrors tried in order; public Overpass instances go down often. */
-    private val ENDPOINTS = listOf(
-        "https://overpass-api.de/api/interpreter",
-        "https://overpass.kumi.systems/api/interpreter",
-        "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-        "https://overpass.private.coffee/api/interpreter",
-        "https://overpass.osm.ch/api/interpreter",
-    )
+    private val ENDPOINTS =
+        listOf(
+            "https://overpass-api.de/api/interpreter",
+            "https://overpass.kumi.systems/api/interpreter",
+            "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+            "https://overpass.private.coffee/api/interpreter",
+            "https://overpass.osm.ch/api/interpreter",
+        )
     private val json = Json { ignoreUnknownKeys = true }
 
     @Serializable
@@ -54,7 +55,11 @@ object PoiCache {
     )
 
     enum class Outcome { OK, EMPTY, NO_NET, SERVER_BUSY, FAILED }
-    data class Result(val outcome: Outcome, val count: Int)
+
+    data class Result(
+        val outcome: Outcome,
+        val count: Int,
+    )
 
     private var cache: List<Entry>? = null
 
@@ -64,13 +69,15 @@ object PoiCache {
     fun all(): List<Entry> {
         cache?.let { return it }
         if (!dirExists()) return emptyList()
-        val entries = PlatformFiles.listFiles(DIR)
-            .filter { it.endsWith(".json") }
-            .flatMap { file ->
-                runCatching {
-                    json.decodeFromString(Region.serializer(), PlatformFiles.readText("$DIR/$file") ?: "").points
-                }.getOrDefault(emptyList())
-            }
+        val entries =
+            PlatformFiles
+                .listFiles(DIR)
+                .filter { it.endsWith(".json") }
+                .flatMap { file ->
+                    runCatching {
+                        json.decodeFromString(Region.serializer(), PlatformFiles.readText("$DIR/$file") ?: "").points
+                    }.getOrDefault(emptyList())
+                }
         cache = entries
         return entries
     }
@@ -85,29 +92,31 @@ object PoiCache {
         return all().filter { it.name.lowercase().contains(q) }.take(20)
     }
 
-    fun asWaypoints(): List<Waypoint> = all().map {
+    fun asWaypoints(): List<Waypoint> =
+        all().map {
+            Waypoint(
+                id = it.id,
+                name = it.name,
+                description = "",
+                lat = it.lat,
+                lon = it.lon,
+                createdAt = 0,
+                category = it.category,
+                isPoi = true,
+            )
+        }
+
+    fun entryToWaypoint(entry: Entry) =
         Waypoint(
-            id = it.id,
-            name = it.name,
+            id = entry.id,
+            name = entry.name,
             description = "",
-            lat = it.lat,
-            lon = it.lon,
+            lat = entry.lat,
+            lon = entry.lon,
             createdAt = 0,
-            category = it.category,
+            category = entry.category,
             isPoi = true,
         )
-    }
-
-    fun entryToWaypoint(entry: Entry) = Waypoint(
-        id = entry.id,
-        name = entry.name,
-        description = "",
-        lat = entry.lat,
-        lon = entry.lon,
-        createdAt = 0,
-        category = entry.category,
-        isPoi = true,
-    )
 
     /**
      * Downloads named POI nodes for the bbox from Overpass and appends them as a
@@ -124,15 +133,16 @@ object PoiCache {
         val gMin = lonMin.coerceIn(-179.0, 179.0)
         val gMax = lonMax.coerceIn(-179.0, 179.0)
         val bbox = "$lMin,$gMin,$lMax,$gMax"
-        val query = "[out:json][timeout:60];" +
-            "(" +
-            "node[\"amenity\"][\"name\"]($bbox);" +
-            "node[\"shop\"][\"name\"]($bbox);" +
-            "node[\"tourism\"][\"name\"]($bbox);" +
-            "node[\"natural\"][\"name\"]($bbox);" +
-            "node[\"man_made\"][\"name\"]($bbox);" +
-            "node[\"waterway\"=\"waterfall\"][\"name\"]($bbox);" +
-            ");out body;"
+        val query =
+            "[out:json][timeout:60];" +
+                "(" +
+                "node[\"amenity\"][\"name\"]($bbox);" +
+                "node[\"shop\"][\"name\"]($bbox);" +
+                "node[\"tourism\"][\"name\"]($bbox);" +
+                "node[\"natural\"][\"name\"]($bbox);" +
+                "node[\"man_made\"][\"name\"]($bbox);" +
+                "node[\"waterway\"=\"waterfall\"][\"name\"]($bbox);" +
+                ");out body;"
         val body = "data=${formEncode(query)}".toByteArray(Charsets.UTF_8)
         // Public Overpass instances are frequently overloaded: try the mirrors in turn,
         // twice around, before telling the user the service is unavailable.
@@ -144,12 +154,13 @@ object PoiCache {
                 kotlinx.coroutines.delay(1500)
             }
             for (endpoint in ENDPOINTS) {
-                val resp = PlatformHttp.request(
-                    "POST",
-                    endpoint,
-                    mapOf("Content-Type" to "application/x-www-form-urlencoded"),
-                    body,
-                )
+                val resp =
+                    PlatformHttp.request(
+                        "POST",
+                        endpoint,
+                        mapOf("Content-Type" to "application/x-www-form-urlencoded"),
+                        body,
+                    )
                 if (resp == null) continue
                 sawNetwork = true
                 when {
@@ -159,9 +170,10 @@ object PoiCache {
                     }
                     resp.status !in 200..299 -> continue
                 }
-                val entries = runCatching {
-                    parseOverpass(resp.body.toString(Charsets.UTF_8))
-                }.getOrDefault(emptyList())
+                val entries =
+                    runCatching {
+                        parseOverpass(resp.body.toString(Charsets.UTF_8))
+                    }.getOrDefault(emptyList())
                 // A valid empty answer means the area has no POIs — retrying mirrors
                 // would just keep the user waiting for nothing.
                 if (entries.isEmpty()) return Result(Outcome.EMPTY, 0)
@@ -216,10 +228,21 @@ object PoiCache {
         val waterway = tags["waterway"]
         return when {
             amenity in setOf("cafe", "restaurant", "fast_food", "food_court", "pub", "bar") -> PoiTypes.FOOD
-            shop != null && shop in setOf(
-                "supermarket", "convenience", "greengrocer", "bakery", "department_store",
-                "kiosk", "mall", "butcher", "alcohol", "beverages",
-            ) -> PoiTypes.FOOD
+            shop != null &&
+                shop in
+                setOf(
+                    "supermarket",
+                    "convenience",
+                    "greengrocer",
+                    "bakery",
+                    "department_store",
+                    "kiosk",
+                    "mall",
+                    "butcher",
+                    "alcohol",
+                    "beverages",
+                )
+            -> PoiTypes.FOOD
             amenity in setOf("fuel", "charging_station") -> PoiTypes.FUEL
             amenity in setOf("pharmacy", "hospital", "clinic", "doctors", "dentist") -> PoiTypes.MEDICAL
             amenity in setOf("parking", "bus_station", "bus_stop", "ferry_terminal") ||
@@ -236,16 +259,22 @@ object PoiCache {
         }
     }
 
-    private fun formEncode(text: String): String = buildString {
-        text.toByteArray(Charsets.UTF_8).forEach { b ->
-            val v = b.toInt() and 0xFF
-            when {
-                v in '0'.code..'9'.code || v in 'A'.code..'Z'.code || v in 'a'.code..'z'.code ||
-                    v == '-'.code || v == '_'.code || v == '.'.code || v == '*'.code ->
-                    append(v.toChar())
-                v == ' '.code -> append('+')
-                else -> append("%%%02X".format(v))
+    private fun formEncode(text: String): String =
+        buildString {
+            text.toByteArray(Charsets.UTF_8).forEach { b ->
+                val v = b.toInt() and 0xFF
+                when {
+                    v in '0'.code..'9'.code ||
+                        v in 'A'.code..'Z'.code ||
+                        v in 'a'.code..'z'.code ||
+                        v == '-'.code ||
+                        v == '_'.code ||
+                        v == '.'.code ||
+                        v == '*'.code ->
+                        append(v.toChar())
+                    v == ' '.code -> append('+')
+                    else -> append("%%%02X".format(v))
+                }
             }
         }
-    }
 }

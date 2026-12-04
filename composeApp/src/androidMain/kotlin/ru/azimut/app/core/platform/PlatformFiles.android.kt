@@ -32,50 +32,63 @@ actual object PlatformFiles {
         }
     }
 
-    actual fun readText(relativePath: String): String? = runCatching {
-        val file = File(root, relativePath)
-        if (file.exists()) file.readText() else null
-    }.getOrNull()
+    actual fun readText(relativePath: String): String? =
+        runCatching {
+            val file = File(root, relativePath)
+            if (file.exists()) file.readText() else null
+        }.getOrNull()
 
-    actual fun readBytes(relativePath: String): ByteArray? = runCatching {
-        val file = File(root, relativePath)
-        if (file.exists()) file.readBytes() else null
-    }.getOrNull()
+    actual fun readBytes(relativePath: String): ByteArray? =
+        runCatching {
+            val file = File(root, relativePath)
+            if (file.exists()) file.readBytes() else null
+        }.getOrNull()
 
-    actual fun writeText(relativePath: String, text: String) {
+    actual fun writeText(
+        relativePath: String,
+        text: String,
+    ) {
         writeAtomically(File(root, relativePath), text.toByteArray(Charsets.UTF_8))
     }
 
-    actual fun writeBytes(relativePath: String, bytes: ByteArray) {
+    actual fun writeBytes(
+        relativePath: String,
+        bytes: ByteArray,
+    ) {
         writeAtomically(File(root, relativePath), bytes)
     }
 
-    actual fun listFiles(relativeDir: String): List<String> =
-        File(root, relativeDir).listFiles()?.filter { it.isFile }?.map { it.name } ?: emptyList()
+    actual fun listFiles(relativeDir: String): List<String> = File(root, relativeDir).listFiles()?.filter { it.isFile }?.map { it.name } ?: emptyList()
 
     actual fun listAllFiles(relativeDir: String): List<String> {
         val base = File(root, relativeDir)
         if (!base.exists()) return emptyList()
-        return base.walkTopDown().filter { it.isFile }.map { it.relativeTo(root).invariantSeparatorsPath }.toList()
+        return base
+            .walkTopDown()
+            .filter { it.isFile }
+            .map { it.relativeTo(root).invariantSeparatorsPath }
+            .toList()
     }
 
     actual fun freeSpaceBytes(): Long = runCatching { root.usableSpace }.getOrDefault(-1L)
 
-    actual fun copy(fromRelativePath: String, toRelativePath: String): Boolean = runCatching {
-        val source = File(root, fromRelativePath)
-        val target = File(root, toRelativePath)
-        target.parentFile?.mkdirs()
-        source.copyTo(target, overwrite = true)
-        true
-    }.getOrDefault(false)
+    actual fun copy(
+        fromRelativePath: String,
+        toRelativePath: String,
+    ): Boolean =
+        runCatching {
+            val source = File(root, fromRelativePath)
+            val target = File(root, toRelativePath)
+            target.parentFile?.mkdirs()
+            source.copyTo(target, overwrite = true)
+            true
+        }.getOrDefault(false)
 
-    actual fun size(relativePath: String): Long =
-        runCatching { File(root, relativePath).length() }.getOrDefault(0L)
+    actual fun size(relativePath: String): Long = runCatching { File(root, relativePath).length() }.getOrDefault(0L)
 
     actual fun delete(relativePath: String): Boolean = File(root, relativePath).delete()
 
-    actual fun lastModified(relativePath: String): Long =
-        runCatching { File(root, relativePath).lastModified() }.getOrDefault(0L)
+    actual fun lastModified(relativePath: String): Long = runCatching { File(root, relativePath).lastModified() }.getOrDefault(0L)
 
     actual fun exists(relativePath: String): Boolean = File(root, relativePath).exists()
 
@@ -88,11 +101,14 @@ actual object PlatformFiles {
     private val SCAN_PREFS = "azimut_scan"
     private val SCAN_KEY = "trees"
 
-    private fun scanTrees(): List<android.net.Uri> = runCatching {
-        AndroidApp.context.getSharedPreferences(SCAN_PREFS, android.content.Context.MODE_PRIVATE)
-            .getStringSet(SCAN_KEY, emptySet()).orEmpty()
-            .mapNotNull { runCatching { android.net.Uri.parse(it) }.getOrNull() }
-    }.getOrDefault(emptyList())
+    private fun scanTrees(): List<android.net.Uri> =
+        runCatching {
+            AndroidApp.context
+                .getSharedPreferences(SCAN_PREFS, android.content.Context.MODE_PRIVATE)
+                .getStringSet(SCAN_KEY, emptySet())
+                .orEmpty()
+                .mapNotNull { runCatching { android.net.Uri.parse(it) }.getOrNull() }
+        }.getOrDefault(emptyList())
 
     /** Keeps the picked folder for later scans (called from the system folder picker). */
     fun addScanTree(uri: android.net.Uri) {
@@ -104,8 +120,11 @@ actual object PlatformFiles {
         }
         val trees = scanTrees().map { it.toString() }.toMutableSet()
         trees += uri.toString()
-        AndroidApp.context.getSharedPreferences(SCAN_PREFS, android.content.Context.MODE_PRIVATE)
-            .edit().putStringSet(SCAN_KEY, trees).apply()
+        AndroidApp.context
+            .getSharedPreferences(SCAN_PREFS, android.content.Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet(SCAN_KEY, trees)
+            .apply()
     }
 
     actual fun scanExternalFiles(): List<String> {
@@ -114,28 +133,35 @@ actual object PlatformFiles {
         return found
     }
 
-    private fun walkTree(tree: android.net.Uri, found: MutableList<String>, depth: Int) {
+    private fun walkTree(
+        tree: android.net.Uri,
+        found: MutableList<String>,
+        depth: Int,
+    ) {
         if (depth > 8 || found.size >= 500) return
-        val children = runCatching {
-            android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(
-                tree,
-                android.provider.DocumentsContract.getDocumentId(tree),
+        val children =
+            runCatching {
+                android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(
+                    tree,
+                    android.provider.DocumentsContract.getDocumentId(tree),
+                )
+            }.getOrNull() ?: return
+        val projection =
+            arrayOf(
+                android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE,
             )
-        }.getOrNull() ?: return
-        val projection = arrayOf(
-            android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-            android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-            android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE,
-        )
         runCatching {
             AndroidApp.context.contentResolver.query(children, projection, null, null, null)?.use { c ->
                 while (c.moveToNext() && found.size < 500) {
                     val id = c.getString(0) ?: continue
                     val name = c.getString(1) ?: continue
                     val mime = c.getString(2)
-                    val doc = runCatching {
-                        android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id)
-                    }.getOrNull() ?: continue
+                    val doc =
+                        runCatching {
+                            android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id)
+                        }.getOrNull() ?: continue
                     if (mime == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) {
                         // App-private trees are huge and already covered by the trusted scan.
                         if (name == "Android" || name == "data" || name == "obb") continue
@@ -151,15 +177,17 @@ actual object PlatformFiles {
 
     private fun isContentPath(path: String): Boolean = path.startsWith("content://")
 
-    private fun queryName(uri: android.net.Uri): String? = runCatching {
-        AndroidApp.context.contentResolver.query(
-            uri,
-            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
-            null,
-            null,
-            null,
-        )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
-    }.getOrNull()
+    private fun queryName(uri: android.net.Uri): String? =
+        runCatching {
+            AndroidApp.context.contentResolver
+                .query(
+                    uri,
+                    arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                    null,
+                    null,
+                    null,
+                )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        }.getOrNull()
 
     actual fun externalName(absolutePath: String): String {
         if (isContentPath(absolutePath)) {
@@ -168,42 +196,51 @@ actual object PlatformFiles {
         return absolutePath.substringAfterLast('/').substringAfterLast('\\')
     }
 
-    actual fun externalSize(absolutePath: String): Long = runCatching {
-        if (isContentPath(absolutePath)) {
-            AndroidApp.context.contentResolver.query(
-                android.net.Uri.parse(absolutePath),
-                arrayOf(android.provider.OpenableColumns.SIZE),
-                null,
-                null,
-                null,
-            )?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else -1L } ?: -1L
-        } else {
-            File(absolutePath).length()
-        }
-    }.getOrDefault(-1L)
+    actual fun externalSize(absolutePath: String): Long =
+        runCatching {
+            if (isContentPath(absolutePath)) {
+                AndroidApp.context.contentResolver
+                    .query(
+                        android.net.Uri.parse(absolutePath),
+                        arrayOf(android.provider.OpenableColumns.SIZE),
+                        null,
+                        null,
+                        null,
+                    )?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else -1L } ?: -1L
+            } else {
+                File(absolutePath).length()
+            }
+        }.getOrDefault(-1L)
 
-    actual fun readExternalFile(absolutePath: String): ByteArray? = runCatching {
-        if (isContentPath(absolutePath)) {
-            AndroidApp.context.contentResolver.openInputStream(android.net.Uri.parse(absolutePath))
-                ?.use { it.readBytes() }
-        } else {
-            val f = File(absolutePath)
-            if (f.isFile && f.canRead()) f.readBytes() else null
-        }
-    }.getOrNull()
+    actual fun readExternalFile(absolutePath: String): ByteArray? =
+        runCatching {
+            if (isContentPath(absolutePath)) {
+                AndroidApp.context.contentResolver
+                    .openInputStream(android.net.Uri.parse(absolutePath))
+                    ?.use { it.readBytes() }
+            } else {
+                val f = File(absolutePath)
+                if (f.isFile && f.canRead()) f.readBytes() else null
+            }
+        }.getOrNull()
 
-    actual fun copyExternalToNavData(absolutePath: String, relativePath: String): Boolean = runCatching {
-        val target = File(root, relativePath)
-        target.parentFile?.mkdirs()
-        if (isContentPath(absolutePath)) {
-            AndroidApp.context.contentResolver.openInputStream(android.net.Uri.parse(absolutePath))
-                ?.use { input -> target.outputStream().use { out -> input.copyTo(out, 64 * 1024) } }
-                ?: return@runCatching false
-        } else {
-            File(absolutePath).copyTo(target, overwrite = true)
-        }
-        true
-    }.getOrDefault(false)
+    actual fun copyExternalToNavData(
+        absolutePath: String,
+        relativePath: String,
+    ): Boolean =
+        runCatching {
+            val target = File(root, relativePath)
+            target.parentFile?.mkdirs()
+            if (isContentPath(absolutePath)) {
+                AndroidApp.context.contentResolver
+                    .openInputStream(android.net.Uri.parse(absolutePath))
+                    ?.use { input -> target.outputStream().use { out -> input.copyTo(out, 64 * 1024) } }
+                    ?: return@runCatching false
+            } else {
+                File(absolutePath).copyTo(target, overwrite = true)
+            }
+            true
+        }.getOrDefault(false)
 
     actual fun scanFolderCount(): Int = scanTrees().size
 
@@ -214,7 +251,10 @@ actual object PlatformFiles {
     }
 
     /** Writes via a temp file + rename so a crash mid-write never leaves a truncated file. */
-    private fun writeAtomically(file: File, bytes: ByteArray) {
+    private fun writeAtomically(
+        file: File,
+        bytes: ByteArray,
+    ) {
         file.parentFile?.mkdirs()
         val tmp = File(file.parentFile, file.name + ".tmp")
         tmp.outputStream().use { out ->

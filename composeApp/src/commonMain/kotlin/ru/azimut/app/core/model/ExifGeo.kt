@@ -11,9 +11,12 @@ fun extractExifGeo(jpeg: ByteArray): Pair<Double, Double>? {
     // JPEG SOI + APP1 "Exif\0\0" TIFF header.
     if (jpeg.size < 16 || jpeg[0] != 0xFF.toByte() || jpeg[1] != 0xD8.toByte()) return null
     if (jpeg[2] != 0xFF.toByte() || jpeg[3] != 0xE1.toByte()) return null
-    if (jpeg[6] != 'E'.code.toByte() || jpeg[7] != 'x'.code.toByte() ||
-        jpeg[8] != 'i'.code.toByte() || jpeg[9] != 'f'.code.toByte() ||
-        jpeg[10] != 0.toByte() || jpeg[11] != 0.toByte()
+    if (jpeg[6] != 'E'.code.toByte() ||
+        jpeg[7] != 'x'.code.toByte() ||
+        jpeg[8] != 'i'.code.toByte() ||
+        jpeg[9] != 'f'.code.toByte() ||
+        jpeg[10] != 0.toByte() ||
+        jpeg[11] != 0.toByte()
     ) {
         return null
     }
@@ -24,8 +27,11 @@ fun extractExifGeo(jpeg: ByteArray): Pair<Double, Double>? {
     if (!le && !be) return null
 
     fun u16(pos: Int): Int =
-        if (le) (jpeg[pos].toInt() and 0xFF) or ((jpeg[pos + 1].toInt() and 0xFF) shl 8)
-        else ((jpeg[pos].toInt() and 0xFF) shl 8) or (jpeg[pos + 1].toInt() and 0xFF)
+        if (le) {
+            (jpeg[pos].toInt() and 0xFF) or ((jpeg[pos + 1].toInt() and 0xFF) shl 8)
+        } else {
+            ((jpeg[pos].toInt() and 0xFF) shl 8) or (jpeg[pos + 1].toInt() and 0xFF)
+        }
 
     fun u32(pos: Int): Int =
         if (le) {
@@ -82,7 +88,11 @@ fun extractExifGeo(jpeg: ByteArray): Pair<Double, Double>? {
 }
 
 /** ASCII value stored inline in the entry's 4-byte field (count ≤ 4). */
-private fun inlineAscii(jpeg: ByteArray, pos: Int, count: Int): String {
+private fun inlineAscii(
+    jpeg: ByteArray,
+    pos: Int,
+    count: Int,
+): String {
     val sb = StringBuilder()
     for (k in 0 until count) {
         if (pos + k >= jpeg.size) break
@@ -94,8 +104,13 @@ private fun inlineAscii(jpeg: ByteArray, pos: Int, count: Int): String {
 }
 
 /** GPS lat/lon is RATIONAL count=3 (deg/min/sec), 24 bytes at a TIFF offset. */
-private fun rationalTriple(jpeg: ByteArray, pos: Int, le: Boolean): DoubleArray? {
+private fun rationalTriple(
+    jpeg: ByteArray,
+    pos: Int,
+    le: Boolean,
+): DoubleArray? {
     if (pos < 0 || pos + 24 > jpeg.size) return null
+
     fun u32(base: Int): Int =
         if (le) {
             (jpeg[base].toInt() and 0xFF) or ((jpeg[base + 1].toInt() and 0xFF) shl 8) or

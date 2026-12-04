@@ -23,15 +23,24 @@ import androidx.compose.ui.unit.dp
  * labels; renders a hint instead when there is nothing to draw.
  */
 @Composable
-fun ElevationChart(heights: List<Double?>, modifier: Modifier = Modifier, grades: List<Int>? = null) {
+fun ElevationChart(
+    heights: List<Double?>,
+    modifier: Modifier = Modifier,
+    grades: List<Int>? = null,
+) {
     val lineColor = MaterialTheme.colorScheme.primary
-    val gradeColors = GRADE_COLORS.map { androidx.compose.ui.graphics.Color(it) }
+    val gradeColors =
+        GRADE_COLORS.map {
+            androidx.compose.ui.graphics
+                .Color(it)
+        }
     val gridColor = MaterialTheme.colorScheme.onSurfaceVariant
     val min = heights.filterNotNull().minOrNull()
     val max = heights.filterNotNull().maxOrNull()
     if (heights.size < 2 || min == null || max == null) {
         Text(
-            ru.azimut.app.ui.tr("Нет DEM — высоты неизвестны", "No DEM data for heights"),
+            ru.azimut.app.ui
+                .tr("Нет DEM — высоты неизвестны", "No DEM data for heights"),
             style = MaterialTheme.typography.bodySmall,
             color = gridColor,
             textAlign = TextAlign.Center,
@@ -76,7 +85,11 @@ fun ElevationChart(heights: List<Double?>, modifier: Modifier = Modifier, grades
                     }
                     val x = w * i / (heights.size - 1).coerceAtLeast(1)
                     val y = padPx + (h * ((max - hgt) / span)).toFloat()
-                    val p = path ?: Path().also { path = it; it.moveTo(x.toFloat(), y) }
+                    val p =
+                        path ?: Path().also {
+                            path = it
+                            it.moveTo(x.toFloat(), y)
+                        }
                     p.lineTo(x.toFloat(), y)
                 }
                 path?.let {
@@ -99,7 +112,8 @@ fun ElevationChart(heights: List<Double?>, modifier: Modifier = Modifier, grades
         // Baseline hint so a flat track does not look like a rendering bug.
         if (max - min < 1.0) {
             Text(
-                ru.azimut.app.ui.tr("Ровно", "Flat"),
+                ru.azimut.app.ui
+                    .tr("Ровно", "Flat"),
                 style = MaterialTheme.typography.labelSmall,
                 color = gridColor,
                 modifier = Modifier.align(Alignment.Center),

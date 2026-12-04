@@ -11,13 +11,25 @@ import kotlin.math.roundToInt
 enum class RouteSectionKind { ROAD, TRAIL }
 
 /** Consecutive route points that share one kind; neighbouring sections share their boundary point. */
-data class RouteSection(val kind: RouteSectionKind, val points: List<GeoPoint>)
+data class RouteSection(
+    val kind: RouteSectionKind,
+    val points: List<GeoPoint>,
+)
 
 /** One BRouter message: the OSM tags of the way that ends at ([lat], [lon]). */
-data class WayMessage(val lat: Double, val lon: Double, val tags: Map<String, String>)
+data class WayMessage(
+    val lat: Double,
+    val lon: Double,
+    val tags: Map<String, String>,
+)
 
 /** A built route as a planned track: GPX-exportable, with trail flags kept per point. */
-fun RouteResult.toPlannedTrack(id: String, name: String, profile: String, createdAt: Long): Track {
+fun RouteResult.toPlannedTrack(
+    id: String,
+    name: String,
+    profile: String,
+    createdAt: Long,
+): Track {
     val points = ArrayList<TrackPoint>()
     val parts = sections.ifEmpty { listOf(RouteSection(RouteSectionKind.ROAD, this.points)) }
     parts.forEachIndexed { index, section ->
@@ -70,19 +82,22 @@ object RouteAnalysis {
      * Parses `OsmTrack.aggregateMessages()`: tab-separated
      * `lon*1e6, lat*1e6, elevation, distance, ..., WayTags, NodeTags, ...`.
      */
-    fun parseMessages(lines: List<String>): List<WayMessage> = lines.mapNotNull { line ->
-        val cols = line.split('\t')
-        val lon = cols.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
-        val lat = cols.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null
-        val tags = cols.getOrNull(9).orEmpty()
-            .split(' ')
-            .mapNotNull { pair ->
-                val eq = pair.indexOf('=')
-                if (eq <= 0) null else pair.substring(0, eq) to pair.substring(eq + 1)
-            }
-            .toMap()
-        WayMessage(lat / 1_000_000.0, lon / 1_000_000.0, tags)
-    }
+    fun parseMessages(lines: List<String>): List<WayMessage> =
+        lines.mapNotNull { line ->
+            val cols = line.split('\t')
+            val lon = cols.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
+            val lat = cols.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null
+            val tags =
+                cols
+                    .getOrNull(9)
+                    .orEmpty()
+                    .split(' ')
+                    .mapNotNull { pair ->
+                        val eq = pair.indexOf('=')
+                        if (eq <= 0) null else pair.substring(0, eq) to pair.substring(eq + 1)
+                    }.toMap()
+            WayMessage(lat / 1_000_000.0, lon / 1_000_000.0, tags)
+        }
 
     fun isTrail(tags: Map<String, String>): Boolean = tags["highway"] in TRAIL_HIGHWAYS
 
@@ -94,7 +109,10 @@ object RouteAnalysis {
 
     fun isFord(tags: Map<String, String>): Boolean = tags["ford"] in setOf("yes", "stepping_stones")
 
-    fun analyze(base: RouteResult, messages: List<WayMessage>): RouteResult {
+    fun analyze(
+        base: RouteResult,
+        messages: List<WayMessage>,
+    ): RouteResult {
         val points = base.points
         if (points.size < 2) return base
 

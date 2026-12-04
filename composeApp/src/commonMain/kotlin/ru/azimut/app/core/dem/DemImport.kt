@@ -15,10 +15,18 @@ import kotlin.math.floor
 object DemImport {
     const val DIR = "dem"
     private const val INDEX = "dem/index.json"
-    private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
+    private val json =
+        Json {
+            ignoreUnknownKeys = true
+            prettyPrint = true
+        }
 
     @Serializable
-    data class DemEntry(val name: String, val addedAt: Long = 0, val sizeBytes: Long = 0)
+    data class DemEntry(
+        val name: String,
+        val addedAt: Long = 0,
+        val sizeBytes: Long = 0,
+    )
 
     fun list(): List<DemEntry> {
         val text = PlatformFiles.readText(INDEX) ?: return emptyList()
@@ -31,8 +39,9 @@ object DemImport {
     }
 
     private fun remember(name: String) {
-        val entries = list().filterNot { it.name == name } +
-            DemEntry(name, System.currentTimeMillis(), PlatformFiles.size("$DIR/$name"))
+        val entries =
+            list().filterNot { it.name == name } +
+                DemEntry(name, System.currentTimeMillis(), PlatformFiles.size("$DIR/$name"))
         saveIndex(entries)
     }
 
@@ -43,7 +52,10 @@ object DemImport {
     }
 
     /** Copies a picked file into dem/ and validates by parsing. Bad files are removed. */
-    fun importFromBytes(name: String, bytes: ByteArray): DemImportResult {
+    fun importFromBytes(
+        name: String,
+        bytes: ByteArray,
+    ): DemImportResult {
         val safe = name.substringAfterLast('/').substringAfterLast('\\')
         if (!safe.endsWith(".hgt", true) && !safe.endsWith(".tif", true) && !safe.endsWith(".tiff", true)) {
             return DemImportResult.BAD_FILE
@@ -52,10 +64,14 @@ object DemImport {
         val free = PlatformFiles.freeSpaceBytes()
         if (free in 0 until bytes.size.toLong()) return DemImportResult.NO_SPACE
         PlatformFiles.writeBytes("$DIR/$safe", bytes)
-        val valid = runCatching {
-            if (safe.endsWith(".hgt", true)) HgtReader.parse(safe, bytes) != null
-            else GeoTiffReader.parse(bytes) != null
-        }.getOrDefault(false)
+        val valid =
+            runCatching {
+                if (safe.endsWith(".hgt", true)) {
+                    HgtReader.parse(safe, bytes) != null
+                } else {
+                    GeoTiffReader.parse(bytes) != null
+                }
+            }.getOrDefault(false)
         if (!valid) {
             PlatformFiles.delete("$DIR/$safe")
             return DemImportResult.BAD_FILE
@@ -66,7 +82,8 @@ object DemImport {
 
     /** New DEM files dropped into NavData/import/ since the last autoscan run. */
     fun pendingImports(known: Map<String, String>): List<Pair<String, String>> =
-        PlatformFiles.listFiles("import")
+        PlatformFiles
+            .listFiles("import")
             .filter { it.endsWith(".hgt", true) || it.endsWith(".tif", true) || it.endsWith(".tiff", true) }
             .mapNotNull { name ->
                 val fp = PlatformFiles.size("import/$name").toString()
@@ -84,10 +101,21 @@ object DemImport {
 
     // ---- Area planning and download ----
 
-    data class TilePlan(val tile: String, val url: String, val sizeBytes: Long)
+    data class TilePlan(
+        val tile: String,
+        val url: String,
+        val sizeBytes: Long,
+    )
 
     /** 1-degree tiles covering the bbox; rough size estimate for progress/UI. */
-    fun planTiles(source: DemSourceDef, customTemplate: String, latMin: Double, latMax: Double, lonMin: Double, lonMax: Double): List<TilePlan> {
+    fun planTiles(
+        source: DemSourceDef,
+        customTemplate: String,
+        latMin: Double,
+        latMax: Double,
+        lonMin: Double,
+        lonMax: Double,
+    ): List<TilePlan> {
         val tplDef = if (source.id == "custom") source.copy(urlTemplate = customTemplate) else source
         if (tplDef.urlTemplate.isBlank()) return emptyList()
         val perTile = if (source.id == "glo90") 500_000L else 30_000_000L
@@ -138,11 +166,12 @@ object DemImport {
             val fileName = "${plan.tile}.tif"
             if (!PlatformFiles.exists("$DIR/$fileName")) {
                 val existing = PlatformFiles.readBytes("$DIR/$fileName.tmp")
-                val resp = PlatformHttp.request(
-                    "GET",
-                    plan.url,
-                    rangeFrom = existing?.size?.toLong() ?: 0L,
-                )
+                val resp =
+                    PlatformHttp.request(
+                        "GET",
+                        plan.url,
+                        rangeFrom = existing?.size?.toLong() ?: 0L,
+                    )
                 if (resp == null) {
                     offline = true
                     onProgress(done, plans.size)
@@ -185,9 +214,16 @@ object DemImport {
     }
 
     /** Tiles covering a track polyline's bbox - used by "download DEM along the route". */
-    fun tilesForPoints(latlons: List<Pair<Double, Double>>, source: DemSourceDef, customTemplate: String): List<TilePlan> {
+    fun tilesForPoints(
+        latlons: List<Pair<Double, Double>>,
+        source: DemSourceDef,
+        customTemplate: String,
+    ): List<TilePlan> {
         if (latlons.isEmpty()) return emptyList()
-        var latMin = 90.0; var latMax = -90.0; var lonMin = 180.0; var lonMax = -180.0
+        var latMin = 90.0
+        var latMax = -90.0
+        var lonMin = 180.0
+        var lonMax = -180.0
         for ((lat, lon) in latlons) {
             if (lat < latMin) latMin = lat
             if (lat > latMax) latMax = lat

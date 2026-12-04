@@ -18,7 +18,6 @@ data class BatchOutcome(
 )
 
 object BatchImport {
-
     suspend fun fromFolder(
         location: String,
         profile: String,
@@ -27,11 +26,13 @@ object BatchImport {
         onProgress: (done: Int, total: Int, name: String) -> Unit = { _, _, _ -> },
     ): BatchOutcome {
         val storage = LocalFolderStorage(location)
-        val files = storage.listAll()
-            .map { it.path }
-            .filter { path -> extensions.any { ext -> path.lowercase().endsWith(".$ext") } }
-            .sorted()
-            .take(maxFiles)
+        val files =
+            storage
+                .listAll()
+                .map { it.path }
+                .filter { path -> extensions.any { ext -> path.lowercase().endsWith(".$ext") } }
+                .sorted()
+                .take(maxFiles)
         val tracks = mutableListOf<Track>()
         val waypoints = mutableListOf<Waypoint>()
         val failed = mutableListOf<String>()
@@ -56,7 +57,11 @@ object BatchImport {
      * Parses one file; null means "cannot import". Waypoints get the file name as their
      * source so the desktop keeps the same "import set" idea as the phone.
      */
-    fun parseOne(fileName: String, bytes: ByteArray, profile: String): Pair<List<Track>, List<Waypoint>>? {
+    fun parseOne(
+        fileName: String,
+        bytes: ByteArray,
+        profile: String,
+    ): Pair<List<Track>, List<Waypoint>>? {
         val name = fileName.substringAfterLast('/')
         val lower = name.lowercase()
         return runCatching {
@@ -87,6 +92,5 @@ object BatchImport {
         }.getOrNull()
     }
 
-    private fun Waypoint.withSource(source: String): Waypoint =
-        if (this.source.isBlank()) copy(source = source) else this
+    private fun Waypoint.withSource(source: String): Waypoint = if (this.source.isBlank()) copy(source = source) else this
 }
