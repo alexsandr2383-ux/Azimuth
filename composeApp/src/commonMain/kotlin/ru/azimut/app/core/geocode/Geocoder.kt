@@ -1,0 +1,80 @@
+package ru.azimut.app.core.geocode
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
+import ru.azimut.app.core.platform.PlatformHttp
+
+/** A place found by an online geocoder. */
+data class PlaceHit(
+    val name: String,
+    val details: String,
+    val lat: Double,
+    val lon: Double,
+)
+
+/**
+ * Online place search through Nominatim (OpenStreetMap). Both platforms had only
+ * coordinate input and saved-point filtering, so a village or a ridge had to be found
+ * on another device first. The service asks for a real User-Agent and low request rates —
+ * the UI debounces typing and cancels the previous request.
+ */
+object Geocoder {
+
+    private const val ENDPOINT = "https://nominatim.openstreetmap.org/search"
+    private const val USER_AGENT = "Azimuth/0.5.7 (offline navigation; alexsandr23.83@mail.ru)"
+
+    suspend fun search(query: String, lang: String = "ru", limit: Int = 8): List<PlaceHit> {
+        val q = query.trim()
+        if (q.length < 3) return emptyList()
+        val url = buildUrl(q, lang, limit)
+        val resp = PlatformHttp.request("GET", url, mapOf("User-Agent" to USER_AGENT)) ?: return emptyList()
+        if (resp.status !in 200..299) return emptyList()
+        return runCatching { parse(resp.body.toString(Charsets.UTF_8)) }.getOrDefault(emptyList())
+    }
+
+    /** Nominatim search URL with properly encoded query and language preference. */
+    fun buildUrl(query: String, lang: String, limit: Int): String {
+        val encoded = encode(query)
+        return "$ENDPOINT?format=jsonv2&addressdetails=0&limit=${limit.coerceIn(1, 20)}" +
+            "&accept-language=${encode(lang)}&q=$encoded"
+    }
+
+    /** Parses the `jsonv2` array; unknown or broken entries are skipped. */
+    fun parse(body: String): List<PlaceHit> {
+        val root = runCatching { Json.parseToJsonElement(body) }.getOrNull() as? JsonArray ?: return emptyList()
+        return root.mapNotNull { element ->
+            val obj = element as? JsonObject ?: return@mapNotNull null
+            val lat = obj.double("lat") ?: return@mapNotNull null
+            val lon = obj.double("lon") ?: return@mapNotNull null
+            val display = obj.str("display_name") ?: obj.str("name") ?: return@mapNotNull null
+            val name = obj.str("name")?.takeIf { it.isNotBlank() } ?: display.substringBefore(',')
+            val details = display.removePrefix("$name,").trim().trimStart(',').trim()
+            PlaceHit(name = name, details = details, lat = lat, lon = lon)
+        }
+    }
+
+    private fun JsonObject.str(key: String): String? =
+        (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+    private fun JsonObject.double(key: String): Double? =
+        (this[key] as? JsonPrimitive)?.content?.toDoubleOrNull()
+
+    /** Percent-encoding for query parameters (UTF-8, space as %20). */
+    private fun encode(value: String): String = buildString {
+        value.encodeToByteArray().forEach { byte ->
+            val c = byte.toInt() and 0xFF
+            when {
+                c == 0x20 -> append("%20")
+                c in 0x30..0x39 || c in 0x41..0x5A || c in 0x61..0x7A ||
+                    c == '-'.code || c == '_'.code || c == '.'.code || c == '~'.code -> append(c.toChar())
+                else -> append('%').append(HEX[c shr 4]).append(HEX[c and 0x0F])
+            }
+        }
+    }
+
+    private val HEX = "0123456789ABCDEF".toCharArray()
+}
