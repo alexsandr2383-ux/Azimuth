@@ -1843,7 +1843,7 @@ private fun parseHexColor(hex: String): Color {
 }
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPoiIcon(center: Offset, type: String, scale: Float) {
-    val s = 18.dp.toPx() * scale
+    val s = 15.dp.toPx() * scale
     val color = parseHexColor(ru.azimut.app.ui.components.poiTypeColorHex(type))
     val (paths, accents, circles) = poiGlyphPaths(type, center, s)
     fun paint(color: androidx.compose.ui.graphics.Color, width: Float) {
@@ -1854,7 +1854,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPoiIcon(center:
     }
     // Shadow, then a white rim, then the coloured glyph — no circular badge.
     paint(Color(0x50000000), 10.dp.toPx() * scale)
-    paint(Color.White, 7.dp.toPx() * scale)
+    paint(Color.White, 6.dp.toPx() * scale)
     paint(color, 1.8.dp.toPx() * scale)
     accents.forEach { drawPath(it, Color.White) }
     val circleColor = if (type == ru.azimut.app.core.model.PoiTypes.OTHER) color else Color.White
