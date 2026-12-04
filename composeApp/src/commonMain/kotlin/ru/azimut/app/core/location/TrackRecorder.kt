@@ -344,7 +344,8 @@ private fun TrackState.toTrack(continueId: String?): Track {
     val now = Clock.System.now().toEpochMilliseconds()
     // The default "Трек 776000" carries no information; at save time it becomes
     // "Трек dd.MM · длина". A user-chosen name is kept as is.
-    val defaultName = Regex("^Трек \\d{6}$").matches(name) || name.isBlank()
+    val trackWord = if (ru.azimut.app.ui.UiLanguage.en) "Track" else "Трек"
+    val defaultName = Regex("^(Трек|Track) \\d{6}$").matches(name) || name.isBlank()
     val resolvedName =
         if (defaultName) {
             val dt =
@@ -352,13 +353,10 @@ private fun TrackState.toTrack(continueId: String?): Track {
                     .fromEpochMilliseconds(if (startedAt > 0) startedAt else now)
                     .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
             val lenText =
-                if (distanceMeters >= 950) {
-                    "%.1f км".format(distanceMeters / 1000)
-                } else {
-                    "${distanceMeters.toInt()} м"
-                }
+                ru.azimut.app.core.model
+                    .formatDistance(distanceMeters.toDouble())
             // Minutes keep two same-day recordings apart (duplicate-name debt from v0.4).
-            "Трек ${dt.dayOfMonth.toString().padStart(2, '0')}.${dt.monthNumber.toString().padStart(2, '0')} " +
+            "$trackWord ${dt.dayOfMonth.toString().padStart(2, '0')}.${dt.monthNumber.toString().padStart(2, '0')} " +
                 "${dt.hour.toString().padStart(2, '0')}:${dt.minute.toString().padStart(2, '0')} · $lenText"
         } else {
             name
@@ -366,7 +364,7 @@ private fun TrackState.toTrack(continueId: String?): Track {
     return Track(
         // A continued recording overwrites the original journal file (same id).
         id = continueId ?: "track-$startedAt-$profile",
-        name = resolvedName.ifBlank { "Трек" },
+        name = resolvedName.ifBlank { trackWord },
         profile = profile,
         startedAt = if (startedAt > 0) startedAt else now,
         points = points,

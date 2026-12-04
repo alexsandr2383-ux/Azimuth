@@ -73,19 +73,13 @@ fun bearingDegrees(
 }
 
 fun formatDistance(meters: Double): String =
-    when {
-        meters < 1000 -> "${meters.toInt()} м"
-        else -> {
-            val km = meters / 1000.0
-            val rounded = (km * 10).toInt() / 10.0
-            "$rounded км"
-        }
-    }
+    ru.azimut.app.ui.UiLanguage
+        .distance(meters)
 
 fun formatSpeed(metersPerSecond: Float?): String {
     if (metersPerSecond == null || metersPerSecond < 0f) return "—"
     val kmh = metersPerSecond * 3.6f
-    return "${(kmh * 10).toInt() / 10.0} км/ч"
+    return "${(kmh * 10).toInt() / 10.0} ${ru.azimut.app.ui.UiLanguage.speedUnit}"
 }
 
 fun formatCoord(
@@ -193,7 +187,12 @@ fun parseCoordPair(text: String): Pair<Double, Double>? {
 }
 
 fun compassDirection(bearing: Double): String {
-    val dirs = listOf("С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ")
+    val dirs =
+        if (ru.azimut.app.ui.UiLanguage.en) {
+            listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+        } else {
+            listOf("С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ")
+        }
     val idx = (((bearing % 360) + 360) % 360 / 45.0).toInt() % 8
     return dirs[idx]
 }

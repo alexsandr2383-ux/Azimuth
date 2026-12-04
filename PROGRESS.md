@@ -426,3 +426,16 @@ uiautomator, черновики .py/.kt/.json, тестовые GPX, стары�
   («Вид на слияние р.Белая», «Киши»). Часть тайлов кэша подгружается заново.
 - Осталось прогнать на release: построение маршрута (BRouter), DEM-импорт, синк — keep-rules
   для них написаны, но в живом сценарии ещё не проверялись.
+
+### i18n форматтеров, jvmMain и Android-юнит-тесты (2026-12-04)
+
+- `UiLanguage` (commonMain, `ui/Lang.kt`): единицы и румбы больше не прибиты к русскому —
+  `formatDistance`, `formatSpeed`, `compassDirection`, подписи высот в графике и «дождь/rain»
+  в погоде читают язык; `App.kt` выставляет код из настроек. Имена записанных треков —
+  «Трек/Track» и длина через общий форматтер (`TrackRecorder.kt`).
+- Общий JVM-код вынесен в `jvmMain`: `Backup`, `ZipKml`, `ZipKmlWriter`, `SegmentDownloader`,
+  `PlatformText` (были байт-в-байт копиями) и тело `RouteEngine` (`RouteEngineJvm`); actual'ы
+  Android/desktop теперь по ~10 строк (только открытие профилей BRouter).
+- Появился `src/androidUnitTest` (`:composeApp:testDebugUnitTest`): 2 теста на форматтеры и
+  фильтр подписей; в CI добавлен шаг Android-юнит-тестов.
+- Проверки: ktlint, detekt, desktopTest (183), testDebugUnitTest (2) — зелёные.

@@ -98,13 +98,13 @@ fun ElevationChart(
             }
         }
         Text(
-            "${max.toInt()} м",
+            "${max.toInt()} ${ru.azimut.app.ui.UiLanguage.metersShort}",
             style = MaterialTheme.typography.labelSmall,
             color = gridColor,
             modifier = Modifier.align(Alignment.TopStart),
         )
         Text(
-            "${min.toInt()} м",
+            "${min.toInt()} ${ru.azimut.app.ui.UiLanguage.metersShort}",
             style = MaterialTheme.typography.labelSmall,
             color = gridColor,
             modifier = Modifier.align(Alignment.BottomStart),

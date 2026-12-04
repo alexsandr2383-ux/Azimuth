@@ -65,7 +65,13 @@ kotlin {
                 implementation(libs.kotlinx.datetime)
             }
         }
+        // Both targets are JVM: actual implementations that only use java.* live here once instead
+        // of two byte-identical copies (Backup, ZipKml, ZipKmlWriter, SegmentDownloader, PlatformText).
+        val jvmMain by creating {
+            dependsOn(commonMain)
+        }
         val androidMain by getting {
+            dependsOn(jvmMain)
             dependencies {
                 implementation(libs.androidx.activity.compose)
                 implementation(libs.androidx.core.ktx)
@@ -75,12 +81,20 @@ kotlin {
             }
         }
         val desktopMain by getting {
+            dependsOn(jvmMain)
             dependencies {
                 implementation(compose.desktop.currentOs)
                 implementation(libs.kotlinx.coroutines.swing)
                 implementation(libs.sqlite.jdbc)
                 implementation(libs.jserialcomm)
                 implementation(files(brouterJar))
+            }
+        }
+        // JVM unit tests for Android-specific code paths; the shared logic is tested on desktop.
+        val androidUnitTest by getting {
+            dependencies {
+                implementation(kotlin("test"))
+                implementation("junit:junit:4.13.2")
             }
         }
         val desktopTest by getting {

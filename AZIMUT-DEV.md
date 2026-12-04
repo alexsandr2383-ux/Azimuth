@@ -13,6 +13,7 @@
 .\gradlew.bat createDistributable                               # Desktop: composeApp\build\compose\binaries\main\app\Azimuth\Azimuth.exe
 .\gradlew.bat packageExe packageMsi                             # установщики (WiX Gradle скачивает сам)
 .\gradlew.bat desktopTest                                       # unit-тесты (183, включая Compose UI-тесты диалогов)
+.\gradlew.bat testDebugUnitTest                                  # Android-юнит-тесты (JVM)
 .\gradlew.bat ktlintCheck detekt                                 # стиль и статический анализ
 .\gradlew.bat bundleRelease                                      # AAB (R8 + shrink, keep-rules в composeApp/proguard-rules.pro)
 ```
@@ -82,6 +83,8 @@ powershell: Word COM → SaveAs(..., 17)   # xelatex/pandoc-pdf на машин�
 | `ui/screens/ToolsScreen.kt` | Windows-экран «Инструменты»: пакетный импорт папки, экспорт точек/треков, конвертация карт, POI из `.obf` |
 | `ui/map/PlatformMap.*.kt` | маркеры: `poiGlyphPaths`(desktop)/`poiGlyph`(Android) рисуют глифы кодом; тайник — отдельная эмблема geocaching.su (`drawGeocacheEmblem`), единственное исключение из одноцветного стиля |
 | `ui/components/Share.kt` | системный шэринг (Android ACTION_SEND / desktop clipboard) |
+
+**Source sets:** commonMain → jvmMain (общий JVM-код) → androidMain/desktopMain. Всё, что использует только java.* (Backup, ZipKml, ZipKmlWriter, SegmentDownloader, PlatformText, тело RouteEngine в RouteEngineJvm), живёт в jvmMain один раз — не копировать в оба actual'а. Android-юнит-тесты — src/androidUnitTest (:composeApp:testDebugUnitTest).
 
 **Правила, которые нельзя ломать:**
 - тр() на каждый пользовательский текст (ru/en); строки, используемые в onClick/launch-колбэках, **хоистить** наверх composable (tr — @Composable).

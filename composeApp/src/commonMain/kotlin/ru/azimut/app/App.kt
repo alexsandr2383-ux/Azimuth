@@ -672,6 +672,8 @@ fun App() {
         }
         if (maps > 0) UserMaps.refresh()
         if (done.isNotEmpty()) dataVersion++
+        // Formatters in core (distances, bearings, speeds) read the language from here.
+        ru.azimut.app.ui.UiLanguage.code = settings.language
         val en = settings.language == "en"
         val summary =
             if (done.isNotEmpty()) {
