@@ -94,6 +94,8 @@ fun App() {
     var screen by remember { mutableStateOf(Screen.Map) }
     val backStack = remember { mutableStateListOf<Screen>() }
     val showMapRequest by AppCommands.showMap.collectAsState()
+    // A file shared into the app bumps this counter and re-runs the import scan.
+    val rescanRequest by AppCommands.rescan.collectAsState()
     LaunchedEffect(showMapRequest) {
         if (showMapRequest > 0) {
             backStack.clear()
@@ -346,7 +348,7 @@ fun App() {
     // Files dropped into NavData/import/ and (optionally) anywhere on the phone are
     // picked up once, without blocking the first frame. Keyed by the scan settings:
     // the first pass runs on defaults before settings.json finishes loading.
-    LaunchedEffect(settings.autoScan, settings.phoneScan) {
+    LaunchedEffect(settings.autoScan, settings.phoneScan, rescanRequest) {
         if (!settings.autoScan) return@LaunchedEffect
         suspend fun readText(item: ScanItem): String? = withContext(Dispatchers.Default) {
             if (item.navKey != null) AutoScan.readText(item.navKey)
@@ -469,7 +471,7 @@ fun App() {
                     // OziExplorer: windows-1251 text, so parse from bytes, not the UTF-8 text.
                     val bytes = readBytes(file)
                     val parsed = bytes?.let {
-                        withContext(Dispatchers.Default) { ru.azimut.app.core.import.WptReader.parse(it) }
+                        withContext(Dispatchers.Default) { ru.azimut.app.core.import.WptReader.parse(it, file.name) }
                     }
                     if (parsed.isNullOrEmpty()) {
                         failed += file.name

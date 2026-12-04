@@ -14,7 +14,7 @@ object WptReader {
 
     private const val NO_ALTITUDE = -777.0
 
-    fun parse(bytes: ByteArray): List<Waypoint> {
+    fun parse(bytes: ByteArray, source: String = ""): List<Waypoint> {
         val text = PlatformText.decodeCp1251(bytes)
         val now = System.currentTimeMillis()
         val result = mutableListOf<Waypoint>()
@@ -37,7 +37,7 @@ object WptReader {
             result.add(
                 Waypoint(
                     // Stable id: re-importing the same file must not duplicate points.
-                    id = "wpt-$lat-$lon-$index",
+                    id = "wpt-${source.hashCode().toUInt().toString(16)}-$lat-$lon-$index",
                     name = name,
                     description = description,
                     lat = lat,

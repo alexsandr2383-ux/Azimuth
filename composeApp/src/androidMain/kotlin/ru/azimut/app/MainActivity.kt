@@ -90,41 +90,48 @@ class MainActivity : ComponentActivity() {
         }
         if (uri != null && importShared(uri, intent?.type)) {
             setIntent(Intent(Intent.ACTION_MAIN))
-            runCatching { recreate() }
+            // No recreate(): the app asks the scan to run again, so an open screen or
+            // active track following is not torn down by a shared file.
+            AppCommands.requestRescan()
         }
     }
 
     /** Copies a shared/opened file into NavData/import; true when something was written. */
-    private fun importShared(uri: android.net.Uri, mime: String?): Boolean = runCatching {
-        val dir = java.io.File(getExternalFilesDir(null), "NavData/import").apply { mkdirs() }
-        val target = uniqueTarget(dir, displayName(uri, mime))
-        // Copy through a temp file: an interrupted share must not leave a half-written
-        // file that the scanner would later try to import forever.
-        val tmp = java.io.File(dir, ".incoming-${System.currentTimeMillis()}")
-        val limit = 64L * 1024 * 1024
-        var copied = 0L
-        val input = contentResolver.openInputStream(uri) ?: return false
-        input.use { inp ->
-            tmp.outputStream().use { out ->
-                val buffer = ByteArray(64 * 1024)
-                while (true) {
-                    val read = inp.read(buffer)
-                    if (read < 0) break
-                    copied += read
-                    if (copied > limit) {
-                        tmp.delete()
-                        return false
+    private fun importShared(uri: android.net.Uri, mime: String?): Boolean {
+        return try {
+            val dir = java.io.File(getExternalFilesDir(null), "NavData/import").apply { mkdirs() }
+            val name = displayName(uri, mime)
+            val target = uniqueTarget(dir, name)
+            val tmp = java.io.File(dir, ".incoming-${System.currentTimeMillis()}")
+            val limit = 64L * 1024 * 1024
+            var copied = 0L
+            contentResolver.openInputStream(uri)?.use { input ->
+                tmp.outputStream().use { out ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        copied += read
+                        if (copied > limit) break
+                        out.write(buffer, 0, read)
                     }
-                    out.write(buffer, 0, read)
                 }
+            } ?: return false
+            if (copied > limit) {
+                tmp.delete()
+                return false
             }
+            if (!tmp.renameTo(target)) {
+                tmp.copyTo(target, overwrite = true)
+                tmp.delete()
+            }
+            android.util.Log.i("AzimutShare", "shared file saved as ${target.name} (${target.length()} B, mime=$mime)")
+            target.length() > 0
+        } catch (e: Exception) {
+            android.util.Log.e("AzimutShare", "cannot copy shared file: ${e.javaClass.simpleName}: ${e.message}")
+            false
         }
-        if (!tmp.renameTo(target)) {
-            tmp.copyTo(target, overwrite = true)
-            tmp.delete()
-        }
-        target.length() > 0
-    }.getOrDefault(false)
+    }
 
     /** Provider display name (lastPathSegment is often just a numeric id). */
     private fun displayName(uri: android.net.Uri, mime: String?): String {

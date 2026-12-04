@@ -9,8 +9,15 @@ object AppCommands {
     val showMap = MutableStateFlow(0L)
     val locate = MutableStateFlow(0L)
 
+    /** Bumped when a shared file landed in NavData/import and the scan must run again. */
+    val rescan = MutableStateFlow(0L)
+
     fun requestWhereAmI() {
         showMap.value += 1
         locate.value += 1
+    }
+
+    fun requestRescan() {
+        rescan.value += 1
     }
 }

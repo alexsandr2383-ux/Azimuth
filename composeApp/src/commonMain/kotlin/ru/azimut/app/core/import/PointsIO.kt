@@ -113,7 +113,7 @@ object PointsIO {
     fun import(fileName: String, content: String, bytes: ByteArray?): List<Waypoint> {
         // OziExplorer .wpt is windows-1251, so it must be decoded from bytes, not text.
         if (fileName.lowercase().substringAfterLast('.').substringAfterLast('/') == "wpt") {
-            return WptReader.parse(bytes ?: content.toByteArray(Charsets.UTF_8))
+            return WptReader.parse(bytes ?: content.toByteArray(Charsets.UTF_8), fileName)
         }
         // OsmAnd profile export: points live in favorites.gpx inside the archive.
         if (fileName.lowercase().substringAfterLast('.').substringAfterLast('/') == "osf") {

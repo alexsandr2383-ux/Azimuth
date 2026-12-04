@@ -1604,9 +1604,12 @@ fun MapScreen(
                     pointCount = recorder.points.size,
                     poisShown = settings.showPois,
                     onTogglePois = { onSettingsChange(settings.copy(showPois = !settings.showPois)) },
-                    tracksShown = backgroundTracks.isNotEmpty(),
+                    // A track followed from the journal also counts as "tracks shown":
+                    // without it the menu claimed "hidden" and the tap turned everything on.
+                    tracksShown = backgroundTracks.isNotEmpty() || shownTrack != null,
                     onToggleTracks = {
-                        if (backgroundTracks.isEmpty()) onShowAllTracks() else onHideAllTracks()
+                        if (backgroundTracks.isEmpty() && shownTrack == null) onShowAllTracks()
+                        else onHideAllTracks()
                     },
                 )
             }
