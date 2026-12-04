@@ -361,3 +361,12 @@ uiautomator, черновики .py/.kt/.json, тестовые GPX, стары�
 - Заодно приведены имена файлов к объявлениям: `SegmentDownload(.android/.desktop).kt` →
   `SegmentDownloader…`, `FuelRange.kt` → `FuelRangeResult.kt`, `Nmea.kt` → `NmeaParser.kt`;
   `_altitude` → `altitudeFlow` в обоих барометрах (правило backing-property-naming).
+
+### Разбор MapScreen: диалоги (2026-12-04)
+
+- Новый файл `ui/screens/MapScreenDialogs.kt`: `RenameTrackDialog`, `PoiTypesDialog`,
+  `TrailWarningDialog`, `ExitHereDialog` — перенесены без изменения разметки, состояние остаётся
+  в `MapScreen`, наружу передаются значения и колбэки. `ExitHereDialog` принимает готовые цели
+  (`Triple<название, точка, текст дистанции>`) — расчёт расстояния остался в экране.
+- `MapScreen.kt`: 2335 → 2223 строки. Проверка: `ktlintCheck`, `detekt`, `desktopTest` (177),
+  Android и desktop компилируются, приложение запускается.

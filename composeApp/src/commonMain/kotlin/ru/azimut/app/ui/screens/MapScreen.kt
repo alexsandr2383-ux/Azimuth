@@ -38,13 +38,11 @@ import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.SatelliteAlt
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,7 +68,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -122,7 +119,6 @@ import ru.azimut.app.core.routing.RouteResult
 import ru.azimut.app.core.routing.SegmentDownloader
 import ru.azimut.app.ui.components.HoverTooltip
 import ru.azimut.app.ui.components.PlatformBackHandler
-import ru.azimut.app.ui.components.poiTypeLabel
 import ru.azimut.app.ui.map.MapCamera
 import ru.azimut.app.ui.map.PlatformMap
 import ru.azimut.app.ui.tr
@@ -1311,29 +1307,11 @@ fun MapScreen(
             )
 
             renamingTrack?.let { track ->
-                AlertDialog(
-                    onDismissRequest = { renamingTrack = null },
-                    title = { Text(tr("Переименовать трек", "Rename track")) },
-                    text = {
-                        OutlinedTextField(
-                            value = renameTrackText,
-                            onValueChange = { renameTrackText = it },
-                            singleLine = true,
-                            label = { Text(tr("Название", "Name")) },
-                        )
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                val name = renameTrackText.trim()
-                                if (name.isNotEmpty()) onRenameTrack(track, name)
-                                renamingTrack = null
-                            },
-                        ) { Text(tr("Сохранить", "Save")) }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { renamingTrack = null }) { Text(tr("Отмена", "Cancel")) }
-                    },
+                RenameTrackDialog(
+                    text = renameTrackText,
+                    onTextChange = { renameTrackText = it },
+                    onSave = { name -> onRenameTrack(track, name) },
+                    onDismiss = { renamingTrack = null },
                 )
             }
 
@@ -1635,71 +1613,6 @@ fun MapScreen(
                 ) {
                     routeDialogOpen = true
                     secondaryMenu = null
-                }
-
-                if (showPoiTypes) {
-                    AlertDialog(
-                        onDismissRequest = { showPoiTypes = false },
-                        title = { Text(tr("Типы POI", "POI types")) },
-                        text = {
-                            Column(
-                                modifier =
-                                    Modifier
-                                        .heightIn(max = 420.dp)
-                                        .verticalScroll(rememberScrollState()),
-                            ) {
-                                PoiTypes.ALL.forEach { type ->
-                                    val checked = type in settings.poiTypes
-                                    Row(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .clickable {
-                                                    val next =
-                                                        if (checked) {
-                                                            settings.poiTypes - type
-                                                        } else {
-                                                            settings.poiTypes + type
-                                                        }
-                                                    onSettingsChange(settings.copy(poiTypes = next))
-                                                }.padding(vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Checkbox(checked = checked, onCheckedChange = null)
-                                        Text(
-                                            poiTypeLabel(type),
-                                            modifier = Modifier.weight(1f),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                        )
-                                        Text(
-                                            (poiTypeCounts[type] ?: 0).toString(),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-                        },
-                        confirmButton = {
-                            TextButton(onClick = { showPoiTypes = false }) {
-                                Text(tr("Готово", "Done"))
-                            }
-                        },
-                        dismissButton = {
-                            Row {
-                                TextButton(
-                                    onClick = {
-                                        onSettingsChange(settings.copy(poiTypes = PoiTypes.defaults))
-                                    },
-                                ) { Text(tr("Все", "All")) }
-                                TextButton(
-                                    onClick = {
-                                        onSettingsChange(settings.copy(poiTypes = emptySet()))
-                                    },
-                                ) { Text(tr("Ничего", "None")) }
-                            }
-                        },
-                    )
                 }
 
                 MapControl(
@@ -2248,88 +2161,57 @@ fun MapScreen(
         )
     }
 
-    trailWarning?.let { result ->
-        AlertDialog(
-            onDismissRequest = { trailWarning = null },
-            title = { Text(tr("На маршруте есть тропы", "The route uses trails")) },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    routeWarnings(result).forEach { Text("⚠ $it") }
-                    Text(
-                        tr(
-                            "Участки-тропы показаны оранжевым пунктиром. Это не дорога: возможны " +
-                                "узкие и сложные места, а также запрет проезда на мототехнике.",
-                            "Trail sections are drawn as an orange dashed line. They are not roads: " +
-                                "expect narrow, technical spots and possible bans on motor vehicles.",
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
+    if (showPoiTypes) {
+        PoiTypesDialog(
+            selected = settings.poiTypes,
+            counts = poiTypeCounts,
+            onToggle = { type ->
+                val next =
+                    if (type in settings.poiTypes) {
+                        settings.poiTypes - type
+                    } else {
+                        settings.poiTypes + type
+                    }
+                onSettingsChange(settings.copy(poiTypes = next))
             },
-            confirmButton = { TextButton(onClick = { trailWarning = null }) { Text(tr("Понятно", "Got it")) } },
+            onAll = { onSettingsChange(settings.copy(poiTypes = PoiTypes.defaults)) },
+            onNone = { onSettingsChange(settings.copy(poiTypes = emptySet())) },
+            onDismiss = { showPoiTypes = false },
         )
     }
 
+    trailWarning?.let { result ->
+        TrailWarningDialog(result = result, onDismiss = { trailWarning = null })
+    }
+
     if (showExit) {
+        fun distanceText(point: GeoPoint): String? = currentGeo?.let { distanceMeters(it, point) }?.let { formatDistance(it) }
         val targets =
             buildList {
-                settings.basePoint?.let { add(tr("База", "Base") to it) }
-                settings.rallyPoint?.let { add(tr("Точка сбора", "Rally point") to it) }
+                settings.basePoint?.let { point ->
+                    add(Triple(tr("База", "Base"), point, distanceText(point)))
+                }
+                settings.rallyPoint?.let { point ->
+                    add(Triple(tr("Точка сбора", "Rally point"), point, distanceText(point)))
+                }
                 recorder.points.lastOrNull()?.let {
-                    add(tr("Последняя точка трека", "Last track point") to GeoPoint(it.lat, it.lon))
+                    val point = GeoPoint(it.lat, it.lon)
+                    add(Triple(tr("Последняя точка трека", "Last track point"), point, distanceText(point)))
                 }
             }
-        AlertDialog(
-            onDismissRequest = { showExit = false },
-            title = { Text(tr("Выйти отсюда", "Get me out")) },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        tr(
-                            "Куда строим безопасный маршрут? Будет построен офлайн-маршрут по данным BRouter.",
-                            "Where should we route to? An offline BRouter route will be built.",
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    if (targets.isEmpty()) {
-                        Text(tr("Нет сохранённых целей.", "No saved targets."))
-                    }
-                    targets.forEach { (title, target) ->
-                        val distance = currentGeo?.let { distanceMeters(it, target) }
-                        TextButton(
-                            onClick = {
-                                val from = currentGeo
-                                if (from == null) {
-                                    message = noFixMessage
-                                } else {
-                                    routeFrom = from
-                                    routeTo = target
-                                    buildRoute(from, target)
-                                }
-                                showExit = false
-                            },
-                        ) {
-                            Text(
-                                buildString {
-                                    append(title)
-                                    if (distance != null) append(" · " + formatDistance(distance))
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                textAlign = TextAlign.Start,
-                            )
-                        }
-                    }
+        ExitHereDialog(
+            targets = targets,
+            onPick = { target ->
+                val from = currentGeo
+                if (from == null) {
+                    message = noFixMessage
+                } else {
+                    routeFrom = from
+                    routeTo = target
+                    buildRoute(from, target)
                 }
             },
-            confirmButton = {
-                TextButton(onClick = { showExit = false }) { Text(tr("Отмена", "Cancel")) }
-            },
+            onDismiss = { showExit = false },
         )
     }
 }
