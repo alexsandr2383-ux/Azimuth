@@ -10,9 +10,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import kotlin.math.min
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -123,6 +133,13 @@ actual fun PlatformMap(
     var styleVersion by remember { mutableIntStateOf(0) }
     var appliedStyleKey by remember { mutableStateOf(styleKey(mapLayer, mapStyle)) }
     var centered by remember { mutableStateOf(false) }
+    // Bumped when the camera settles: the Compose label overlay re-projects on that change.
+    var cameraTick by remember { mutableIntStateOf(0) }
+    val poiLabelPaint = remember {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.rgb(16, 32, 39)
+        }
+    }
 
     DisposableEffect(Unit) {
         mapView.onStart()
@@ -134,63 +151,110 @@ actual fun PlatformMap(
         }
     }
 
-    AndroidView(
-        factory = { mapView },
-        modifier = modifier,
-        update = { view ->
-            if (map == null) {
-                view.getMapAsync { mapLibreMap ->
-                    map = mapLibreMap
-                    // Restore the last saved viewport before the first frame; skip the
-                    // "jump to first fix" behaviour when a saved position exists.
-                    val restored = initialCamera
-                    if (restored != null) {
-                        mapLibreMap.moveCamera(
-                            CameraUpdateFactory.newLatLngZoom(
-                                LatLng(restored.lat, restored.lon),
-                                restored.zoom,
+    Box(modifier) {
+        AndroidView(
+            factory = { mapView },
+            modifier = Modifier.fillMaxSize(),
+            update = { view ->
+                if (map == null) {
+                    view.getMapAsync { mapLibreMap ->
+                        map = mapLibreMap
+                        // Restore the last saved viewport before the first frame; skip the
+                        // "jump to first fix" behaviour when a saved position exists.
+                        val restored = initialCamera
+                        if (restored != null) {
+                            mapLibreMap.moveCamera(
+                                CameraUpdateFactory.newLatLngZoom(
+                                    LatLng(restored.lat, restored.lon),
+                                    restored.zoom,
+                                )
                             )
-                        )
-                        centered = true
-                    }
-                    // The app has its own orientation control in the right-side button stack;
-                    // MapLibre's compass sat in the top-right corner and fought that control.
-                    mapLibreMap.uiSettings.isCompassEnabled = false
-                    mapLibreMap.uiSettings.isRotateGesturesEnabled = true
-                    mapLibreMap.addOnCameraIdleListener {
-                        onCameraBearingState(mapLibreMap.cameraPosition.bearing.toFloat())
-                        mapLibreMap.cameraPosition.target?.let { target ->
-                            onViewportChangeState(
-                                target.latitude,
-                                target.longitude,
-                                mapLibreMap.cameraPosition.zoom,
-                            )
+                            centered = true
                         }
+                        // The app has its own orientation control in the right-side button stack;
+                        // MapLibre's compass sat in the top-right corner and fought that control.
+                        mapLibreMap.uiSettings.isCompassEnabled = false
+                        mapLibreMap.uiSettings.isRotateGesturesEnabled = true
+                        mapLibreMap.addOnCameraIdleListener {
+                            cameraTick++
+                            onCameraBearingState(mapLibreMap.cameraPosition.bearing.toFloat())
+                            mapLibreMap.cameraPosition.target?.let { target ->
+                                onViewportChangeState(
+                                    target.latitude,
+                                    target.longitude,
+                                    mapLibreMap.cameraPosition.zoom,
+                                )
+                            }
+                        }
+                        mapLibreMap.addOnMapClickListener { latLng ->
+                            val screen = mapLibreMap.projection.toScreenLocation(latLng)
+                            val features = mapLibreMap.queryRenderedFeatures(screen, "waypoints-layer")
+                            val wpId = features.firstOrNull()?.getStringProperty("id")
+                            val wp = wpId?.let { id -> waypointsState.firstOrNull { it.id == id } }
+                            if (wp != null) onWaypointTapState(wp)
+                            else onTapState(GeoPoint(latLng.latitude, latLng.longitude))
+                            true
+                        }
+                        mapLibreMap.addOnMapLongClickListener { latLng ->
+                            // Screen position in px, so the context menu opens under the finger.
+                            val screen = mapLibreMap.projection.toScreenLocation(latLng)
+                            onSecondaryTapState(
+                                GeoPoint(latLng.latitude, latLng.longitude),
+                                Offset(screen.x, screen.y),
+                            )
+                            true
+                        }
+                        appliedStyleKey = styleKey(layerState, styleState)
+                        applyMapStyle(mapLibreMap, layerState, styleState) { styleVersion++ }
                     }
-                    mapLibreMap.addOnMapClickListener { latLng ->
-                        val screen = mapLibreMap.projection.toScreenLocation(latLng)
-                        val features = mapLibreMap.queryRenderedFeatures(screen, "waypoints-layer")
-                        val wpId = features.firstOrNull()?.getStringProperty("id")
-                        val wp = wpId?.let { id -> waypointsState.firstOrNull { it.id == id } }
-                        if (wp != null) onWaypointTapState(wp)
-                        else onTapState(GeoPoint(latLng.latitude, latLng.longitude))
-                        true
-                    }
-                    mapLibreMap.addOnMapLongClickListener { latLng ->
-                        // Screen position in px, so the context menu opens under the finger.
-                        val screen = mapLibreMap.projection.toScreenLocation(latLng)
-                        onSecondaryTapState(
-                            GeoPoint(latLng.latitude, latLng.longitude),
-                            Offset(screen.x, screen.y),
-                        )
-                        true
-                    }
-                    appliedStyleKey = styleKey(layerState, styleState)
-                    applyMapStyle(mapLibreMap, layerState, styleState) { styleVersion++ }
                 }
+            },
+        )
+
+    // Point names above the map. MapLibre 0.0.3 cannot render a text layer reliably, so labels
+    // are drawn in Compose and re-projected whenever the camera settles.
+    if (showPois) {
+        Canvas(Modifier.fillMaxSize()) {
+            cameraTick
+            val mapLibre = map ?: return@Canvas
+            if (mapLibre.cameraPosition.zoom < 14.0) return@Canvas
+            val projection = mapLibre.projection
+            val textSize = 11.sp.toPx()
+            if (poiLabelPaint.textSize != textSize) poiLabelPaint.textSize = textSize
+            var labelled = 0
+            val taken = mutableListOf<androidx.compose.ui.geometry.Rect>()
+            for (waypoint in waypoints) {
+                if (labelled >= 120) break
+                val text = poiLabelText(waypoint.name) ?: continue
+                val screen = projection.toScreenLocation(LatLng(waypoint.lat, waypoint.lon))
+                if (screen.x < 0f || screen.y < 0f ||
+                    screen.x > size.width || screen.y > size.height
+                ) {
+                    continue
+                }
+                val w = poiLabelPaint.measureText(text)
+                val left = screen.x - w / 2f
+                val baseline = screen.y + 12.dp.toPx() + textSize
+                val rect = androidx.compose.ui.geometry.Rect(
+                    left - 3.dp.toPx(),
+                    baseline - textSize - 2.dp.toPx(),
+                    left + w + 3.dp.toPx(),
+                    baseline + 2.dp.toPx(),
+                )
+                if (taken.any { it.overlaps(rect) }) continue
+                taken += rect
+                drawRoundRect(
+                    color = Color(0xE6FFFFFF),
+                    topLeft = Offset(left - 3.dp.toPx(), baseline - textSize - 2.dp.toPx()),
+                    size = Size(w + 6.dp.toPx(), textSize + 4.dp.toPx()),
+                    cornerRadius = CornerRadius(3.dp.toPx()),
+                )
+                drawIntoCanvas { canvas -> canvas.nativeCanvas.drawText(text, left, baseline, poiLabelPaint) }
+                labelled++
             }
-        },
-    )
+        }
+    }
+    }
 
     LaunchedEffect(mapLayer, mapStyle) {
         val key = styleKey(mapLayer, mapStyle)

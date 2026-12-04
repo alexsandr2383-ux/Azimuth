@@ -234,6 +234,9 @@ actual fun PlatformMap(
     val zoomOutTooltip = tr("Отдалить", "Zoom out")
     val trailLabel = tr("ТРОПА", "TRAIL")
     val textMeasurer = rememberTextMeasurer()
+    // Point labels at street-level zooms: measured per name once, because measuring inside
+    // DrawScope would run for every label on every frame.
+    val poiLabelCache = remember { HashMap<String, androidx.compose.ui.text.TextLayoutResult>() }
     // Measured once per label: measuring inside DrawScope runs every frame.
     val trailLabelLayout = remember(trailLabel) {
         textMeasurer.measure(trailLabel, TextStyle(color = Color.White, fontSize = 10.sp))
@@ -926,6 +929,43 @@ actual fun PlatformMap(
                     val plain = waypoint.poiType == ru.azimut.app.core.model.PoiTypes.OTHER ||
                         waypoint.poiType !in ru.azimut.app.core.model.PoiTypes.ALL
                     drawPoiIcon(center, waypoint.poiType, if (plain) iconScale * 0.6f else iconScale)
+                }
+            }
+
+            // Names under the markers. Without them a street-level map of a cache or a spring
+            // is a wall of identical glyphs; the cap keeps dense POI areas readable.
+            if (showPois && state.zoom >= 14.0) {
+                if (poiLabelCache.size > 600) poiLabelCache.clear()
+                var labelled = 0
+                val taken = mutableListOf<androidx.compose.ui.geometry.Rect>()
+                for (waypoint in waypoints) {
+                    if (labelled >= 120) break
+                    val text = poiLabelText(waypoint.name) ?: continue
+                    val p = project(waypoint.lat, waypoint.lon)
+                    if (p.x < 0f || p.y < 0f || p.x > size.width || p.y > size.height) continue
+                    val layout = poiLabelCache.getOrPut(text) {
+                        textMeasurer.measure(text, TextStyle(color = Color(0xFF102027), fontSize = 10.sp))
+                    }
+                    val w = layout.size.width.toFloat()
+                    val h = layout.size.height.toFloat()
+                    val left = p.x - w / 2f
+                    val top = p.y + 12.dp.toPx()
+                    val rect = androidx.compose.ui.geometry.Rect(
+                        left - 3.dp.toPx(),
+                        top - 1.dp.toPx(),
+                        left + w + 3.dp.toPx(),
+                        top + h + 1.dp.toPx(),
+                    )
+                    if (taken.any { it.overlaps(rect) }) continue
+                    taken += rect
+                    drawRoundRect(
+                        color = Color(0xE6FFFFFF),
+                        topLeft = Offset(left - 3.dp.toPx(), top - 1.dp.toPx()),
+                        size = Size(w + 6.dp.toPx(), h + 2.dp.toPx()),
+                        cornerRadius = CornerRadius(3.dp.toPx()),
+                    )
+                    drawText(layout, topLeft = Offset(left, top))
+                    labelled++
                 }
             }
 

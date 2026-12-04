@@ -92,3 +92,19 @@ expect fun PlatformMap(
 
 /** A map viewport: centre point and zoom level. */
 data class MapCamera(val lat: Double, val lon: Double, val zoom: Double)
+
+private val TAG_LIKE = Regex("^[a-z_]+[:=][a-z0-9_]+$")
+
+/**
+ * Label for a point on the map, or null when its name is not worth drawing: imported POIs often
+ * carry the raw OSM tag ("natural=spring") or a synthetic "node/123" name instead of a place name.
+ */
+fun poiLabelText(name: String, maxChars: Int = 28): String? {
+    val text = name.trim()
+    if (text.length < 2) return null
+    if ('=' in text || TAG_LIKE.matches(text)) return null
+    if (text.startsWith("node/") || text.startsWith("way/")) return null
+    return if (text.length > maxChars) text.take(maxChars - 1).trimEnd() + "…" else text
+}
+
+

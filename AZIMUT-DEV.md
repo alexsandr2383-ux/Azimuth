@@ -1,4 +1,4 @@
-﻿# Азимут / Azimuth — документация разработчика (v0.6.0)
+﻿# Азимут / Azimuth — документация разработчика (v0.6.1)
 
 Всё, что нужно для продолжения работы. Пользовательская инструкция — `INSTRUKCIYA.md` (обновляется вместе с кодом).
 
@@ -93,9 +93,10 @@ powershell: Word COM → SaveAs(..., 17)   # xelatex/pandoc-pdf на машин�
 - NavData: `maps/ tracks/ dem/ photos/ voice/ backups/ import/ protected/ export/ xyz/ routing/segments4 profiles2`.
 - Автоимпорт из `import/` на старте (gpx kml kmz tcx geojson json mbtiles sqlitedb gpkg hgt tif tiff), исключение `autoscan.json`.
 - Источники: Copernicus GLO-30/90 (S3, без токена), Overpass API (overpass-api.de), Open-Meteo (текущая + 24 ч + 3 дня), Nominatim (поиск по названию). Никаких выдуманных URL.
-- Версия 0.6.0: см. «Версионирование» и `AppInfo.kt`. Desktop `packageVersion` синхронизирован с `AppInfo`.
+- Версия 0.6.1: см. «Версионирование» и `AppInfo.kt`. Desktop `packageVersion` синхронизирован с `AppInfo`.
 
-## Что нового в 0.5.6–0.6.0 (для разработчика)
+## Что нового в 0.5.6–0.6.1 (для разработчика)
+- Подписи точек: `poiLabelText` (commonMain, отсекает теги/`node/…`), desktop — `drawText` в общем Canvas, Android — Compose `Canvas` поверх `AndroidView` с пересчётом по `cameraTick` (camera idle). Коллизии — список занятых `Rect`.
 - Маркеры POI переписаны на рисованные кодом глифы без подложки (0.5.8–0.5.9): белый кант, тень, 12 типов; тайник — эмблема geocaching.su. Миграции настроек v3/v4 включают скрытые ранее типы (еда/АЗС/транспорт/магазин).
 - Экран «Инструменты» (Windows): пакетный импорт папки, экспорт GPX/CSV/GeoJSON/KML, массовый экспорт треков, `.mbtiles`/`.sqlitedb`/`.gpkg`, POI из `.obf` (`core/import/ObfReader.kt`, эталон — `tools/obf2gpx.py`).
 - Поиск по названию через Nominatim (`core/geocode/Geocoder.kt`), блок в шторке поиска.
@@ -120,3 +121,5 @@ powershell: Word COM → SaveAs(..., 17)   # xelatex/pandoc-pdf на машин�
 4. Тесты: синк/DEM/ретеншн/ДП/EXIF/TileDb-битые/трек-сравнение/топливо/автобэкап покрыты (`desktopTest`); осталась Compose UI-инфраструктура (uiTest + правила навигации). Android-юнит-тестов по-прежнему нет: общий код тестируется на JVM.
 5. **Форматы координат (ввод/импорт точек)** — сейчас только десятичные градусы (DD). Нужны автоопределение и/или выбор формата при импорте и ручном вводе (файлы организаторов/геокэшинг, сотни точек): DDM (N 55° 12.345'), DMS, варианты разделителей/колонок CSV и т.п.; уточнить по реальному файлу.
 6. **Подключение карт «как в AlpineQuest»** — уточнить сценарий (URL-шаблоны {s}/TMS {-y}/quadkey, WMS/WMTS, импорт каталогов/описаний провайдеров, пакетная загрузка области для пользовательских XYZ и др.); сейчас: XYZ {z}/{x}/{y} + растровый MBTiles (импорт .sqlitedb/.gpkg).
+
+
