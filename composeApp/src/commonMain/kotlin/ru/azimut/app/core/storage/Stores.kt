@@ -135,12 +135,17 @@ object PointsBackup {
         keep: Int = KEEP,
     ): List<String> = names.dropLast(keep.coerceAtLeast(0))
 
+    /** Snapshots are throttled: a point edit every second must not rewrite three copies of 3 MB. */
+    const val MIN_INTERVAL_MS = 10L * 60 * 1000
+
     fun capture(
         nextJson: String,
         nowMillis: Long = System.currentTimeMillis(),
     ) {
         val current = PlatformFiles.readText("points.json") ?: return
         if (current == nextJson) return
+        val lastSnapshotAt = list().lastOrNull()?.let { PlatformFiles.lastModified("$DIR/$it") } ?: 0L
+        if (lastSnapshotAt > 0 && nowMillis - lastSnapshotAt < MIN_INTERVAL_MS) return
         var stamp = nowMillis
         while (PlatformFiles.exists("$DIR/$PREFIX$stamp.json")) stamp++
         PlatformFiles.writeText("$DIR/$PREFIX$stamp.json", current)

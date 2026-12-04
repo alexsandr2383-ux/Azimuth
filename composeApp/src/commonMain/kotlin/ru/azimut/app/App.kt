@@ -423,6 +423,20 @@ fun App() {
         var maps = 0
         var zones = 0
         val done = mutableListOf<ScanItem>()
+        // Waypoints from every imported file are staged and written once at the end: saving the
+        // whole collection per file made a 500-file import quadratic and rewrote megabytes each time.
+        var pendingPoints: List<Waypoint>? = null
+
+        fun stageWaypoints(
+            incoming: List<Waypoint>,
+            source: String,
+            dedupe: Boolean,
+        ) {
+            val base = pendingPoints ?: points
+            val ids = incoming.map { it.id }.toSet()
+            val cleaned = incoming.map { w -> if (w.source.isBlank()) w.copy(source = source) else w }
+            pendingPoints = if (dedupe) base.filterNot { it.id in ids } + cleaned else base + cleaned
+        }
         val failed = mutableListOf<String>()
         for (file in items) {
             val lower = file.name.lowercase()
@@ -482,21 +496,11 @@ fun App() {
                                 }
                             tracks += savedTracks.size
                             importedTracks += savedTracks
-                            var saved = true
                             if (parsed.waypoints.isNotEmpty()) {
-                                val next =
-                                    withContext(Dispatchers.Default) {
-                                        val ids = parsed.waypoints.map { it.id }.toSet()
-                                        points.filterNot { it.id in ids } + parsed.waypoints.map { w -> if (w.source.isBlank()) w.copy(source = file.name) else w }
-                                    }
-                                if (savePoints(next)) {
-                                    points = next
-                                    waypoints += parsed.waypoints.size
-                                } else {
-                                    saved = false
-                                }
+                                stageWaypoints(parsed.waypoints, file.name, dedupe = true)
+                                waypoints += parsed.waypoints.size
                             }
-                            if (saved) done += file else failed += file.name
+                            done += file
                         }
                     }
                 }
@@ -530,17 +534,11 @@ fun App() {
                             }
                         tracks += savedTracks.size
                         importedTracks += savedTracks
-                        var saved = true
                         if (parsed.waypoints.isNotEmpty()) {
-                            val next = points + parsed.waypoints.map { w -> if (w.source.isBlank()) w.copy(source = file.name) else w }
-                            if (savePoints(next)) {
-                                points = next
-                                waypoints += parsed.waypoints.size
-                            } else {
-                                saved = false
-                            }
+                            stageWaypoints(parsed.waypoints, file.name, dedupe = false)
+                            waypoints += parsed.waypoints.size
                         }
-                        if (saved) done += file else failed += file.name
+                        done += file
                     }
                 }
                 lower.endsWith(".wpt") -> {
@@ -556,18 +554,9 @@ fun App() {
                     if (parsed.isNullOrEmpty()) {
                         failed += file.name
                     } else {
-                        val next =
-                            withContext(Dispatchers.Default) {
-                                val ids = parsed.map { it.id }.toSet()
-                                points.filterNot { it.id in ids } + parsed.map { w -> if (w.source.isBlank()) w.copy(source = file.name) else w }
-                            }
-                        if (savePoints(next)) {
-                            points = next
-                            waypoints += parsed.size
-                            done += file
-                        } else {
-                            failed += file.name
-                        }
+                        stageWaypoints(parsed, file.name, dedupe = true)
+                        waypoints += parsed.size
+                        done += file
                     }
                 }
                 lower.endsWith(".osf") -> {
@@ -595,15 +584,8 @@ fun App() {
                         tracks += savedTracks.size
                         importedTracks += savedTracks
                         if (parsed.waypoints.isNotEmpty()) {
-                            val next =
-                                withContext(Dispatchers.Default) {
-                                    val ids = parsed.waypoints.map { it.id }.toSet()
-                                    points.filterNot { it.id in ids } + parsed.waypoints.map { w -> if (w.source.isBlank()) w.copy(source = file.name) else w }
-                                }
-                            if (savePoints(next)) {
-                                points = next
-                                waypoints += parsed.waypoints.size
-                            }
+                            stageWaypoints(parsed.waypoints, file.name, dedupe = true)
+                            waypoints += parsed.waypoints.size
                         }
                         done += file
                     }
@@ -655,6 +637,13 @@ fun App() {
                     }
                 }
                 else -> failed += file.name
+            }
+        }
+        pendingPoints?.let { next ->
+            if (savePoints(next)) {
+                points = next
+            } else {
+                failed += "points.json"
             }
         }
         withContext(Dispatchers.Default) {

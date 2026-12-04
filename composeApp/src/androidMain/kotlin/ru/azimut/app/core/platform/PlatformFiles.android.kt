@@ -101,23 +101,43 @@ actual object PlatformFiles {
     private val SCAN_PREFS = "azimut_scan"
     private val SCAN_KEY = "trees"
 
+    /**
+     * Folders approved for scanning. Grants can be revoked from system settings or expire, so the
+     * stored list is intersected with the live persisted permissions — otherwise the UI would keep
+     * promising a scan that silently finds nothing.
+     */
     private fun scanTrees(): List<android.net.Uri> =
         runCatching {
+            val granted =
+                AndroidApp.context.contentResolver.persistedUriPermissions
+                    .filter { it.isReadPermission }
+                    .map { it.uri }
+                    .toSet()
             AndroidApp.context
                 .getSharedPreferences(SCAN_PREFS, android.content.Context.MODE_PRIVATE)
                 .getStringSet(SCAN_KEY, emptySet())
                 .orEmpty()
                 .mapNotNull { runCatching { android.net.Uri.parse(it) }.getOrNull() }
+                .filter { it in granted }
         }.getOrDefault(emptyList())
 
     /** Keeps the picked folder for later scans (called from the system folder picker). */
     fun addScanTree(uri: android.net.Uri) {
-        runCatching {
-            AndroidApp.context.contentResolver.takePersistableUriPermission(
-                uri,
-                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
-            )
-        }
+        val persisted =
+            runCatching {
+                AndroidApp.context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+                true
+            }.getOrElse {
+                ru.azimut.app.core.log.AppLog.warn(
+                    "SCAN",
+                    "folder grant is not persistable ($uri): ${it.javaClass.simpleName}",
+                )
+                false
+            }
+        if (!persisted) return
         val trees = scanTrees().map { it.toString() }.toMutableSet()
         trees += uri.toString()
         AndroidApp.context
@@ -259,13 +279,29 @@ actual object PlatformFiles {
         ScanFolderPicker.request()
     }
 
+    actual fun clearScanFolders() {
+        scanTrees().forEach { uri ->
+            runCatching {
+                AndroidApp.context.contentResolver.releasePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+        }
+        AndroidApp.context
+            .getSharedPreferences(SCAN_PREFS, android.content.Context.MODE_PRIVATE)
+            .edit()
+            .remove(SCAN_KEY)
+            .apply()
+    }
+
     /** Writes via a temp file + rename so a crash mid-write never leaves a truncated file. */
     private fun writeAtomically(
         file: File,
         bytes: ByteArray,
     ) {
         file.parentFile?.mkdirs()
-        val tmp = File(file.parentFile, file.name + ".tmp")
+        val tmp = File(file.parentFile, file.name + "." + System.nanoTime() + ".tmp")
         tmp.outputStream().use { out ->
             out.write(bytes)
             out.fd.sync()

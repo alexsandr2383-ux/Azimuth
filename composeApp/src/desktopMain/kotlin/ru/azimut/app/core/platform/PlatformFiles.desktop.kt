@@ -180,13 +180,15 @@ actual object PlatformFiles {
 
     actual fun pickScanFolder() = Unit
 
+    actual fun clearScanFolders() = Unit
+
     /** Writes via a temp file + rename so a crash mid-write never leaves a truncated file. */
     private fun writeAtomically(
         file: File,
         bytes: ByteArray,
     ) {
         file.parentFile?.mkdirs()
-        val tmp = File(file.parentFile, file.name + ".tmp")
+        val tmp = File(file.parentFile, file.name + "." + System.nanoTime() + ".tmp")
         tmp.outputStream().use { out ->
             out.write(bytes)
             out.fd.sync()

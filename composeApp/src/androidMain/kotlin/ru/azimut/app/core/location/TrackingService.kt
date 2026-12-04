@@ -158,6 +158,14 @@ class TrackingService :
                 Manifest.permission.ACCESS_FINE_LOCATION,
             ) != PackageManager.PERMISSION_GRANTED
         ) {
+            // No fine location: the recorder must not claim it is recording. Stop it (which saves
+            // whatever was captured) and log the reason instead of a bare stopSelf().
+            ru.azimut.app.core.log.AppLog
+                .warn("TRACKING", "fine location missing: stopping recording")
+            runCatching {
+                ru.azimut.app.core.location.TrackRecorder
+                    .stopAndSaveAsync()
+            }
             stopSelf()
             return
         }

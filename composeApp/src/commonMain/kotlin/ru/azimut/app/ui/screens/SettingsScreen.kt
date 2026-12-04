@@ -295,20 +295,24 @@ fun SettingsScreen(
             runCatching { SunTimes.forDate(today, lat, lon, timeZone) }.getOrNull()
         }
     // Terrain-corrected daylight when the user asked for it; falls back to nominal.
+    // Remembered: the horizon costs ~28 800 DEM samples and re-parsing a ~26 MB tile, and the
+    // screen recomposes on every GPS fix and every settings toggle.
     val terrainDaylight =
         if (settings.weatherRelief) {
             daylightCoords?.let { (lat, lon) ->
-                runCatching {
-                    ru.azimut.app.core.astro.TerrainSunTimes
-                        .forDate(
-                            today,
-                            lat,
-                            lon,
-                            timeZone,
-                            ru.azimut.app.core.dem
-                                .DemStore(),
-                        )
-                }.getOrNull()
+                remember(daylightCoords, today, timeZone) {
+                    runCatching {
+                        ru.azimut.app.core.astro.TerrainSunTimes
+                            .forDate(
+                                today,
+                                lat,
+                                lon,
+                                timeZone,
+                                ru.azimut.app.core.dem
+                                    .DemStore(),
+                            )
+                    }.getOrNull()
+                }
             }
         } else {
             null
@@ -402,13 +406,21 @@ fun SettingsScreen(
                     ),
                 )
                 if (settings.phoneScan) {
-                    TextButton(onClick = { PlatformFiles.pickScanFolder() }) {
-                        Text(
-                            tr(
-                                "Добавить папку для поиска (выбрано: ${PlatformFiles.scanFolderCount()})",
-                                "Add a folder to scan (picked: ${PlatformFiles.scanFolderCount()})",
-                            ),
-                        )
+                    val folderCount = PlatformFiles.scanFolderCount()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { PlatformFiles.pickScanFolder() }) {
+                            Text(
+                                tr(
+                                    "Добавить папку для поиска (выбрано: $folderCount)",
+                                    "Add a folder to scan (picked: $folderCount)",
+                                ),
+                            )
+                        }
+                        if (folderCount > 0) {
+                            TextButton(onClick = { PlatformFiles.clearScanFolders() }) {
+                                Text(tr("Убрать папки", "Remove folders"))
+                            }
+                        }
                     }
                 }
                 SwitchRow(

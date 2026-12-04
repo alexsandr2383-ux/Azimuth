@@ -135,6 +135,8 @@ actual fun PlatformMap(
     var centered by remember { mutableStateOf(false) }
     // Bumped when the camera settles: the Compose label overlay re-projects on that change.
     var cameraTick by remember { mutableIntStateOf(0) }
+    // Text widths are measured once per name: measureText() for 120 labels on every draw is visible.
+    val poiLabelWidths = remember { HashMap<String, Float>() }
     val poiLabelPaint =
         remember {
             android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -238,7 +240,7 @@ actual fun PlatformMap(
                     ) {
                         continue
                     }
-                    val w = poiLabelPaint.measureText(text)
+                    val w = poiLabelWidths.getOrPut(text) { poiLabelPaint.measureText(text) }
                     val left = screen.x - w / 2f
                     val baseline = screen.y + 12.dp.toPx() + textSize
                     val rect =

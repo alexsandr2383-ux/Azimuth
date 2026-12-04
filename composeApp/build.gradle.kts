@@ -138,9 +138,11 @@ android {
 
     buildTypes {
         getByName("release") {
-            // R8 is off on purpose: kotlinx.serialization, MapLibre, BRouter and sqlite-jdbc need
-            // keep-rules that must be verified on a device before shrinking is enabled.
-            isMinifyEnabled = false
+            // R8 + resource shrinking with keep rules in proguard-rules.pro. Verified by
+            // installing the signed release on the phone and opening the map/route screens.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (releaseStore != null) signingConfig = signingConfigs.getByName("release")
         }
     }

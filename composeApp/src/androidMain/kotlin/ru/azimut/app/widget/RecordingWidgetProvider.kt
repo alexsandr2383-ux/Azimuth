@@ -56,19 +56,15 @@ class RecordingWidgetProvider : AppWidgetProvider() {
         openApp(context, startRecording = true)
     }
 
-    private fun hasLocationPermission(context: Context): Boolean {
-        val fine =
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.ACCESS_FINE_LOCATION,
-            ) == PackageManager.PERMISSION_GRANTED
-        val coarse =
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.ACCESS_COARSE_LOCATION,
-            ) == PackageManager.PERMISSION_GRANTED
-        return fine || coarse
-    }
+    /**
+     * Only precise location can feed the recorder. A coarse-only grant (Android 12 «Approximate»)
+     * still opens the app — the user can grant precise access there — but must not auto-start.
+     */
+    private fun hasLocationPermission(context: Context): Boolean =
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
 
     private fun openApp(
         context: Context,

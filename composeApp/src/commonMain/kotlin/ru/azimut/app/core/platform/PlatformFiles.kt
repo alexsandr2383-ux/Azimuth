@@ -73,6 +73,9 @@ expect object PlatformFiles {
 
     /** Opens the system folder picker and remembers the chosen folder (desktop: no-op). */
     fun pickScanFolder()
+
+    /** Forgets every folder approved for scanning and releases the system grants. */
+    fun clearScanFolders()
 }
 
 expect object PlatformInfo {

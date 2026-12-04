@@ -45,6 +45,21 @@ interface RemoteStorage {
 object SyncEngine {
     const val MANIFEST = "sync_manifest.json"
 
+    /** Files above this size get no content hash: hashing a 500 MB map on every sync is worse. */
+    private const val HASH_LIMIT_BYTES = 1024L * 1024
+
+    /** Small unchanged files are byte-compared once per run: mtime alone can be preserved by tools. */
+    private const val VERIFY_UNCHANGED_LIMIT_BYTES = 256L * 1024
+
+    private fun contentHash(bytes: ByteArray): String {
+        var h = 0xcbf29ce484222325uL
+        for (b in bytes) {
+            h = h xor (b.toLong() and 0xFF).toULong()
+            h *= 0x100000001b3uL
+        }
+        return h.toString(16)
+    }
+
     /** Folders/files never synced: backups recursively, temp files, the sync manifest itself. */
     private fun excluded(path: String): Boolean =
         when {
@@ -53,6 +68,9 @@ object SyncEngine {
             path.endsWith(".tmp", ignoreCase = true) -> true
             // Recording autosave chunks are device-local state, not content.
             path.startsWith("tracks/autosave-") || path == "tracks/autosave.gpx" -> true
+            // Per-device state: weather of another place, scan bookmarks, half-written files.
+            path == "weather.json" || path == "phone-scan.json" || path == "import/autoscan.json" -> true
+            path.endsWith(".sync-tmp", ignoreCase = true) -> true
             path.startsWith("import/") -> false // import/ is synced so both devices pick it up
             else -> false
         }
@@ -68,7 +86,9 @@ object SyncEngine {
                 .map { path ->
                     val size = PlatformFiles.size(path)
                     val mtime = PlatformFiles.lastModified(path)
-                    val hash = if (size <= 512 * 1024) PlatformFiles.readText(path)?.hashCode()?.toString() ?: "" else ""
+                    // FNV-1a over bytes: the previous String.hashCode() was text-only and 32-bit,
+                    // so two different binary files could hash equal and be skipped as identical.
+                    val hash = if (size <= HASH_LIMIT_BYTES) PlatformFiles.readBytes(path)?.let(::contentHash) ?: "" else ""
                     SyncEntry(path, size, mtime, hash)
                 }
         return SyncManifest(entries, System.currentTimeMillis())
@@ -123,7 +143,8 @@ object SyncEngine {
                 val remoteChanged =
                     remoteEntry.modifiedAt != base.remoteModifiedAt || remoteEntry.size != base.remoteSize
                 when {
-                    !localChanged && !remoteChanged -> continue
+                    !localChanged && !remoteChanged ->
+                        if (entry.size <= VERIFY_UNCHANGED_LIMIT_BYTES) verify.add(entry.path) else Unit
                     localChanged && !remoteChanged -> upload.add(entry.path)
                     remoteChanged && !localChanged -> download.add(entry.path)
                     entry.size == remoteEntry.size && entry.hash.isNotBlank() && entry.hash == remoteEntry.hash -> continue
