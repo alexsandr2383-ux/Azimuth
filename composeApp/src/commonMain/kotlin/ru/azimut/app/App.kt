@@ -51,6 +51,7 @@ import ru.azimut.app.core.platform.applyBarIcons
 import ru.azimut.app.core.platform.applySystemBars
 import ru.azimut.app.core.export.AutoExport
 import ru.azimut.app.core.storage.AutoScan
+import ru.azimut.app.core.points.PointMerge
 import ru.azimut.app.core.storage.PhoneScan
 import ru.azimut.app.core.storage.PointsStore
 import ru.azimut.app.core.storage.SettingsStore
@@ -714,7 +715,7 @@ fun App() {
                     onUpdatePoint = updatePoint,
                     onDeletePoint = deletePoint,
                     onAddPoints = { fresh ->
-                        val next = points + fresh
+                        val next = PointMerge.merge(points, fresh)
                         points = next
                         scope.launch { savePoints(next) }
                     },
@@ -798,8 +799,7 @@ fun App() {
                                 val fresh = imported.map { point ->
                                     if (point.source.isBlank()) point.copy(source = "import") else point
                                 }
-                                val ids = fresh.map { it.id }.toSet()
-                                val next = points.filterNot { it.id in ids } + fresh
+                                val next = PointMerge.merge(points, fresh)
                                 points = next
                                 savePoints(next)
                             }
