@@ -82,7 +82,12 @@ actual object PlatformFiles {
     // --- Desktop scan: Documents + Downloads under the user home (no extra permission needed). ---
 
     private val SCAN_EXTS = setOf("gpx", "kml", "kmz", "tcx", "geojson", "json", "mbtiles", "sqlitedb", "gpkg", "hgt", "tif", "tiff")
-    private val SKIP_DIRS = setOf("Android", ".android", "node_modules", ".git", ".gradle", "build")
+    // NavData holds the app's own points.json/settings.json/tracks: scanning it made the
+    // auto-import report its own files as broken tracks on every launch.
+    private val SKIP_DIRS = setOf(
+        "Android", ".android", "node_modules", ".git", ".gradle", "build", "NavData",
+    )
+    private val SKIP_NAMES = setOf("points.json", "settings.json", "autoscan.json", "index.json", "manifest.json")
 
     actual fun scanExternalFiles(): List<String> {
         val home = File(System.getProperty("user.home") ?: return emptyList())
@@ -97,6 +102,8 @@ actual object PlatformFiles {
                     walk(f, depth + 1)
                 } else {
                     val ext = f.extension.lowercase()
+                    if (f.name.lowercase() in SKIP_NAMES) continue
+                    if (ext == "json" && !looksLikeGeoJson(f)) continue
                     if (ext in SCAN_EXTS && f.length() > 0L) found.add(f.absolutePath)
                 }
             }
@@ -105,6 +112,16 @@ actual object PlatformFiles {
         walk(File(home, "Downloads"), 0)
         return found
     }
+
+    /** `.json` is only an import format when it is GeoJSON, not the app's own state files. */
+    private fun looksLikeGeoJson(file: File): Boolean = runCatching {
+        val head = file.inputStream().use { input ->
+            val buffer = ByteArray(512)
+            val read = input.read(buffer)
+            if (read <= 0) "" else String(buffer, 0, read, Charsets.UTF_8)
+        }
+        head.contains("FeatureCollection", ignoreCase = true) || head.contains("\"features\"", ignoreCase = true)
+    }.getOrDefault(false)
 
     actual fun externalSize(absolutePath: String): Long = runCatching {
         File(absolutePath).length()

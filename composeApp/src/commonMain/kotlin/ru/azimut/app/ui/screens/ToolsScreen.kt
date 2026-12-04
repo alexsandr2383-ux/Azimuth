@@ -37,6 +37,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import ru.azimut.app.core.gpx.Gpx
 import ru.azimut.app.core.import.BatchImport
+import ru.azimut.app.core.import.ObfReader
 import ru.azimut.app.core.import.BatchOutcome
 import ru.azimut.app.core.import.PointsIO
 import ru.azimut.app.core.map.MapImportResult
@@ -97,6 +98,9 @@ fun ToolsScreen(
     val scope = rememberCoroutineScope()
 
     var message by remember { mutableStateOf<String?>(null) }
+    var obfRunning by remember { mutableStateOf(false) }
+    var obfResult by remember { mutableStateOf<ObfReader.PoiResult?>(null) }
+    var obfSource by remember { mutableStateOf("") }
     var importRunning by remember { mutableStateOf(false) }
     var importJob by remember { mutableStateOf<Job?>(null) }
     var importDone by remember { mutableIntStateOf(0) }
@@ -119,6 +123,7 @@ fun ToolsScreen(
     val saveFailedMessage = tr("Не удалось сохранить файл.", "Could not save the file.")
     val savedPrefix = tr("Сохранено: ", "Saved: ")
     val mapCopyFailedMessage = tr("Не удалось скопировать файл карты.", "Could not copy the map file.")
+    val obfEmptyMessage = tr("В этом файле не нашлось точек POI.", "This file has no POI.")
     val mapConvertedPrefix = tr("Карта конвертирована: ", "Map converted: ")
     val mapConvertFailedMessage = tr(
         "Не удалось конвертировать базу тайлов (нужен растровый .sqlitedb или .gpkg).",
@@ -274,6 +279,30 @@ fun ToolsScreen(
         onError = { message = readFailedMessage },
     )
 
+    // OsmAnd offline map: the same reader the Python tool used, now built in.
+    val pickObf = rememberTrackFilePicker(
+        onPicked = { fileName, _, bytes ->
+            val safeName = fileName.substringAfterLast('/').substringAfterLast('\\')
+            if (bytes == null) {
+                message = readFailedMessage
+            } else if (!obfRunning) {
+                obfRunning = true
+                scope.launch {
+                    val result = withContext(Dispatchers.Default) {
+                        runCatching { ObfReader.readPois(bytes, topPerCategory = 400) }.getOrNull()
+                    }
+                    obfRunning = false
+                    if (result == null || result.waypoints.isEmpty()) {
+                        message = obfEmptyMessage
+                    } else {
+                        obfSource = safeName
+                        obfResult = result
+                    }
+                }
+            }
+        },
+        onError = { message = readFailedMessage },
+    )
     Column(Modifier.fillMaxSize()) {
         BackHeader(tr("Инструменты", "Tools"), onBack)
         Column(
@@ -410,7 +439,59 @@ fun ToolsScreen(
                     Text(tr("Конвертировать .sqlitedb/.gpkg…", "Convert .sqlitedb/.gpkg…"))
                 }
             }
+            SettingsGroupLabel(tr("POI из карты OsmAnd", "POI from an OsmAnd map"))
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Text(
+                    tr(
+                        "Файл .obf из папки OsmAnd (Android/data/net.osmand.plus/files). " +
+                            "Берутся только именованные точки, до 400 самых заметных на категорию.",
+                        "An .obf file from OsmAnd's files folder. Named points only, " +
+                            "up to 400 top-ranked per category.",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = pickObf, enabled = !obfRunning) {
+                    Text(tr("Выбрать .obf…", "Choose .obf…"))
+                }
+            }
         }
+    }
+
+    obfResult?.let { result ->
+        AlertDialog(
+            onDismissRequest = { obfResult = null },
+            title = { Text(tr("POI из .obf", "POI from .obf")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(obfSource, style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        tr(
+                            "Найдено ${result.waypoints.size} точек (всего в карте ${result.total}).",
+                            "Found ${result.waypoints.size} points (${result.total} in the map).",
+                        ),
+                    )
+                    result.categories.entries.sortedByDescending { it.value }.take(8).forEach { (type, count) ->
+                        Text(
+                            "$type: $count",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val points = result.waypoints.map { it.copy(source = obfSource) }
+                    obfResult = null
+                    onImportPoints(points)
+                }) { Text(tr("Добавить в точки", "Add as waypoints")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { obfResult = null }) { Text(tr("Закрыть", "Close")) }
+            },
+        )
     }
 
     importOutcome?.let { outcome ->

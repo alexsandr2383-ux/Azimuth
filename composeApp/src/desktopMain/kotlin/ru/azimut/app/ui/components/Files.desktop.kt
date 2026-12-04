@@ -22,8 +22,8 @@ actual fun rememberTrackFilePicker(
                 fileSelectionMode = JFileChooser.FILES_ONLY
                 isAcceptAllFileFilterUsed = true
                 fileFilter = FileNameExtensionFilter(
-                    "Треки и точки (*.gpx, *.kml, *.kmz, *.tcx, *.csv, *.geojson)",
-                    "gpx", "kml", "kmz", "tcx", "csv", "geojson", "json",
+                    "Треки, точки и карты (*.gpx, *.kml, *.kmz, *.tcx, *.csv, *.geojson, *.obf, *.sqlitedb, *.gpkg)",
+                    "gpx", "kml", "kmz", "tcx", "csv", "geojson", "json", "obf", "sqlitedb", "gpkg",
                 )
             }
             if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
