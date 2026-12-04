@@ -454,3 +454,14 @@ uiautomator, черновики .py/.kt/.json, тестовые GPX, стары�
   подписи и данные на месте; десктоп собирается и работает. APK: 43,4 → 50,2 МБ (Compose 1.10 +
   MapLibre 13 крупнее), R8 включён.
 - Тесты: desktopTest 183, androidUnitTest 2; ktlint/detekt зелёные. CI переведён на JDK 21.
+
+## 0.7.0 (2026-12-04): стек, R8, единый ключ, i18n, jvmMain, аудит
+
+Релиз после большой серии работ: аудит 2026-12-04 и закрытие его открытых рисков, стиль (ktlint +
+detekt), разбор `MapScreen`, обновление стека (Kotlin 2.3.21, Compose 1.10.3, AGP 8.13.2,
+Gradle 8.14.3, MapLibre 13.8.0, SDK 36, datetime 0.7.1), R8 с keep-rules, единый ключ
+debug/release, i18n форматтеров, `jvmMain` без байт-в-байт дублей, Compose UI-тесты диалогов
+и первые Android-юнит-тесты.
+
+Проверки: `desktopTest` 183, `testDebugUnitTest` 2, `ktlintCheck`, `detekt` — зелёные.
+Артефакты: APK (R8, ~50 МБ), AAB, MSI/EXE, portable ZIP.
