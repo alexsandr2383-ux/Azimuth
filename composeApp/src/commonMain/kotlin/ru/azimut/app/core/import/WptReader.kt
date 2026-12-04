@@ -29,7 +29,7 @@ object WptReader {
             val lat = parts[2].trim().toDoubleOrNull() ?: continue
             val lon = parts[3].trim().toDoubleOrNull() ?: continue
             if (lat !in -90.0..90.0 || lon !in -180.0..180.0) continue
-            val name = parts[1].trim().ifBlank { "Точка ${index + 1}" }
+            val name = parts[1].trim().ifBlank { if (ru.azimut.app.ui.UiLanguage.en) "Point ${index + 1}" else "Точка ${index + 1}" }
             val description = descriptionOf(parts)
             val altitude =
                 parts

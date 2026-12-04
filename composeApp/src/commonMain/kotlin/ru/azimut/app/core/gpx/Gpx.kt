@@ -152,7 +152,7 @@ private class RawWaypoint(
     fun finish(index: Int): Waypoint =
         Waypoint(
             id = "import-$lat-$lon-$index",
-            name = name.ifBlank { "Точка" },
+            name = name.ifBlank { if (ru.azimut.app.ui.UiLanguage.en) "Point" else "Точка" },
             description = description,
             lat = lat,
             lon = lon,

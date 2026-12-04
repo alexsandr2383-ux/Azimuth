@@ -14,6 +14,9 @@ expect object PlatformLocation {
     /** Satellites used in the current fix; null where the platform has no data. */
     val satellites: StateFlow<Int?>
 
+    /** True when precise location is available and recording can actually start. */
+    fun canStart(): Boolean
+
     fun start()
 
     fun stop()

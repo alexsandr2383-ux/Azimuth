@@ -69,6 +69,17 @@ class TrackingService :
         // Barometric altimeter: fallback height source for fixes without GPS altitude.
         ru.azimut.app.core.platform.PlatformBarometer
             .start()
+        // A foreground service with the location type throws without precise permission, and a
+        // START_STICKY restart would crash-loop. Stop (saving whatever exists) and leave.
+        if (!ru.azimut.app.core.platform.PlatformLocation
+                .canStart()
+        ) {
+            ru.azimut.app.core.log.AppLog
+                .warn("TRACKING", "no precise location: service stops before startForeground")
+            runCatching { TrackRecorder.stopAndSaveAsync() }
+            stopSelf()
+            return
+        }
         createChannel()
         startForegroundCompat()
         acquireWakeLock()

@@ -326,6 +326,16 @@ fun MapScreen(
 
     // REC button and the "Не записано" card share one entry point: a journal track
     // finished within the continue window gets a continue-or-new question first.
+    val preciseLocationRequired =
+        tr(
+            "Нужен точный доступ к геопозиции: включите «Точное местоположение» в разрешениях приложения.",
+            "Precise location is required: enable «Use precise location» in the app permissions.",
+        )
+
+    fun startRecordingOrExplain(continueFrom: ru.azimut.app.core.model.Track? = null) {
+        if (!RecordingControl.start(settings, continueFrom = continueFrom)) message = preciseLocationRequired
+    }
+
     fun onRecPressed() {
         if (recorder.recording) {
             showStopRecording = true
@@ -766,7 +776,7 @@ fun MapScreen(
             val two: (Int) -> String = { it.toString().padStart(2, '0') }
             track.copy(
                 name =
-                    "$planNamePrefix ${two(dt.dayOfMonth)}.${two(dt.monthNumber)} · " +
+                    "$planNamePrefix ${two(dt.day)}.${two(dt.monthNumber)} · " +
                         "%.1f км".format(track.distanceMeters / 1000),
             )
         } else {
@@ -1985,7 +1995,7 @@ fun MapScreen(
             onSettingsChange = onSettingsChange,
             onStart = {
                 showStartRecording = false
-                RecordingControl.start(settings)
+                startRecordingOrExplain()
             },
             onDismiss = { showStartRecording = false },
         )
@@ -1995,7 +2005,7 @@ fun MapScreen(
             lastTrackName = last.name,
             onContinue = {
                 continueCandidate = null
-                RecordingControl.start(settings, continueFrom = last)
+                startRecordingOrExplain(last)
             },
             onNew = {
                 continueCandidate = null

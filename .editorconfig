@@ -21,7 +21,6 @@ ktlint_standard_value-parameter-comment = disabled
 # Inline comments next to arguments document units and defaults; keep them where they are.
 ktlint_standard_discouraged-comment-location = disabled
 ktlint_standard_if-else-wrapping = disabled
-ktlint_standard_value-parameter-comment = disabled
 
 [*.yml]
 indent_size = 2

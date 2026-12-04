@@ -37,6 +37,9 @@ actual object PlatformLocation {
     private var lon = 37.618423
     private var course = 45.0
 
+    /** Desktop has no runtime permission to check. */
+    actual fun canStart(): Boolean = true
+
     actual fun start() = startPreview()
 
     actual fun stop() = Unit

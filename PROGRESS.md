@@ -465,3 +465,18 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
 
 Проверки: `desktopTest` 183, `testDebugUnitTest` 2, `ktlintCheck`, `detekt` — зелёные.
 Артефакты: APK (R8, ~50 МБ), AAB, MSI/EXE, portable ZIP.
+
+### 0.7.1 (2026-12-05): запись без «примерного» доступа, общие профили, i18n
+
+- `PlatformLocation.canStart()` (expect/actual) + `RecordingControl.start` возвращает Boolean:
+  кнопка REC при «примерном» доступе не включает рекордер, а показывает просьбу включить точное
+  местоположение (`MapScreen.kt`).
+- `TrackingService`: проверка FINE перенесена до `startForeground` — при отзыве доступа служба
+  сохраняет трек и останавливается, а не падает в crash-loop по START_STICKY.
+- Профили BRouter перенесены в `composeApp/src/sharedAssets` — одна копия на Android (assets) и
+  Windows (jar); удалено 142 КБ дублей, ресурсы попадают в тестовый classpath.
+- i18n: длительность маршрута и имена точек по умолчанию — на языке интерфейса; `UiLanguage`
+  выставляется на уровне `App`, а не в эффекте автоскана.
+- Прочее: hillshade вставляется под реально существующий слой (`saved-tracks-line-0`), исправлены
+  мойбаке в комментариях `Stores.kt`, заголовки доков 0.7.0/0.7.1, CI получил release/AAB/юнит-тесты.
+- Проверки: desktopTest 183, androidUnitTest 2, ktlint, detekt — зелёные; release APK 50.2 МБ, подпись прежняя.

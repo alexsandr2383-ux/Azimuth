@@ -356,7 +356,7 @@ private fun TrackState.toTrack(continueId: String?): Track {
                 ru.azimut.app.core.model
                     .formatDistance(distanceMeters.toDouble())
             // Minutes keep two same-day recordings apart (duplicate-name debt from v0.4).
-            "$trackWord ${dt.dayOfMonth.toString().padStart(2, '0')}.${dt.monthNumber.toString().padStart(2, '0')} " +
+            "$trackWord ${dt.day.toString().padStart(2, '0')}.${dt.monthNumber.toString().padStart(2, '0')} " +
                 "${dt.hour.toString().padStart(2, '0')}:${dt.minute.toString().padStart(2, '0')} · $lenText"
         } else {
             name

@@ -25,6 +25,12 @@ actual object PlatformLocation {
     actual val satellites: StateFlow<Int?> = satelliteFlow
     private var gnssCallback: GnssStatus.Callback? = null
 
+    actual fun canStart(): Boolean =
+        ContextCompat.checkSelfPermission(
+            AndroidApp.context,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+
     actual fun start() {
         val context = AndroidApp.context
         if (ContextCompat.checkSelfPermission(

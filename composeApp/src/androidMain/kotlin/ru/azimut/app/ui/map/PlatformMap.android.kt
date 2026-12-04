@@ -217,8 +217,8 @@ actual fun PlatformMap(
             },
         )
 
-        // Point names above the map. MapLibre 0.0.3 cannot render a text layer reliably, so labels
-        // are drawn in Compose and re-projected whenever the camera settles.
+        // Point names above the map. A native symbol layer would need a glyphs source and loses the
+        // collision handling we already have, so labels stay in Compose and re-project on camera idle.
         if (showPois) {
             Canvas(Modifier.fillMaxSize()) {
                 cameraTick
@@ -540,7 +540,7 @@ actual fun PlatformMap(
                 style.addLayerBelow(
                     org.maplibre.android.style.layers
                         .RasterLayer("shade-layer-" + tile.name, id),
-                    "saved-tracks-line",
+                    "saved-tracks-line-0",
                 )
             } else {
                 // ImageSource has no in-place bitmap swap in this version: replace the source.
@@ -553,7 +553,7 @@ actual fun PlatformMap(
                 style.addLayerBelow(
                     org.maplibre.android.style.layers
                         .RasterLayer("shade-layer-" + tile.name, id),
-                    "saved-tracks-line",
+                    "saved-tracks-line-0",
                 )
             }
         }

@@ -72,7 +72,7 @@ object GpxImporter {
 
         fun two(value: Int) = value.toString().padStart(2, '0')
         val prefix = if (lang == "en") "Track " else "Трек "
-        return prefix + two(dt.dayOfMonth) + "." + two(dt.monthNumber) + " " + two(dt.hour) + ":" + two(dt.minute)
+        return prefix + two(dt.day) + "." + two(dt.monthNumber) + " " + two(dt.hour) + ":" + two(dt.minute)
     }
 
     /** Generated date names are localized; anything else is a user name and stays as is. */

@@ -154,7 +154,7 @@ internal fun shortDateTime(millis: Long): String {
             .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
 
     fun two(v: Int) = v.toString().padStart(2, '0')
-    return "${two(dt.dayOfMonth)}.${two(dt.monthNumber)} ${two(dt.hour)}:${two(dt.minute)}"
+    return "${two(dt.day)}.${two(dt.monthNumber)} ${two(dt.hour)}:${two(dt.minute)}"
 }
 
 /**

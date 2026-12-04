@@ -1,12 +1,12 @@
 # Азимут — памятка для новой сессии
 
-Состояние на конец 2026-12-04 (0.7.0). Хроника — `PROGRESS.md`, аудит — `AUDIT.md`.
+Состояние на 2026-12-05 (0.7.1). Хроника — `PROGRESS.md`, аудит — `AUDIT.md`.
 
 ## Версия и артефакты
 
-- Версия: **0.7.0**, versionCode 21, единый источник — `AppInfo.kt`.
+- Версия: **0.7.1**, versionCode 22, единый источник — `AppInfo.kt`.
 - Репозиторий: https://github.com/alexsandr2383-ux/Azimuth, ветка `main`.
-- Релизы 0.5.4 … **0.6.0**; в 0.6.0 впервые собран **AAB** (`bundleRelease`).
+- Релизы 0.5.4 … **0.7.1**; AAB собирается начиная с 0.6.0, в `dist/` лежат APK+AAB+MSI+EXE+ZIP.
 - Готовые файлы релиза — в `dist/` (gitignore): APK, `Azimuth-0.6.0.msi`, `Azimuth-0.6.0.exe`,
   `Azimuth-0.6.0-windows-portable.zip`, `composeApp/build/outputs/bundle/release/*.aab`.
 - Подпись APK неизменна: SHA-256 `b372bcde…ffa7`.

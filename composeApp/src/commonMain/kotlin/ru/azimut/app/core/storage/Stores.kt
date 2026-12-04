@@ -201,7 +201,7 @@ class TrackStore {
 
     /**
      * Splash-safe listing: the stored index, or file-name placeholders when it is
-     * missing/broken вЂ” parsing a multi-megabyte GPX on ART takes a minute, so the
+     * missing/broken — parsing a multi-megabyte GPX on ART takes a minute, so the
      * real rebuild happens in the background via [rebuildIfStale].
      */
     fun listQuick(): List<TrackSummary> {
@@ -310,7 +310,7 @@ class TrackStore {
 
     /**
      * Crash-safe autosave as append-only chunks instead of rewriting the whole track.
-     * A 10-hour recording used to rewrite its entire GPX (~5 MB) every few points вЂ”
+     * A 10-hour recording used to rewrite its entire GPX (~5 MB) every few points —
      * O(N^2) writes, flash wear and visible stalls. Now every flush rewrites at most
      * the open chunk of [AUTOSAVE_CHUNK] points.
      */

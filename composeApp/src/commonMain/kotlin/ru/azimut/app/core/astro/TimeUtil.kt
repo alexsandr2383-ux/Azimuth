@@ -40,7 +40,7 @@ internal fun localDateTime(
     LocalDateTime(
         date.year,
         date.month,
-        date.dayOfMonth,
+        date.day,
         time.hour,
         time.minute,
         time.second,

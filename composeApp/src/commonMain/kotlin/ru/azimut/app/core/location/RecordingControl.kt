@@ -7,10 +7,12 @@ import ru.azimut.app.core.storage.SettingsStore
 
 /** Start/stop recording from any entry point (map button, tray, hotkey). */
 object RecordingControl {
+    /** False when precise location is missing — the recorder must not claim it is recording. */
     fun start(
         settings: AppSettings,
         continueFrom: Track? = null,
-    ) {
+    ): Boolean {
+        if (!PlatformLocation.canStart()) return false
         TrackRecorder.configure(settings.recordingIntervalSec, settings.batterySaver, settings.skipStops)
         PlatformLocation.applySettings(
             settings.recordingIntervalSec,
@@ -19,10 +21,11 @@ object RecordingControl {
         )
         TrackRecorder.start(settings.transportProfile, settings.susaninEnabled, continueFrom = continueFrom)
         PlatformLocation.start()
+        return true
     }
 
     /** For entry points outside the UI state; settings are saved on every change. */
-    fun startWithSavedSettings() = start(SettingsStore().load())
+    fun startWithSavedSettings(): Boolean = start(SettingsStore().load())
 
     /** Stops from the UI: recording ends at once, the file write runs in the background. */
     fun stop() {

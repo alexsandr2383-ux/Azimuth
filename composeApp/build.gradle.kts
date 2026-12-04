@@ -113,6 +113,7 @@ android {
     namespace = "ru.azimut.app"
     compileSdk = 36
 
+    sourceSets["main"].assets.srcDirs(file("src/sharedAssets"))
     defaultConfig {
         applicationId = "ru.azimut.app"
         minSdk = 26
@@ -208,4 +209,16 @@ ktlint {
     filter {
         exclude { it.file.path.contains("build") }
     }
+}
+
+// KMP JVM resources do not always reach the desktop jar through the source set alone; put the
+// shared BRouter profiles next to the classes explicitly.
+tasks.named<Jar>("desktopJar") {
+    from("src/sharedAssets")
+}
+
+// The routing tests read BRouter profiles from src/sharedAssets; Gradle does not put that
+// directory on the test runtime classpath by itself.
+tasks.named<Test>("desktopTest") {
+    classpath += files("src/sharedAssets")
 }

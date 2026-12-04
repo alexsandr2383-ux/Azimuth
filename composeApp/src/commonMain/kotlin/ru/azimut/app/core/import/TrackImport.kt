@@ -136,7 +136,7 @@ object TrackImport {
                         }
                         "Placemark" -> {
                             placeCoords?.let { parseCoords(it).firstOrNull() }?.let { pt ->
-                                places.add(KmlPlace(placeName.ifBlank { "Точка" }, placeDescription, pt.lat, pt.lon, pt.altitude))
+                                places.add(KmlPlace(placeName.ifBlank { if (ru.azimut.app.ui.UiLanguage.en) "Point" else "Точка" }, placeDescription, pt.lat, pt.lon, pt.altitude))
                             }
                         }
                     }

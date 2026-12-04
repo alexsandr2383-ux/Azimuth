@@ -7,7 +7,7 @@
 
 Платформы: **Android** (основная, фоновая запись через foreground service) и **Windows/десктоп**
 (одна кодовая база Kotlin Multiplatform). Стек: Kotlin 2.x + Compose Multiplatform,
-MapLibre (Android view + Desktop canvas), kotlinx.serialization, Gradle 8 / JDK 17.
+MapLibre (Android view + Desktop canvas), kotlinx.serialization, Gradle 8 / JDK 21.
 
 ## Возможности
 
@@ -47,7 +47,7 @@ MapLibre (Android view + Desktop canvas), kotlinx.serialization, Gradle 8 / JDK 
 - `composeApp/src/commonMain/core` — вся логика (роутинг, треки, DEM, POI) без зависимостей от UI.
 - `composeApp/src/androidMain`, `composeApp/src/desktopMain` — платформенные реализации
   (GPS-сервис, MapLibre, хранилище, компас, барометр).
-- CI: GitHub Actions — тесты + сборка APK на каждый push (см. `.github/workflows/ci.yml`).
+- CI: GitHub Actions — ktlint, detekt, desktopTest, Android-юнит-тесты и сборка APK на каждый push (см. `.github/workflows/ci.yml`).
 
 ## Данные (NavData)
 
