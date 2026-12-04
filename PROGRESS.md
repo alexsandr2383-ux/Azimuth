@@ -165,3 +165,16 @@ CI: workflow не запускался на теги (`branches:` без `tags:`
 Оценка: полноценный читатель POI (nameIndex + quadtree + атомы с координатами) — 1–2 дня аккуратной работы с тестами; контейнер и категории уже читаются.
 
 Сделано в этом заходе: Overpass теперь перебирает 5 зеркал в двух проходах (public Overpass лежал: overpass-api.de timeout, kumi 500, mail.ru 504).
+## Сессия 2026-12-04 (автономная): ревью, исправления, релиз 0.5.5
+
+**Релиз 0.5.5** (`e3d4b8e`, тег `v0.5.5`), versionCode 14, https://github.com/alexsandr2383-ux/Azimuth/releases/tag/v0.5.5
+
+Тесты: 143 (было 123), 0 падений. Добавлены `PoiTypesTest`, `SettingsStoreTest`, `PoiCacheOverpassTest`, расширены `WptReaderTest` и `OsmandExportTest`.
+
+Исправлено после ревью (P1–P2): показ всех треков ограничен 12 (память); «скрыть все» сбрасывает и ведомый трек; переключатели в журнале сохраняются; удаление трека чистит `shownTrackIds`; `done += file` только при успешном сохранении точек; список журнала обновляется сразу после импорта; «Поделиться» — имя из `OpenableColumns`, уникальные имена, лимит 64 МБ, копия через временный файл, `SEND_MULTIPLE`, узкие mime-фильтры; `.osf` — только GPX, лимит 32 МБ; автоскан `.osf`/`.mbtiles` по размеру; Overpass — пустой ответ = EMPTY, 5xx = busy.
+
+**Инструмент ПК:** `tools/obf2gpx.py` (см. `tools/OBF2GPX.md`). Из `Russia_adygeya_asia.obf` — 15 528 точек; готовый файл `D:\1_My_Project\azimut-poi-adygea.gpx`. Для Краснодарского края нужен `.obf` с телефона (`Russia_krasnodar_asia.obf`), команда: `python tools\obf2gpx.py <файл> -o azimut-poi-krasnodar.gpx --bbox 43.4,36.6,46.7,41.6`.
+
+**Не исправлено из ревью (в бэклог):** `MainActivity.recreate()` вместо сигнала пересканировать (двойная инициализация App); `onHideAllTracks`/журнал — проверено только компиляцией; `WptReader` id без источника (коллизии имён); `PointsIO` `.osf` теряет треки; `reloadData` не чистит `shownTrackIds`; фильтры «Поделиться» всё ещё включают `octet-stream` (нужен для `.osf`).
+
+**Нужно на телефоне:** adb сейчас не подключён (USB отключён, TCP ещё не включали). Для Wi-Fi: один раз по USB `adb -s KKS230714002554 tcpip 5555`, затем `adb connect <ip>:5555`; либо «Беспроводная отладка» с кодом сопряжения.
