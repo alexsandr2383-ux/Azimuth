@@ -14,6 +14,7 @@
 .\gradlew.bat packageExe packageMsi                             # установщики (WiX Gradle скачивает сам)
 .\gradlew.bat desktopTest                                       # unit-тесты (183, включая Compose UI-тесты диалогов)
 .\gradlew.bat ktlintCheck detekt                                 # стиль и статический анализ
+.\gradlew.bat bundleRelease                                      # AAB (R8 + shrink, keep-rules в composeApp/proguard-rules.pro)
 ```
 
 **ВАЖНО: тесты запускать с ASCII-хомом Gradle** — с кириллическим `C:\Users\Александр\.gradle` воркер тестов падает

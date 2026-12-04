@@ -145,6 +145,11 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (releaseStore != null) signingConfig = signingConfigs.getByName("release")
         }
+        // Debug uses the same key as release, so a test build installs over the release one and
+        // vice versa: R8/shrinking can be checked without wiping the phone.
+        getByName("debug") {
+            if (releaseStore != null) signingConfig = signingConfigs.getByName("release")
+        }
     }
 
     packaging {
