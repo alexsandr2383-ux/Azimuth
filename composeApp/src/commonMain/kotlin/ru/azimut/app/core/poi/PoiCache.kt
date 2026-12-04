@@ -22,7 +22,14 @@ import ru.azimut.app.core.platform.PlatformHttp
  */
 object PoiCache {
     private const val DIR = "poi"
-    private const val ENDPOINT = "https://overpass-api.de/api/interpreter"
+    /** Mirrors tried in order; public Overpass instances go down often. */
+    private val ENDPOINTS = listOf(
+        "https://overpass-api.de/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter",
+        "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+        "https://overpass.private.coffee/api/interpreter",
+        "https://overpass.osm.ch/api/interpreter",
+    )
     private val json = Json { ignoreUnknownKeys = true }
 
     @Serializable
@@ -126,22 +133,55 @@ object PoiCache {
             "node[\"man_made\"][\"name\"]($bbox);" +
             "node[\"waterway\"=\"waterfall\"][\"name\"]($bbox);" +
             ");out body;"
-        val resp = PlatformHttp.request(
-            "POST",
-            ENDPOINT,
-            mapOf("Content-Type" to "application/x-www-form-urlencoded"),
-            "data=${formEncode(query)}".toByteArray(Charsets.UTF_8),
-        ) ?: return Result(Outcome.NO_NET, 0)
-        if (resp.status == 429 || resp.status == 504) return Result(Outcome.SERVER_BUSY, 0)
-        if (resp.status !in 200..299) return Result(Outcome.FAILED, 0)
-
-        val entries = runCatching { parseOverpass(resp.body.toString(Charsets.UTF_8)) }.getOrDefault(emptyList())
-        if (entries.isEmpty()) return Result(Outcome.EMPTY, 0)
-        val region = Region(lMin, gMin, lMax, gMax, System.currentTimeMillis(), entries)
-        PlatformFiles.ensureDirs()
-        PlatformFiles.writeText("$DIR/poi-${region.createdAt}.json", json.encodeToString(Region.serializer(), region))
-        invalidate()
-        return Result(Outcome.OK, entries.size)
+        val body = "data=${formEncode(query)}".toByteArray(Charsets.UTF_8)
+        // Public Overpass instances are frequently overloaded: try the mirrors in turn,
+        // twice around, before telling the user the service is unavailable.
+        var sawNetwork = false
+        var lastBusy = false
+        for (attempt in 0 until 2) {
+            for (endpoint in ENDPOINTS) {
+                val resp = PlatformHttp.request(
+                    "POST",
+                    endpoint,
+                    mapOf("Content-Type" to "application/x-www-form-urlencoded"),
+                    body,
+                )
+                if (resp == null) {
+                    lastBusy = false
+                    continue
+                }
+                sawNetwork = true
+                when {
+                    resp.status == 429 || resp.status == 504 || resp.status == 502 -> {
+                        lastBusy = true
+                        continue
+                    }
+                    resp.status !in 200..299 -> continue
+                }
+                val entries = runCatching {
+                    parseOverpass(resp.body.toString(Charsets.UTF_8))
+                }.getOrDefault(emptyList())
+                if (entries.isEmpty()) {
+                    lastBusy = true
+                    continue
+                }
+                val region = Region(lMin, gMin, lMax, gMax, System.currentTimeMillis(), entries)
+                PlatformFiles.ensureDirs()
+                PlatformFiles.writeText(
+                    "$DIR/poi-${region.createdAt}.json",
+                    json.encodeToString(Region.serializer(), region),
+                )
+                invalidate()
+                return Result(Outcome.OK, entries.size)
+            }
+            // A short pause between rounds: busy mirrors usually recover within seconds.
+            kotlinx.coroutines.delay(1500)
+        }
+        return when {
+            !sawNetwork -> Result(Outcome.NO_NET, 0)
+            lastBusy -> Result(Outcome.SERVER_BUSY, 0)
+            else -> Result(Outcome.FAILED, 0)
+        }
     }
 
     fun clearAll() {
