@@ -1,6 +1,6 @@
 package ru.azimut.app.core.dem
 
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import ru.azimut.app.core.astro.SunState
@@ -60,7 +60,7 @@ class SusaninWatch(
         nowMillis: Long,
     ): Warning? {
         val date =
-            kotlinx.datetime.Instant
+            kotlin.time.Instant
                 .fromEpochMilliseconds(nowMillis)
                 .toLocalDateTime(timeZone)
                 .date

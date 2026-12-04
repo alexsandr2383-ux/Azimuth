@@ -149,7 +149,7 @@ internal fun computeGrades(
 
 internal fun shortDateTime(millis: Long): String {
     val dt =
-        kotlinx.datetime.Instant
+        kotlin.time.Instant
             .fromEpochMilliseconds(millis)
             .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
 

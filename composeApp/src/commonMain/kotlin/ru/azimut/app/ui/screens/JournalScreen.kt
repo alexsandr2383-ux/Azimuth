@@ -44,7 +44,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import ru.azimut.app.core.compare.OFF_ROUTE_THRESHOLD_M
@@ -207,7 +207,7 @@ fun JournalScreen(
                 message = sheetBuildFailed
             } else {
                 val stamp =
-                    kotlinx.datetime.Clock.System
+                    kotlin.time.Clock.System
                         .now()
                         .toEpochMilliseconds()
                 val ext = if (pdf) ".pdf" else ".png"

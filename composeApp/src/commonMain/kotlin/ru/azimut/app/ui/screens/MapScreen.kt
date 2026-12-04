@@ -74,7 +74,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.datetime.toLocalDateTime
 import ru.azimut.app.core.location.RecordingControl
 import ru.azimut.app.core.location.TrackRecorder
@@ -242,7 +242,7 @@ fun MapScreen(
                 if (startedAt > 0) {
                     (
                         (
-                            kotlinx.datetime.Clock.System
+                            kotlin.time.Clock.System
                                 .now()
                                 .toEpochMilliseconds() - startedAt
                         ) / 1000
@@ -344,7 +344,7 @@ fun MapScreen(
             val recent =
                 last != null &&
                     endedAt > 0 &&
-                    kotlinx.datetime.Clock.System
+                    kotlin.time.Clock.System
                         .now()
                         .toEpochMilliseconds() - endedAt < CONTINUE_WINDOW_MS
             if (recent) continueCandidate = last else showStartRecording = true
@@ -550,7 +550,7 @@ fun MapScreen(
     // --- A6 sunset azimuth: terrain-corrected when DEM covers the point ---
     val timeZoneNow = kotlinx.datetime.TimeZone.currentSystemDefault()
     val today =
-        kotlinx.datetime.Clock.System
+        kotlin.time.Clock.System
             .now()
             .toLocalDateTime(timeZoneNow)
             .date
@@ -760,7 +760,7 @@ fun MapScreen(
         val isDefault = name.isBlank() || name.startsWith(planNamePrefix)
         return if (isDefault) {
             val dt =
-                kotlinx.datetime.Instant
+                kotlin.time.Instant
                     .fromEpochMilliseconds(now)
                     .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
             val two: (Int) -> String = { it.toString().padStart(2, '0') }

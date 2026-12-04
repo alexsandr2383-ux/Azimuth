@@ -41,7 +41,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import ru.azimut.app.core.platform.PlatformFiles
 import ru.azimut.app.ui.tr
 import kotlin.random.Random

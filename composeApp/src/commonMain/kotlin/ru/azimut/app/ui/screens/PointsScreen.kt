@@ -56,7 +56,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import ru.azimut.app.core.import.PointsIO
 import ru.azimut.app.core.model.PoiTypes
 import ru.azimut.app.core.model.Waypoint

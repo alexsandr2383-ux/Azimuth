@@ -111,12 +111,12 @@ kotlin {
 
 android {
     namespace = "ru.azimut.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "ru.azimut.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = appInfo("VERSION_CODE").toInt()
         versionName = appInfo("VERSION")
     }

@@ -439,3 +439,18 @@ uiautomator, черновики .py/.kt/.json, тестовые GPX, стары�
 - Появился `src/androidUnitTest` (`:composeApp:testDebugUnitTest`): 2 теста на форматтеры и
   фильтр подписей; в CI добавлен шаг Android-юнит-тестов.
 - Проверки: ktlint, detekt, desktopTest (183), testDebugUnitTest (2) — зелёные.
+
+### Обновление стека (2026-12-04)
+
+- Kotlin 2.1.0 → **2.3.21**, Compose MP 1.7.3 → **1.10.3**, AGP 8.7.3 → **8.13.2**,
+  Gradle 8.11.1 → **8.14.3**, MapLibre 11.8.0 → **13.8.0**, coroutines 1.10.2, serialization 1.9.0,
+  kotlinx-datetime 0.6.1 → **0.7.1**, androidx activity 1.12.4 / core 1.17.0,
+  compileSdk/targetSdk 35 → **36** (платформа android-36 установлена автоматически).
+- Миграция datetime: `Clock`/`Instant` переехали в `kotlin.time` — 20 файлов, импорты и
+  `kotlinx.datetime.Clock.System` заменены; логика не менялась.
+- Compose 1.12+ требует AGP 9 и SDK 37 (AAR-метаданные), поэтому остановились на 1.10.3 —
+  ветка «AGP 9 + Gradle 9» остаётся отдельной задачей.
+- Проверено на устройстве: debug и release (R8) на новом стеке запускаются, карта, маркеры,
+  подписи и данные на месте; десктоп собирается и работает. APK: 43,4 → 50,2 МБ (Compose 1.10 +
+  MapLibre 13 крупнее), R8 включён.
+- Тесты: desktopTest 183, androidUnitTest 2; ktlint/detekt зелёные. CI переведён на JDK 21.

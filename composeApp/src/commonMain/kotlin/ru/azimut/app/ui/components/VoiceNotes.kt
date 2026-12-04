@@ -26,7 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import ru.azimut.app.core.platform.PlatformFiles
 import ru.azimut.app.ui.tr
 import kotlin.random.Random

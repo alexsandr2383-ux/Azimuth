@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.datetime.toLocalDateTime
 import ru.azimut.app.core.model.GeoPoint
 import ru.azimut.app.core.model.Track
@@ -349,7 +349,7 @@ private fun TrackState.toTrack(continueId: String?): Track {
     val resolvedName =
         if (defaultName) {
             val dt =
-                kotlinx.datetime.Instant
+                kotlin.time.Instant
                     .fromEpochMilliseconds(if (startedAt > 0) startedAt else now)
                     .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
             val lenText =

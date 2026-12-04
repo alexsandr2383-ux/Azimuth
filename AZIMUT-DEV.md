@@ -39,6 +39,13 @@ powershell: Word COM → SaveAs(..., 17)   # xelatex/pandoc-pdf на машин�
 ```
 Ярлык на рабочем столе (`Azimut.lnk`) указывает на exe из `composeApp\build\compose\binaries\main\app\Azimuth\`.
 
+## Стек (обновлено 2026-12-04)
+
+Kotlin **2.3.21**, Compose Multiplatform **1.10.3**, AGP **8.13.2**, Gradle **8.14.3**, MapLibre **13.8.0**,
+coroutines 1.10.2, serialization 1.9.0, kotlinx-datetime 0.7.1 (`Instant`/`Clock` — из `kotlin.time`),
+compileSdk/targetSdk **36**, minSdk 26. JDK 21. Более новый Compose (1.12+) требует AGP 9 и SDK 37 —
+отложено; MapLibre 13 работает без изменений в коде.
+
 ## Стиль и статический анализ
 
 - ktlint (плагин 12.3.0, движок **1.5.0** — версия задана явно: дефолтный 1.0.1 не парсит Kotlin 2.1) + .editorconfig; форматирование — `.gradlew.bat :composeApp:ktlintFormat`. Отключены: line length, import-ordering, value-argument/parameter-comment, discouraged-comment-location (+ зависимый if-else-wrapping), function/property-naming (Compose-имена).

@@ -1,7 +1,7 @@
 package ru.azimut.app.core.gpx
 
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 import ru.azimut.app.core.log.AppLog
 import ru.azimut.app.core.model.GeoPoint
 import ru.azimut.app.core.model.KIND_TRACK

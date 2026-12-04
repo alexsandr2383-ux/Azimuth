@@ -56,7 +56,7 @@ class NmeaParser {
             speed = speed,
             bearing = course,
             timeMillis =
-                time ?: kotlinx.datetime.Clock.System
+                time ?: kotlin.time.Clock.System
                     .now()
                     .toEpochMilliseconds(),
         )

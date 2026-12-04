@@ -1,6 +1,6 @@
 package ru.azimut.app.core.import
 
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import ru.azimut.app.core.gpx.XmlEvent
 import ru.azimut.app.core.gpx.XmlPullReader
 import ru.azimut.app.core.gpx.GpxImportOutcome
@@ -340,7 +340,7 @@ object TrackImport {
 
     private fun parseIso(raw: String): Long =
         runCatching {
-            kotlinx.datetime.Instant
+            kotlin.time.Instant
                 .parse(raw.trim())
                 .toEpochMilliseconds()
         }.getOrDefault(0L)
