@@ -376,8 +376,8 @@ fun App() {
                 }
             }
         }
-        val noAccess = settings.phoneScan && !PlatformFiles.hasScanFolders()
-        if (items.isEmpty() && !noAccess) return@LaunchedEffect
+        // No folder picked yet: the settings switch explains it, no startup dialog on every launch.
+        if (items.isEmpty()) return@LaunchedEffect
         var tracks = 0
         var waypoints = 0
         val importedTracks = mutableListOf<Track>()
@@ -611,12 +611,6 @@ fun App() {
             ""
         }
         val problems = buildList {
-            if (noAccess) {
-                add(
-                    if (en) "No folder picked for scanning — add one in Settings → Files."
-                    else "Не выбрана папка для поиска — добавьте её в Настройках → Файлы."
-                )
-            }
             if (failed.isNotEmpty()) {
                 add((if (en) "Could not import: " else "Не удалось импортировать: ") + failed.joinToString(", "))
             }
