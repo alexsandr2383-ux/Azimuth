@@ -1,0 +1,86 @@
+package ru.azimut.app
+
+import ru.azimut.app.core.model.PoiTypes
+import ru.azimut.app.core.platform.PlatformFiles
+import ru.azimut.app.core.storage.SettingsStore
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * Old settings.json files keep a saved poiTypes set, so new POI types stay invisible
+ * after an update unless load() bumps the version. These tests pin both migrations
+ * and their idempotency.
+ */
+class SettingsStoreTest {
+    private var oldHome: String? = null
+    private var temp: java.io.File? = null
+
+    @BeforeTest
+    fun setUp() {
+        oldHome = System.getProperty("user.home")
+        temp = Files.createTempDirectory("azimuth-settings").toFile()
+        System.setProperty("user.home", temp!!.absolutePath)
+        PlatformFiles.ensureDirs()
+    }
+
+    @AfterTest
+    fun tearDown() {
+        System.setProperty("user.home", oldHome)
+        temp?.deleteRecursively()
+    }
+
+    @Test
+    fun versionZeroGetsCacheAndCompetition() {
+        PlatformFiles.writeText(
+            "settings.json",
+            """{"language":"ru","poiTypes":["water","shelter"],"poiTypesVersion":0}""",
+        )
+        val loaded = SettingsStore().load()
+        assertTrue(PoiTypes.CACHE in loaded.poiTypes)
+        assertTrue(PoiTypes.COMPETITION in loaded.poiTypes)
+        assertTrue(PoiTypes.WATER in loaded.poiTypes)
+        assertEquals(2, loaded.poiTypesVersion)
+    }
+
+    @Test
+    fun versionOneGetsOnlyCompetition() {
+        PlatformFiles.writeText(
+            "settings.json",
+            """{"poiTypes":["water","${PoiTypes.CACHE}"],"poiTypesVersion":1}""",
+        )
+        val loaded = SettingsStore().load()
+        assertTrue(PoiTypes.COMPETITION in loaded.poiTypes)
+        assertTrue(PoiTypes.CACHE in loaded.poiTypes)
+        assertEquals(2, loaded.poiTypesVersion)
+    }
+
+    @Test
+    fun versionTwoIsNotChangedAndSurvivesRoundTrip() {
+        val raw = """{"language":"en","poiTypes":["water","shelter"],"poiTypesVersion":2}"""
+        PlatformFiles.writeText("settings.json", raw)
+
+        val first = SettingsStore().load()
+        val second = SettingsStore().load()
+        assertEquals(first, second)
+        assertEquals(setOf("water", "shelter"), first.poiTypes)
+        assertEquals(2, first.poiTypesVersion)
+        // load() must not rewrite the file: no migration happened.
+        assertEquals(raw, PlatformFiles.readText("settings.json"))
+
+        // Saving a migrated file keeps its content stable on the next load.
+        SettingsStore().save(first)
+        assertEquals(first, SettingsStore().load())
+    }
+
+    @Test
+    fun emptyPoiTypesBecomeDefaults() {
+        PlatformFiles.writeText("settings.json", """{"poiTypes":[],"poiTypesVersion":0}""")
+        val loaded = SettingsStore().load()
+        assertEquals(PoiTypes.defaults, loaded.poiTypes)
+        assertEquals(2, loaded.poiTypesVersion)
+    }
+}

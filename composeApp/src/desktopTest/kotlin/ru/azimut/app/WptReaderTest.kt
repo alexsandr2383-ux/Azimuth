@@ -61,6 +61,31 @@ class WptReaderTest {
     }
 
     @Test
+    fun emptyFileAndHeaderOnlyGiveNothing() {
+        assertTrue(WptReader.parse(cp1251("")).isEmpty())
+        assertTrue(WptReader.parse(cp1251(header + "\n")).isEmpty())
+    }
+
+    @Test
+    fun shortLineWithoutTailTakesDescriptionAtIndexTen() {
+        // 17 fields: no 7-field Ozi tail, so the description is a single field at index 10.
+        val file = header + "\n" +
+            "1,TR1,44.1,38.1,37838.0,117,1,6,0,65535,Описание без хвоста,2,0,0,-777,6,0\n"
+        val point = WptReader.parse(cp1251(file)).single()
+        assertEquals("Описание без хвоста", point.description)
+        assertEquals(null, point.altitude)
+    }
+
+    @Test
+    fun zeroAltitudeIsKeptAsZero() {
+        // "0" is a real sea-level altitude, not the -777 "none" marker.
+        val file = header + "\n" +
+            "1,TR1,44.1,38.1,37838.0,117,1,6,0,65535,Нулевая высота,2,0,0,0,6,0,17\n"
+        val point = WptReader.parse(cp1251(file)).single()
+        assertEquals(0.0, point.altitude!!, 1e-9)
+    }
+
+    @Test
     fun skipsBrokenLines() {
         val file = header + "\n" +
             "1,TR1,44.1,38.1,37838.0,117,1,6,0,65535,ok,2,0,0,-777,6,0,17\n" +

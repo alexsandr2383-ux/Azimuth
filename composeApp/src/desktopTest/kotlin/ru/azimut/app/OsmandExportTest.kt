@@ -78,4 +78,33 @@ class OsmandExportTest {
         val parsed = OsmandExport.parse(osf("settings.xml" to "<x/>"), "enduro")
         assertTrue(parsed.waypoints.isEmpty() && parsed.tracks.isEmpty())
     }
+
+    @Test
+    fun nestedFoldersAreBothRead() {
+        // A real .osf nests the tracks by year: tracks/2026/x.gpx, and favorites one level down.
+        val parsed = OsmandExport.parse(
+            osf(
+                "tracks/2026/x.gpx" to track,
+                "favorites/favorites.gpx" to favorites,
+            ),
+            "enduro",
+        )
+        assertEquals(1, parsed.tracks.size)
+        assertEquals("Трек из OsmAnd", parsed.tracks[0].name)
+        assertEquals(2, parsed.tracks[0].points.size)
+        assertEquals(2, parsed.waypoints.size)
+    }
+
+    @Test
+    fun corruptZipGivesEmptyWithoutThrowing() {
+        val parsed = OsmandExport.parse("not a zip at all".toByteArray(Charsets.UTF_8), "enduro")
+        assertTrue(parsed.waypoints.isEmpty() && parsed.tracks.isEmpty())
+    }
+
+    @Test
+    fun zipWithoutGpxEntriesGivesEmpty() {
+        // Valid zip, but no GPX inside: zero entries (the settings-only archive is covered above).
+        val parsed = OsmandExport.parse(osf(), "enduro")
+        assertTrue(parsed.waypoints.isEmpty() && parsed.tracks.isEmpty())
+    }
 }

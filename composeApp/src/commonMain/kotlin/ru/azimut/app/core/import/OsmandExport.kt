@@ -12,10 +12,12 @@ import ru.azimut.app.core.model.Waypoint
 object OsmandExport {
     data class Parsed(val tracks: List<Track>, val waypoints: List<Waypoint>)
 
-    private const val MAX_TOTAL_BYTES = 128L * 1024 * 1024
+    // Only GPX entries are extracted, and the total is capped: an .osf can be a
+    // multi-gigabyte archive with maps, which must not be unpacked in memory.
+    private const val MAX_TOTAL_BYTES = 32L * 1024 * 1024
 
     fun parse(bytes: ByteArray, fallbackProfile: String): Parsed {
-        val entries = ZipKml.entries(bytes, MAX_TOTAL_BYTES)
+        val entries = ZipKml.entries(bytes, MAX_TOTAL_BYTES, setOf("gpx"))
         val tracks = mutableListOf<Track>()
         val points = mutableListOf<Waypoint>()
         for ((name, data) in entries) {

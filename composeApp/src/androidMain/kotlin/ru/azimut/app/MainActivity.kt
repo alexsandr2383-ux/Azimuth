@@ -89,8 +89,50 @@ class MainActivity : ComponentActivity() {
     /** Copies a shared/opened file into NavData/import; true when something was written. */
     private fun importShared(uri: android.net.Uri, mime: String?): Boolean = runCatching {
         val dir = java.io.File(getExternalFilesDir(null), "NavData/import").apply { mkdirs() }
-        var name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
-            ?.takeIf { it.isNotBlank() } ?: "shared"
+        val target = uniqueTarget(dir, displayName(uri, mime))
+        // Copy through a temp file: an interrupted share must not leave a half-written
+        // file that the scanner would later try to import forever.
+        val tmp = java.io.File(dir, ".incoming-${System.currentTimeMillis()}")
+        val limit = 64L * 1024 * 1024
+        var copied = 0L
+        val input = contentResolver.openInputStream(uri) ?: return false
+        input.use { inp ->
+            tmp.outputStream().use { out ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = inp.read(buffer)
+                    if (read < 0) break
+                    copied += read
+                    if (copied > limit) {
+                        tmp.delete()
+                        return false
+                    }
+                    out.write(buffer, 0, read)
+                }
+            }
+        }
+        if (!tmp.renameTo(target)) {
+            tmp.copyTo(target, overwrite = true)
+            tmp.delete()
+        }
+        target.length() > 0
+    }.getOrDefault(false)
+
+    /** Provider display name (lastPathSegment is often just a numeric id). */
+    private fun displayName(uri: android.net.Uri, mime: String?): String {
+        val fromProvider = runCatching {
+            contentResolver.query(
+                uri,
+                arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null,
+            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+        }.getOrNull()
+        var name = (fromProvider ?: uri.lastPathSegment ?: "shared")
+            .substringAfterLast('/')
+            .substringAfterLast(':')
+        if (name.isBlank()) name = "shared"
         if (!name.contains('.')) {
             name += when {
                 mime?.contains("gpx") == true -> ".gpx"
@@ -100,12 +142,22 @@ class MainActivity : ComponentActivity() {
                 else -> ".gpx"
             }
         }
-        val target = java.io.File(dir, name)
-        contentResolver.openInputStream(uri)?.use { input ->
-            target.outputStream().use { output -> input.copyTo(output) }
-        } ?: return false
-        target.length() > 0
-    }.getOrDefault(false)
+        return name
+    }
+
+    private fun uniqueTarget(dir: java.io.File, name: String): java.io.File {
+        var candidate = java.io.File(dir, name)
+        if (!candidate.exists()) return candidate
+        val base = name.substringBeforeLast('.', name)
+        val ext = name.substringAfterLast('.', "")
+        var index = 2
+        while (candidate.exists()) {
+            val suffix = if (ext.isEmpty()) " ($index)" else " ($index).$ext"
+            candidate = java.io.File(dir, base + suffix)
+            index++
+        }
+        return candidate
+    }
 
     override fun onStart() {
         super.onStart()

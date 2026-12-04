@@ -99,6 +99,8 @@ object AutoScan {
 
     private fun fingerprint(name: String): String? = when {
         name.endsWith(".kmz", ignoreCase = true) ||
+            name.endsWith(".osf", ignoreCase = true) ||
+            name.endsWith(".mbtiles", ignoreCase = true) ||
             name.endsWith(".sqlitedb", ignoreCase = true) ||
             name.endsWith(".gpkg", ignoreCase = true) ||
             name.endsWith(".hgt", ignoreCase = true) ||

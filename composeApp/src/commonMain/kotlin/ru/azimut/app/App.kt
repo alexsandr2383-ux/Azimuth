@@ -266,6 +266,8 @@ fun App() {
             following = false
         }
         backgroundTracks = backgroundTracks.filterNot { it.id == id }
+        // Keep the saved selection in sync, otherwise every launch retries missing ids.
+        updateSettings(settings.copy(shownTrackIds = backgroundTracks.map { it.id }.toSet()))
         summaries = trackStore.list()
         trash = trackStore.listTrash()
     }
@@ -413,6 +415,7 @@ fun App() {
                             }
                             tracks += savedTracks.size
                             importedTracks += savedTracks
+                            var saved = true
                             if (parsed.waypoints.isNotEmpty()) {
                                 val next = withContext(Dispatchers.Default) {
                                     val ids = parsed.waypoints.map { it.id }.toSet()
@@ -421,9 +424,11 @@ fun App() {
                                 if (savePoints(next)) {
                                     points = next
                                     waypoints += parsed.waypoints.size
+                                } else {
+                                    saved = false
                                 }
                             }
-                            done += file
+                            if (saved) done += file else failed += file.name
                         }
                     }
                 }
@@ -447,14 +452,17 @@ fun App() {
                         }
                         tracks += savedTracks.size
                         importedTracks += savedTracks
+                        var saved = true
                         if (parsed.waypoints.isNotEmpty()) {
                             val next = points + parsed.waypoints.map { w -> if (w.source.isBlank()) w.copy(source = file.name) else w }
                             if (savePoints(next)) {
                                 points = next
                                 waypoints += parsed.waypoints.size
+                            } else {
+                                saved = false
                             }
                         }
-                        done += file
+                        if (saved) done += file else failed += file.name
                     }
                 }
                 lower.endsWith(".wpt") -> {
@@ -557,6 +565,9 @@ fun App() {
             // as "nothing happened" and hides the whole mechanism from the user.
             // Points-only imports must not wipe the saved track selection.
             if (importedTracks.isNotEmpty()) {
+                // The journal is built from summaries: refresh them, otherwise freshly
+                // imported tracks show on the map but stay absent from Collections.
+                summaries = withContext(Dispatchers.Default) { trackStore.list() }
                 val nextShown = (backgroundTracks + importedTracks).distinctBy { it.id }.takeLast(12)
                 backgroundTracks = nextShown
                 updateSettings(
@@ -624,15 +635,22 @@ fun App() {
                     onOpenJournal = { navigate(Screen.Journal) },
                     onShowAllTracks = {
                         scope.launch {
+                            // Never load the whole journal: dozens of long tracks would
+                            // exhaust memory and stall the first frame.
+                            val recent = summaries.take(12)
                             val all = withContext(Dispatchers.IO) {
-                                summaries.mapNotNull { s ->
+                                recent.mapNotNull { s ->
                                     runCatching { trackStore.load(s.id) }.getOrNull()
                                 }
                             }
                             showTracks(all)
                         }
                     },
-                    onHideAllTracks = { showTracks(emptyList()) },
+                    onHideAllTracks = {
+                        shownTrack = null
+                        following = false
+                        showTracks(emptyList())
+                    },
                     onOpenRoutes = { navigate(Screen.Routes) },
                     trackSummaries = summaries,
                     onShowSaved = { summary, follow ->
@@ -703,16 +721,7 @@ fun App() {
                         shownTrack?.let { add(it.id) }
                         backgroundTracks.forEach { add(it.id) }
                     },
-                    onToggleShown = { track ->
-                        if (shownTrack?.id == track.id) {
-                            shownTrack = null
-                            following = false
-                        } else if (backgroundTracks.any { it.id == track.id }) {
-                            backgroundTracks = backgroundTracks.filterNot { it.id == track.id }
-                        } else {
-                            backgroundTracks = backgroundTracks + track
-                        }
-                    },
+                    onToggleShown = { track -> toggleTrackShown(track) },
                     onShowComparison = { recorded, planned ->
                         shownTrack = recorded
                         following = false

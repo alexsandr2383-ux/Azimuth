@@ -139,6 +139,10 @@ object PoiCache {
         var sawNetwork = false
         var lastBusy = false
         for (attempt in 0 until 2) {
+            if (attempt > 0) {
+                // A short pause between rounds: busy mirrors usually recover within seconds.
+                kotlinx.coroutines.delay(1500)
+            }
             for (endpoint in ENDPOINTS) {
                 val resp = PlatformHttp.request(
                     "POST",
@@ -146,13 +150,10 @@ object PoiCache {
                     mapOf("Content-Type" to "application/x-www-form-urlencoded"),
                     body,
                 )
-                if (resp == null) {
-                    lastBusy = false
-                    continue
-                }
+                if (resp == null) continue
                 sawNetwork = true
                 when {
-                    resp.status == 429 || resp.status == 504 || resp.status == 502 -> {
+                    resp.status >= 500 || resp.status == 429 -> {
                         lastBusy = true
                         continue
                     }
@@ -161,10 +162,9 @@ object PoiCache {
                 val entries = runCatching {
                     parseOverpass(resp.body.toString(Charsets.UTF_8))
                 }.getOrDefault(emptyList())
-                if (entries.isEmpty()) {
-                    lastBusy = true
-                    continue
-                }
+                // A valid empty answer means the area has no POIs — retrying mirrors
+                // would just keep the user waiting for nothing.
+                if (entries.isEmpty()) return Result(Outcome.EMPTY, 0)
                 val region = Region(lMin, gMin, lMax, gMax, System.currentTimeMillis(), entries)
                 PlatformFiles.ensureDirs()
                 PlatformFiles.writeText(
@@ -174,8 +174,6 @@ object PoiCache {
                 invalidate()
                 return Result(Outcome.OK, entries.size)
             }
-            // A short pause between rounds: busy mirrors usually recover within seconds.
-            kotlinx.coroutines.delay(1500)
         }
         return when {
             !sawNetwork -> Result(Outcome.NO_NET, 0)
