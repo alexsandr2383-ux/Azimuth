@@ -49,11 +49,10 @@ class RecordingWidgetProvider : AppWidgetProvider() {
             openApp(context)
             return
         }
-        val started = runCatching { RecordingControl.startWithSavedSettings() }.isSuccess
-        if (!started) {
-            runCatching { TrackRecorder.stopAndSaveAsync() }
-            openApp(context)
-        }
+        // Android 12+ forbids starting a foreground service from a broadcast, so the
+        // widget cannot begin recording on its own: it opens the app, which starts
+        // recording while in the foreground.
+        openApp(context, startRecording = true)
     }
 
     private fun hasLocationPermission(context: Context): Boolean {
@@ -68,11 +67,12 @@ class RecordingWidgetProvider : AppWidgetProvider() {
         return fine || coarse
     }
 
-    private fun openApp(context: Context) {
+    private fun openApp(context: Context, startRecording: Boolean = false) {
         runCatching {
             context.startActivity(
                 Intent(context, MainActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    if (startRecording) putExtra(EXTRA_START_RECORDING, true)
                 },
             )
         }
@@ -99,5 +99,6 @@ class RecordingWidgetProvider : AppWidgetProvider() {
 
     companion object {
         private const val ACTION_RECORD = "ru.azimut.app.widget.RECORD"
+        const val EXTRA_START_RECORDING = "ru.azimut.app.widget.START_RECORDING"
     }
 }

@@ -73,6 +73,14 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(AppCommands.EXTRA_WHERE_AM_I, false) == true) {
             AppCommands.requestWhereAmI()
         }
+        // Widget "REC": recording is started here, in the foreground, because Android 12+
+        // does not allow a foreground service to be started from a widget broadcast.
+        if (intent?.getBooleanExtra(ru.azimut.app.widget.RecordingWidgetProvider.EXTRA_START_RECORDING, false) == true) {
+            if (!ru.azimut.app.core.location.TrackRecorder.state.value.recording) {
+                runCatching { ru.azimut.app.core.location.RecordingControl.startWithSavedSettings() }
+            }
+            intent.removeExtra(ru.azimut.app.widget.RecordingWidgetProvider.EXTRA_START_RECORDING)
+        }
         // "Share" from OsmAnd/Guru/etc: the file is copied into NavData/import and the
         // activity restarts, so the normal startup scan imports it.
         val uri = when (intent?.action) {
