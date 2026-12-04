@@ -128,23 +128,32 @@ actual object PlatformFiles {
     }
 
     actual fun scanExternalFiles(): List<String> {
-        val found = mutableListOf<String>()
+        // A file reachable through two overlapping trees must appear once: duplicates would be
+        // imported twice (tracks, points).
+        val found = LinkedHashSet<String>()
         scanTrees().forEach { walkTree(it, found, 0) }
-        return found
+        return found.toList()
     }
 
     private fun walkTree(
         tree: android.net.Uri,
-        found: MutableList<String>,
+        found: MutableSet<String>,
         depth: Int,
     ) {
         if (depth > 8 || found.size >= 500) return
+        // A tree root URI is /tree/<id>, not /document/<id>: getDocumentId() throws there, which
+        // silently killed the whole scan. Children built below are document URIs.
+        val parentId =
+            runCatching {
+                if (android.provider.DocumentsContract.isDocumentUri(AndroidApp.context, tree)) {
+                    android.provider.DocumentsContract.getDocumentId(tree)
+                } else {
+                    android.provider.DocumentsContract.getTreeDocumentId(tree)
+                }
+            }.getOrNull() ?: return
         val children =
             runCatching {
-                android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(
-                    tree,
-                    android.provider.DocumentsContract.getDocumentId(tree),
-                )
+                android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
             }.getOrNull() ?: return
         val projection =
             arrayOf(

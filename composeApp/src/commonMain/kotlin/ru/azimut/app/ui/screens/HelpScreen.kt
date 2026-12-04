@@ -383,8 +383,8 @@ fun HelpScreen(onBack: () -> Unit) {
                         "конфликты получают копию с суффиксом. Пароль WebDAV хранится в защищённом " +
                         "хранилище платформы (на Windows — зашифрованным локальным ключом). " +
                         "SMB не поддерживается: потребовала бы тяжёлую нативную зависимость.",
-                    "SOS — a button in the map menu: large coordinates, altitude, time, bearing and " +
-                        "distance to base/rally, copy and SMS. No automatic calls; everything works offline.\n" +
+                    "There is no separate SOS panel: coordinates, copy and share live in the waypoint " +
+                        "dialog, and the bearing to base/rally comes from «Compass to this point».\n" +
                         "Sync (Settings → NavData sync): a local/USB folder or WebDAV. A zip backup is " +
                         "created first; files are never silently deleted — conflicts get a suffixed copy. " +
                         "The WebDAV password lives in the platform secure store (on Windows encrypted " +

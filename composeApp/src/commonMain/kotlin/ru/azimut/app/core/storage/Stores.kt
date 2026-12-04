@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import ru.azimut.app.core.gpx.Gpx
+import ru.azimut.app.core.log.AppLog
 import ru.azimut.app.core.model.AppSettings
 import ru.azimut.app.core.model.PoiTypes
 import ru.azimut.app.core.model.Track
@@ -82,24 +83,32 @@ class SettingsStore {
         return next
     }
 
-    fun save(settings: AppSettings) {
+    /** False when settings.json could not be written; callers show the failure instead of lying. */
+    fun save(settings: AppSettings): Boolean {
         PlatformFiles.ensureDirs()
-        runCatching { PlatformFiles.writeText("settings.json", json.encodeToString(settings)) }
+        return runCatching {
+            PlatformFiles.writeText("settings.json", json.encodeToString(settings))
+            true
+        }.onFailure { AppLog.error("STORE", "settings.json write failed", it) }.getOrDefault(false)
     }
 }
 
 class PointsStore {
     fun load(): List<Waypoint> = loadOrPreserve<List<Waypoint>>("points.json") ?: emptyList()
 
-    fun save(points: List<Waypoint>) {
+    /** False when points.json could not be written; callers keep the edit visibly unsaved. */
+    fun save(points: List<Waypoint>): Boolean {
         PlatformFiles.ensureDirs()
         val jsonText = json.encodeToString(points)
-        runCatching {
-            // Snapshot the state we are about to overwrite, so an import or a wipe can be undone.
-            PointsBackup.capture(jsonText)
+        // Snapshot the state we are about to overwrite, so an import or a wipe can be undone.
+        // It has its own guard: a full disk or a failed snapshot must never block the actual save.
+        runCatching { PointsBackup.capture(jsonText) }
+            .onFailure { AppLog.error("STORE", "points snapshot failed", it) }
+        return runCatching {
             PlatformFiles.writeText("points.json", jsonText)
             PlatformFiles.writeText("points.gpx", Gpx.writeWaypoints(points))
-        }
+            true
+        }.onFailure { AppLog.error("STORE", "points.json write failed", it) }.getOrDefault(false)
     }
 }
 

@@ -10,7 +10,7 @@
 - Готовые файлы релиза — в `dist/` (gitignore): APK, `Azimuth-0.6.0.msi`, `Azimuth-0.6.0.exe`,
   `Azimuth-0.6.0-windows-portable.zip`, `composeApp/build/outputs/bundle/release/*.aab`.
 - Подпись APK неизменна: SHA-256 `b372bcde…ffa7`.
-- Тесты: **177**, 0 падений (`:composeApp:desktopTest`). Android-юнит-тестов по-прежнему нет.
+- Тесты: **183**, 0 падений (`:composeApp:desktopTest`). Android-юнит-тестов по-прежнему нет.
 
 ## Сборка
 

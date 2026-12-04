@@ -22,6 +22,8 @@ jobs:
       - name: Accept Android SDK licences
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
       - uses: gradle/actions/setup-gradle@v4
+      - name: Style and static analysis
+        run: ./gradlew :composeApp:ktlintCheck :composeApp:detekt --console=plain
       - name: Desktop tests
         run: ./gradlew :composeApp:desktopTest --console=plain
       - name: Summarise failing tests

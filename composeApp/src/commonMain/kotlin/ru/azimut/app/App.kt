@@ -241,7 +241,7 @@ fun App() {
         settingsSaveJob.value =
             appScope.launch(Dispatchers.IO) {
                 kotlinx.coroutines.delay(300)
-                runCatching { settingsStore.save(next) }
+                withContext(Dispatchers.IO) { settingsStore.save(next) }
             }
     }
 
@@ -306,7 +306,7 @@ fun App() {
     // The mutex keeps writes in order when several edits happen quickly.
     val savePoints: suspend (List<Waypoint>) -> Boolean = { next ->
         pointsSaveMutex.withLock {
-            withContext(Dispatchers.Default) { runCatching { pointsStore.save(next) }.isSuccess }
+            withContext(Dispatchers.IO) { runCatching { pointsStore.save(next) }.getOrDefault(false) }
         }
     }
     val addPoint: (Waypoint) -> Unit = { point ->

@@ -79,7 +79,7 @@ class WebDavStorage(
             if (!ensuredDirs.add(prefix + "/")) continue
             val headers = mutableMapOf<String, String>()
             authHeader()?.let { headers["Authorization"] = it }
-            val resp = PlatformHttp.request("MKCOL", "$root/${url(prefix)}/", headers)
+            val resp = PlatformHttp.request("MKCOL", "${url(prefix)}/", headers)
             // 405 = already exists (some servers answer that instead of 201).
             if (resp == null || (resp.status !in 200..299 && resp.status != 405)) {
                 ensuredDirs.remove(prefix + "/")

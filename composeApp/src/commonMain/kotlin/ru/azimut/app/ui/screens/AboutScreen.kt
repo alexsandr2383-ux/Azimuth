@@ -46,7 +46,7 @@ fun AboutScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             Info(tr("Версия", "Version"), ru.azimut.app.AppInfo.VERSION)
             Info(tr("Платформа", "Platform"), PlatformInfo.name)
-            Info(tr("Минимальные версии", "Minimum versions"), "Android 8.0 · Windows 10 (1903) · iOS 15")
+            Info(tr("Минимальные версии", "Minimum versions"), "Android 8.0 · Windows 10 (1903)")
 
             Spacer(Modifier.height(16.dp))
             Text(tr("Приватность", "Privacy"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
