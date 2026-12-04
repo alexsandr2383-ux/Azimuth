@@ -370,3 +370,12 @@ uiautomator, черновики .py/.kt/.json, тестовые GPX, стары�
   (`Triple<название, точка, текст дистанции>`) — расчёт расстояния остался в экране.
 - `MapScreen.kt`: 2335 → 2223 строки. Проверка: `ktlintCheck`, `detekt`, `desktopTest` (177),
   Android и desktop компилируются, приложение запускается.
+
+### Compose UI-тесты (2026-12-04)
+
+- В `desktopTest` добавлены `compose.uiTest` и `compose.desktop.currentOs` (нужен
+  `@OptIn(ExperimentalComposeLibrary::class)` на блоке зависимостей).
+- `MapScreenDialogsTest`: 6 тестов на `runComposeUiTest` — типы POI (счётчики, тапы по строке,
+  «Все/Ничего/Готово»), переименование трека (trim, отказ на пустом имени), предупреждение о
+  тропах, «Выйти отсюда» (пустые цели и выбор цели с дистанцией).
+- Тестов теперь **183**, 0 падений.

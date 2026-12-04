@@ -84,8 +84,12 @@ kotlin {
             }
         }
         val desktopTest by getting {
+            @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
             dependencies {
                 implementation(kotlin("test"))
+                // Compose UI tests for the map dialogs (runComposeUiTest).
+                implementation(compose.uiTest)
+                implementation(compose.desktop.currentOs)
             }
         }
     }

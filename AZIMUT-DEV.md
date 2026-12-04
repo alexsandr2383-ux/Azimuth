@@ -12,7 +12,7 @@
 .\gradlew.bat bundleRelease                                     # AAB: composeApp\build\outputs\bundle\release\
 .\gradlew.bat createDistributable                               # Desktop: composeApp\build\compose\binaries\main\app\Azimuth\Azimuth.exe
 .\gradlew.bat packageExe packageMsi                             # установщики (WiX Gradle скачивает сам)
-.\gradlew.bat desktopTest                                       # unit-тесты (177)
+.\gradlew.bat desktopTest                                       # unit-тесты (183, включая Compose UI-тесты диалогов)
 .\gradlew.bat ktlintCheck detekt                                 # стиль и статический анализ
 ```
 
@@ -125,7 +125,7 @@ powershell: Word COM → SaveAs(..., 17)   # xelatex/pandoc-pdf на машин�
 1. **P5 iOS** — только при наличии Mac; архитектура готова (expect/actual изолированы).
 2. **Нижняя навигационная панель** — сделана в 0.3.4 (ширина < 600 dp; выпадающее меню карты сохранено).
 3. Идеи на потом: кластеры POI на Android, поиск АЗС для трамплинов-топлива (нужен офлайн-источник данных).
-4. Тесты: синк/DEM/ретеншн/ДП/EXIF/TileDb-битые/трек-сравнение/топливо/автобэкап покрыты (`desktopTest`); осталась Compose UI-инфраструктура (uiTest + правила навигации). Android-юнит-тестов по-прежнему нет: общий код тестируется на JVM.
+4. Тесты: синк/DEM/ретеншн/ДП/EXIF/TileDb-битые/трек-сравнение/топливо/автобэкап покрыты; Compose UI-тесты появились (`MapScreenDialogsTest`, `compose.uiTest`); дальше — правила навигации и экранные сценарии. Android-юнит-тестов по-прежнему нет: общий код тестируется на JVM.
 5. **Форматы координат (ввод/импорт точек)** — сейчас только десятичные градусы (DD). Нужны автоопределение и/или выбор формата при импорте и ручном вводе (файлы организаторов/геокэшинг, сотни точек): DDM (N 55° 12.345'), DMS, варианты разделителей/колонок CSV и т.п.; уточнить по реальному файлу.
 6. **Подключение карт «как в AlpineQuest»** — уточнить сценарий (URL-шаблоны {s}/TMS {-y}/quadkey, WMS/WMTS, импорт каталогов/описаний провайдеров, пакетная загрузка области для пользовательских XYZ и др.); сейчас: XYZ {z}/{x}/{y} + растровый MBTiles (импорт .sqlitedb/.gpkg).
 
