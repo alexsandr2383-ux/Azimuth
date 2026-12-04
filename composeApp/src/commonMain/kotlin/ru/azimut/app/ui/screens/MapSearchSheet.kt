@@ -31,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import ru.azimut.app.core.model.GeoPoint
 import ru.azimut.app.core.model.Waypoint
@@ -56,8 +55,8 @@ internal fun MapSearchSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color(0xFFF2F2F7),
-        contentColor = Color(0xFF1C1C1E),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
             Modifier.navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 12.dp),
@@ -72,10 +71,18 @@ internal fun MapSearchSheet(
             )
             if (q.isEmpty()) {
                 // Show the saved points right away instead of an empty hint.
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White)) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                ) {
                     LazyColumn(Modifier.heightIn(max = 420.dp)) {
                         items(points.take(20), key = { it.id }) { point ->
-                            if (point !== points.first()) HorizontalDivider(Modifier.padding(start = 16.dp), color = Color(0xFFE5E5EA))
+                            if (point !== points.first()) {
+                                HorizontalDivider(
+                                    Modifier.padding(start = 16.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                )
+                            }
                             ResultRow(
                                 Icons.Filled.Place,
                                 point.name.ifBlank { tr("Без названия", "Unnamed") },
@@ -88,10 +95,13 @@ internal fun MapSearchSheet(
                 Text(
                     tr("Ничего не найдено", "Nothing found"),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFF8E8E93),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White)) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                ) {
                     if (coords != null) {
                         ResultRow(
                             Icons.Filled.Navigation,
@@ -101,7 +111,12 @@ internal fun MapSearchSheet(
                     }
                     LazyColumn(Modifier.heightIn(max = 420.dp)) {
                         items(matches, key = { it.id }) { point ->
-                            if (coords != null || point !== matches.first()) HorizontalDivider(Modifier.padding(start = 16.dp), color = Color(0xFFE5E5EA))
+                            if (coords != null || point !== matches.first()) {
+                                HorizontalDivider(
+                                    Modifier.padding(start = 16.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                )
+                            }
                             ResultRow(
                                 Icons.Filled.Place,
                                 point.name.ifBlank { tr("Без названия", "Unnamed") },
@@ -121,10 +136,10 @@ private fun ResultRow(icon: androidx.compose.ui.graphics.vector.ImageVector, tit
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = MapAccent)
+        Icon(icon, contentDescription = null, tint = mapSheetAccent())
         Column(Modifier.padding(start = 14.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = Color(0xFF1C1C1E), maxLines = 1)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color(0xFF8E8E93), maxLines = 1)
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
 }

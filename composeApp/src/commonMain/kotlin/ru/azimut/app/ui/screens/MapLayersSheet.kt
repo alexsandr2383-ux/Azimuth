@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -38,11 +39,6 @@ import ru.azimut.app.core.map.MapStyles
 import ru.azimut.app.core.model.AppSettings
 import ru.azimut.app.ui.tr
 
-private val SheetBg = Color(0xFFF2F2F7)
-private val CardBg = Color.White
-private val TextMain = Color(0xFF1C1C1E)
-private val TextHint = Color(0xFF8E8E93)
-
 /**
  * Guru-style layers sheet with three tabs: «Слои» (overlays, POI, relief),
  * «Офлайн-карты» (imported maps) and «Онлайн-карты» (built-in and XYZ sources).
@@ -60,11 +56,12 @@ internal fun MapLayersSheet(
     var tab by remember { mutableIntStateOf(0) }
     val (offline, online) = allStyles.partition { it.localPath != null }
     val lang = settings.language
+    val accent = mapSheetAccent()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = SheetBg,
-        contentColor = TextMain,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(Modifier.navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth()) {
@@ -80,18 +77,18 @@ internal fun MapLayersSheet(
                     ) {
                         Text(
                             title,
-                            color = if (selected) MapAccent else TextMain,
+                            color = if (selected) accent else MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.SemiBold,
-                            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             softWrap = false,
                             modifier = Modifier.padding(vertical = 8.dp),
                         )
-                        Box(Modifier.fillMaxWidth().height(2.dp).background(if (selected) MapAccent else Color.Transparent))
+                        Box(Modifier.fillMaxWidth().height(2.dp).background(if (selected) accent else Color.Transparent))
                     }
                 }
             }
-            HorizontalDivider(color = Color(0xFFE5E5EA))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Column(
                 Modifier.fillMaxWidth().padding(12.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -174,16 +171,24 @@ private fun StyleRows(styles: List<MapStyle>, settings: AppSettings, onSettingsC
 
 @Composable
 private fun Card(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CardBg)) { content() }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+    ) { content() }
 }
 
 @Composable
-private fun Divider() = HorizontalDivider(Modifier.padding(start = 16.dp), color = Color(0xFFE5E5EA))
+private fun Divider() =
+    HorizontalDivider(Modifier.padding(start = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
 @Composable
 private fun Hint(text: String) =
-    Text(text, color = TextHint, style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-        modifier = Modifier.padding(horizontal = 6.dp))
+    Text(
+        text,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(horizontal = 6.dp),
+    )
 
 @Composable
 private fun ChoiceRow(title: String, selected: Boolean, onClick: () -> Unit) {
@@ -191,8 +196,8 @@ private fun ChoiceRow(title: String, selected: Boolean, onClick: () -> Unit) {
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, Modifier.weight(1f), color = TextMain)
-        if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = MapAccent)
+        Text(title, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
+        if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = mapSheetAccent())
     }
 }
 
@@ -202,7 +207,7 @@ private fun ToggleRow(title: String, checked: Boolean, onChange: (Boolean) -> Un
         Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, Modifier.weight(1f), color = TextMain)
+        Text(title, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
         Switch(checked = checked, onCheckedChange = null)
     }
 }

@@ -8,7 +8,10 @@ import kotlin.math.abs
 
 /** Height profile of a track, sampled from the DEM store. */
 data class ElevationProfile(
-    /** Height per track point (same index as track.points); null = DEM void/missing. */
+    /**
+     * Smoothed height per track point (same index as track.points): a 5-point median
+     * filter removes isolated GPS altitude spikes; null = DEM void/missing (gaps kept).
+     */
     val heights: List<Double?>,
     val minMeters: Double?,
     val maxMeters: Double?,
@@ -34,12 +37,47 @@ object TrackElevation {
     /** Ascend/descend accumulate only after the height drifts this far (classic hysteresis). */
     private const val SMOOTH_M = 3.0
 
+    /** Half-width of the median filter: a 5-point window removes one or two adjacent spikes. */
+    private const val MEDIAN_RADIUS = 2
+
+    /**
+     * Median filter over the height series. Same length and same gaps: a null entry
+     * (DEM void / no recorded altitude) and a NaN stay where they are, so the chart
+     * still breaks the line at the same points. Each finite value is replaced by the
+     * median of its up-to-5 finite neighbours, which drops isolated GPS spikes
+     * (e.g. -84 m in a 300 m profile) before they can be summed as gain/loss.
+     * Only this derived series is smoothed; track points themselves are untouched.
+     */
+    private fun medianFilter(heights: List<Double?>): List<Double?> {
+        if (heights.size < 3) return heights
+        val filtered = ArrayList<Double?>(heights.size)
+        for (i in heights.indices) {
+            val center = heights[i]
+            if (center == null || center.isNaN()) {
+                filtered.add(center)
+                continue
+            }
+            val from = (i - MEDIAN_RADIUS).coerceAtLeast(0)
+            val to = (i + MEDIAN_RADIUS).coerceAtMost(heights.lastIndex)
+            val window = ArrayList<Double>(MEDIAN_RADIUS * 2 + 1)
+            for (j in from..to) {
+                val h = heights[j] ?: continue
+                if (!h.isNaN()) window.add(h)
+            }
+            window.sort()
+            filtered.add(window[window.size / 2])
+        }
+        return filtered
+    }
+
     /**
      * Samples heights for every point: prefers the recorded GPS altitude? No — the DEM
      * is the reference here; the recorded altitude is used as fallback when DEM has no tile.
      */
     fun analyze(points: List<TrackPoint>, dem: DemStore): ElevationProfile {
-        val heights = points.map { point -> dem.heightAt(point.lat, point.lon) ?: point.altitude }
+        // Single-point GPS altitude spikes are the norm, not the exception: smooth the
+        // derived series before min/max, ascend/descend and the elevation chart.
+        val heights = medianFilter(points.map { point -> dem.heightAt(point.lat, point.lon) ?: point.altitude })
         val known = heights.filterNotNull()
         val min = known.minOrNull()
         val max = known.maxOrNull()

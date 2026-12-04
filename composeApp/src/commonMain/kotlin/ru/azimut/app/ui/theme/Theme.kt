@@ -43,6 +43,13 @@ private val LightColors = lightColorScheme(
     onSurface = Color(0xFF1A1D16),
     surfaceVariant = Color(0xFFE2E7DA),
     onSurfaceVariant = Color(0xFF43493C),
+    // Grouped map sheets: the sheet is the light grey page, cards are white — exactly
+    // the Guru palette the map menus used to hardcode, but now dark-theme aware.
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF7F9F3),
+    surfaceContainer = Color(0xFFF2F2F7),
+    surfaceContainerHigh = Color.White,
+    surfaceContainerHighest = Color(0xFFE2E7DA),
 )
 
 @Composable

@@ -394,6 +394,14 @@ fun App() {
                         failed += file.name
                         continue
                     }
+                    // Our own GPX exports land in Download and were re-imported as new
+                    // tracks on the next launch. A file we wrote is not external data.
+                    if (lower.endsWith(".gpx") && content.startsWith("<?xml") &&
+                        content.contains("creator=\"Azimuth\"", ignoreCase = true)
+                    ) {
+                        done += file
+                        continue
+                    }
                     if (TrackImportDetect.isOopt(content)) {
                         val result = withContext(Dispatchers.Default) {
                             ru.azimut.app.core.import.TrackImport.importOopt(file.name, content)

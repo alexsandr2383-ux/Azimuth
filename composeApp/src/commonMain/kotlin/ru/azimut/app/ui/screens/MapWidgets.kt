@@ -77,6 +77,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -162,6 +163,18 @@ internal val MapAccent = androidx.compose.ui.graphics.Color(0xFF0F766E)
 internal val MapAccentSoft = androidx.compose.ui.graphics.Color(0xFFCDEDE8)
 internal val MapRecordRed = androidx.compose.ui.graphics.Color(0xFFE53935)
 internal val MapButtonShape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+
+/**
+ * Accent inside the map sheets: the teal brand colour on light surfaces, the theme
+ * primary on dark ones, where the dark teal is too dim to read.
+ */
+@Composable
+internal fun mapSheetAccent(): Color =
+    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MapAccent
+    }
 
 @Composable
 internal fun MapControl(

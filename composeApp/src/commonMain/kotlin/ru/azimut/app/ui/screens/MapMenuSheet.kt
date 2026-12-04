@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -44,15 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.azimut.app.ui.tr
 
-private val SheetBackground = Color(0xFFF2F2F7)
-private val GroupColor = Color.White
-private val RowText = Color(0xFF1C1C1E)
-private val SubText = Color(0xFF8E8E93)
-private val Chevron = Color(0xFFC7C7CC)
-
 /**
- * Guru-style grouped menu: white rounded groups, coloured icon tiles.
- *
+ * Guru-style grouped menu: rounded cards, coloured icon tiles.
  * Three row kinds, deliberately different so a tap is predictable:
  *  - navigation: chevron, opens a screen;
  *  - instant action: no chevron (set base, download an area);
@@ -89,8 +83,8 @@ internal fun MapMenuSheet(
         // Four sections need more than half a screen: a partially expanded sheet cut the
         // first row of "Навигация" in half, so open fully and let the list scroll.
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = SheetBackground,
-        contentColor = RowText,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
             Modifier.navigationBarsPadding().verticalScroll(rememberScrollState())
@@ -205,19 +199,22 @@ internal fun MenuSectionLabel(text: String) {
     Text(
         text.uppercase(),
         Modifier.padding(start = 16.dp, top = 4.dp),
-        color = Color(0xFF6D6D72),
-        style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.labelSmall,
     )
 }
 
 @Composable
 internal fun MenuGroup(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(GroupColor)) { content() }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+    ) { content() }
 }
 
 @Composable
 internal fun MenuDivider() {
-    HorizontalDivider(Modifier.padding(start = 64.dp), color = Color(0xFFE5E5EA))
+    HorizontalDivider(Modifier.padding(start = 64.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable
@@ -244,11 +241,11 @@ internal fun MenuRow(
             Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
         }
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text(title, color = RowText)
+            Text(title, color = MaterialTheme.colorScheme.onSurface)
             if (subtitle != null) {
                 Text(
                     subtitle,
-                    color = SubText,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -266,10 +263,16 @@ internal fun MenuRow(
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }
-        if (value != null) Text(value, color = SubText, modifier = Modifier.padding(end = 6.dp))
+        if (value != null) {
+            Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 6.dp))
+        }
         when {
             checked != null -> Switch(checked = checked, onCheckedChange = { onClick() })
-            showChevron -> Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Chevron)
+            showChevron -> Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.outlineVariant,
+            )
         }
     }
 }

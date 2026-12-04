@@ -68,8 +68,8 @@ internal fun PlaceSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color(0xFFF2F2F7),
-        contentColor = Color(0xFF1C1C1E),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
             Modifier
@@ -88,7 +88,7 @@ internal fun PlaceSheet(
                 Text(
                     "${r6(point.lat)}, ${r6(point.lon)}",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFF8E8E93),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             MenuGroup {

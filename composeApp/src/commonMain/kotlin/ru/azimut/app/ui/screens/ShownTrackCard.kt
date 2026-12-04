@@ -1,7 +1,6 @@
 package ru.azimut.app.ui.screens
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -171,61 +169,62 @@ internal fun ShownTrackCard(
         contentColor = Color.White,
     ) {
         Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val trailMeters = remember(track) {
-                    trackSections(track.points)
-                        .filter { it.kind == ru.azimut.app.core.routing.RouteSectionKind.TRAIL }
-                        .sumOf { section -> section.points.zipWithNext { a, b -> distanceMeters(a, b) }.sum() }
+            val trailMeters = remember(track) {
+                trackSections(track.points)
+                    .filter { it.kind == ru.azimut.app.core.routing.RouteSectionKind.TRAIL }
+                    .sumOf { section -> section.points.zipWithNext { a, b -> distanceMeters(a, b) }.sum() }
+            }
+            // The name takes the whole card width: on a phone the inline buttons used to
+            // squeeze it down to «Тр…», so the actions live on their own compact row.
+            Text(
+                (if (track.kind == KIND_ROUTE) tr("План: ", "Plan: ") else tr("Трек: ", "Track: ")) +
+                    track.name + " · " + formatDistance(track.distanceMeters) +
+                    if (trailMeters > 0) {
+                        tr(" · тропы ", " · trails ") + formatDistance(trailMeters)
+                    } else {
+                        ""
+                    },
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                onDownloadMaps?.let { download ->
+                    TextButton(
+                        onClick = download,
+                        contentPadding = PaddingValues(horizontal = 6.dp),
+                    ) {
+                        Text(
+                            tr("Карты вдоль", "Maps along"),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                 }
-                Text(
-                    (if (track.kind == KIND_ROUTE) tr("План: ", "Plan: ") else tr("Трек: ", "Track: ")) +
-                        track.name + " · " + formatDistance(track.distanceMeters) +
-                        if (trailMeters > 0) {
-                            tr(" · тропы ", " · trails ") + formatDistance(trailMeters)
-                        } else {
-                            ""
-                        },
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                TextButton(
+                    onClick = { onFollow(!following) },
+                    contentPadding = PaddingValues(horizontal = 6.dp),
                 ) {
-                    onDownloadMaps?.let { download ->
-                        TextButton(
-                            onClick = download,
-                            contentPadding = PaddingValues(horizontal = 8.dp),
-                        ) {
-                            Text(
-                                tr("Карты вдоль", "Maps along"),
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                        }
-                    }
-                    TextButton(
-                        onClick = { onFollow(!following) },
-                        contentPadding = PaddingValues(horizontal = 8.dp),
-                    ) {
-                        Text(
-                            if (following) tr("Стоп", "Stop") else tr("Вести", "Navigate"),
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
-                    TextButton(
-                        onClick = onHide,
-                        contentPadding = PaddingValues(horizontal = 8.dp),
-                    ) {
-                        Text(
-                            tr("Скрыть", "Hide"),
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
+                    Text(
+                        if (following) tr("Стоп", "Stop") else tr("Вести", "Navigate"),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+                TextButton(
+                    onClick = onHide,
+                    contentPadding = PaddingValues(horizontal = 6.dp),
+                ) {
+                    Text(
+                        tr("Скрыть", "Hide"),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                 }
             }
             if (following) {

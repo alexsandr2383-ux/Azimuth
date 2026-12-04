@@ -38,7 +38,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -201,14 +200,11 @@ fun PointsScreen(
         }
     }
 
-    Scaffold(
-        floatingActionButton = {
-            FloatingActionButton(onClick = { showAdd = true }) {
-                Icon(Icons.Filled.Add, contentDescription = tr("Добавить", "Add"))
-            }
-        }
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+    // Same shell as JournalScreen: a plain Column with BackHeader, which already applies
+    // statusBarsPadding. The old Scaffold added system-bar insets on top of that, so the
+    // title sat ~126 px lower than the «Треки» tab.
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
             BackHeader(tr("Коллекции", "Collections"), onBack)
             ru.azimut.app.ui.components.CollectionsTabs(ru.azimut.app.Screen.Points, onSwitchTab)
             OutlinedTextField(
@@ -434,6 +430,12 @@ fun PointsScreen(
                     }
                 }
             }
+        }
+        FloatingActionButton(
+            onClick = { showAdd = true },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = tr("Добавить", "Add"))
         }
     }
 

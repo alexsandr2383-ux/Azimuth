@@ -108,11 +108,9 @@ internal fun RouteDialog(
     ModalBottomSheet(
         onDismissRequest = { if (!busy) onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color(0xFFF2F2F7),
-        contentColor = Color(0xFF1C1C1E),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
-        // The sheet is light like the other map sheets; the app theme may be dark.
-        MaterialTheme(colorScheme = androidx.compose.material3.lightColorScheme(primary = MapAccent)) {
         Column(
             Modifier.navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -136,7 +134,6 @@ internal fun RouteDialog(
             } else {
                 SavedTracksTab(summaries, onShowSaved, onOpenJournal)
             }
-        }
         }
     }
 }
@@ -341,10 +338,14 @@ private fun SavedTracksTab(
                         )
                     }
                     IconButton(onClick = { onShowSaved(s, true) }) {
-                        Icon(Icons.Filled.Navigation, contentDescription = tr("Вести", "Navigate"), tint = MapAccent)
+                        Icon(
+                            Icons.Filled.Navigation,
+                            contentDescription = tr("Вести", "Navigate"),
+                            tint = mapSheetAccent(),
+                        )
                     }
                 }
-                HorizontalDivider(color = Color(0xFFE5E5EA))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
     }

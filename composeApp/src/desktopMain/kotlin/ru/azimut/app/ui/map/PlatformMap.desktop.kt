@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.TextStyle
@@ -95,6 +96,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan
+import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
@@ -536,6 +538,42 @@ actual fun PlatformMap(
                                 )
                                 onSecondaryTapState(point, change.position)
                                 event.changes.forEach { it.consume() }
+                            }
+                        }
+                    }
+                }
+                // Middle-button drag rotates the map: the phone rotates with two fingers,
+                // the desktop needs an explicit gesture (trackpads cannot rotate).
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val down = awaitPointerEvent()
+                            if (down.type != PointerEventType.Press || !down.buttons.isTertiaryPressed) continue
+                            val w = viewport.width
+                            val h = viewport.height
+                            if (w <= 0 || h <= 0) continue
+                            val first = down.changes.firstOrNull() ?: continue
+                            var lastAngle = atan2(
+                                (first.position.y - h / 2f).toDouble(),
+                                (first.position.x - w / 2f).toDouble(),
+                            )
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull() ?: break
+                                if (!event.buttons.isTertiaryPressed) break
+                                val angle = atan2(
+                                    (change.position.y - h / 2f).toDouble(),
+                                    (change.position.x - w / 2f).toDouble(),
+                                )
+                                var delta = Math.toDegrees(angle - lastAngle)
+                                if (delta > 180) delta -= 360
+                                if (delta < -180) delta += 360
+                                if (abs(delta) > 0.05) {
+                                    state.rotateBy(-delta)
+                                    lastAngle = angle
+                                    onCameraBearingChange(state.bearing.toFloat())
+                                }
+                                change.consume()
                             }
                         }
                     }
@@ -1093,6 +1131,35 @@ actual fun PlatformMap(
                     modifier = Modifier.size(38.dp),
                 ) { Icon(Icons.Filled.Remove, contentDescription = "Zoom out") }
             }
+            // Rotation controls: a trackpad cannot pinch-rotate, and the middle-button
+            // drag is not discoverable, so the map also has explicit buttons.
+            HoverTooltip(tr("Повернуть влево", "Rotate left")) {
+                FilledIconButton(
+                    onClick = {
+                        state.rotateBy(-15.0)
+                        onCameraBearingChange(state.bearing.toFloat())
+                    },
+                    modifier = Modifier.size(38.dp),
+                ) { Text("⟲", fontSize = 18.sp) }
+            }
+            HoverTooltip(tr("Повернуть вправо", "Rotate right")) {
+                FilledIconButton(
+                    onClick = {
+                        state.rotateBy(15.0)
+                        onCameraBearingChange(state.bearing.toFloat())
+                    },
+                    modifier = Modifier.size(38.dp),
+                ) { Text("⟳", fontSize = 18.sp) }
+            }
+            HoverTooltip(tr("Сбросить на север", "Reset to north")) {
+                FilledIconButton(
+                    onClick = {
+                        state.resetBearingTo(0.0)
+                        onCameraBearingChange(0f)
+                    },
+                    modifier = Modifier.size(38.dp),
+                ) { Text("N", fontSize = 14.sp) }
+            }
         }
 
         Text(
@@ -1335,6 +1402,15 @@ private class SlippyMapState(initial: GeoPoint, initialZoom: Double = 12.0) {
 
     fun zoomBy(delta: Double) {
         zoom = (zoom + delta).coerceIn(2.0, 19.0)
+    }
+
+    /** Free rotation by a compass gesture; keeps the value in 0..360. */
+    fun rotateBy(deltaDegrees: Double) {
+        bearing = ((bearing + deltaDegrees) % 360.0 + 360.0) % 360.0
+    }
+
+    fun resetBearingTo(value: Double) {
+        bearing = ((value % 360.0) + 360.0) % 360.0
     }
 
     fun zoomAt(x: Float, y: Float, width: Int, height: Int, delta: Double) {
