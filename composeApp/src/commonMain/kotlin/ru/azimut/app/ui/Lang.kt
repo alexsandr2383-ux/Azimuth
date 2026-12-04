@@ -18,6 +18,7 @@ object UiLanguage {
     val metersShort: String get() = if (en) "m" else "м"
     val kilometersShort: String get() = if (en) "km" else "км"
     val speedUnit: String get() = if (en) "km/h" else "км/ч"
+    val windUnit: String get() = if (en) "m/s" else "м/с"
 
     fun distance(meters: Double): String =
         when {

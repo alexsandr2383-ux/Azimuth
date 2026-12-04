@@ -480,3 +480,15 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
 - Прочее: hillshade вставляется под реально существующий слой (`saved-tracks-line-0`), исправлены
   мойбаке в комментариях `Stores.kt`, заголовки доков 0.7.0/0.7.1, CI получил release/AAB/юнит-тесты.
 - Проверки: desktopTest 183, androidUnitTest 2, ktlint, detekt — зелёные; release APK 50.2 МБ, подпись прежняя.
+
+### 0.7.2 (2026-12-05): откат при ошибке записи, ABI-фильтр, подписи в жесте
+
+- Точки: `persistPoints(before, next)` — при неудачной записи список откатывается и показывается
+  диалог «Сохранение точек»; покрыты add/update/delete, `onAddPoints`, импорт точек.
+- APK: `ndk.abiFilters = arm64-v8a, armeabi-v7a` — релиз 50,2 → **24,3 МБ** (AAB 23,1 → 14,2 МБ);
+  x86 нужны только эмулятору.
+- Подписи на карте (Android): `addOnCameraMoveListener` двигает их вместе с картой, а не только
+  по остановке камеры.
+- Единицы ветра — `UiLanguage.windUnit` (м/с ↔ m/s).
+- Новые тесты: `BackupRestoreTest` — восстановление копии и защита от zip-slip. Всего 187.
+- Проверки: desktopTest 185, androidUnitTest 2, ktlint, detekt — зелёные; установлен debug 0.7.2.

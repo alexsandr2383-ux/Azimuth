@@ -115,6 +115,11 @@ android {
 
     sourceSets["main"].assets.srcDirs(file("src/sharedAssets"))
     defaultConfig {
+        // Phones only: x86/x86_64 MapLibre natives are ~27 MB of the APK. Emulators are not a
+        // target for this app; keep the AAB split if they ever matter.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
         applicationId = "ru.azimut.app"
         minSdk = 26
         targetSdk = 36

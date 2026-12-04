@@ -309,20 +309,39 @@ fun App() {
             withContext(Dispatchers.IO) { runCatching { pointsStore.save(next) }.getOrDefault(false) }
         }
     }
-    val addPoint: (Waypoint) -> Unit = { point ->
-        val next = points + point
+    // A failed disk write must not leave the UI showing an edit that is not on disk: revert and
+    // tell the user instead of silently losing the change on the next launch.
+    val pointsSaveFailedMessage =
+        tr(
+            "Не удалось сохранить точки на диск — изменение отменено.",
+            "Could not save points to disk — the change was reverted.",
+        )
+    var pointsSaveError by remember { mutableStateOf<String?>(null) }
+
+    fun persistPoints(
+        before: List<Waypoint>,
+        next: List<Waypoint>,
+    ) {
         points = next
-        scope.launch { savePoints(next) }
+        scope.launch {
+            if (!savePoints(next)) {
+                points = before
+                pointsSaveError = pointsSaveFailedMessage
+            }
+        }
+    }
+
+    val addPoint: (Waypoint) -> Unit = { point ->
+        val before = points
+        persistPoints(before, before + point)
     }
     val updatePoint: (Waypoint) -> Unit = { point ->
-        val next = points.map { if (it.id == point.id) point else it }
-        points = next
-        scope.launch { savePoints(next) }
+        val before = points
+        persistPoints(before, before.map { if (it.id == point.id) point else it })
     }
     val deletePoint: (Waypoint) -> Unit = { point ->
-        val next = points.filter { it.id != point.id }
-        points = next
-        scope.launch { savePoints(next) }
+        val before = points
+        persistPoints(before, before.filter { it.id != point.id })
         point.photos.forEach(::deletePhoto)
         point.voiceNotes.forEach(::deleteVoice)
     }
@@ -794,9 +813,8 @@ fun App() {
                                         onUpdatePoint = updatePoint,
                                         onDeletePoint = deletePoint,
                                         onAddPoints = { fresh ->
-                                            val next = PointMerge.merge(points, fresh)
-                                            points = next
-                                            scope.launch { savePoints(next) }
+                                            val before = points
+                                            persistPoints(before, PointMerge.merge(before, fresh))
                                         },
                                         onSwitchTab = ::switchTab,
                                         onBack = { goBack() },
@@ -884,9 +902,8 @@ fun App() {
                                                         imported.map { point ->
                                                             if (point.source.isBlank()) point.copy(source = "import") else point
                                                         }
-                                                    val next = PointMerge.merge(points, fresh)
-                                                    points = next
-                                                    savePoints(next)
+                                                    val before = points
+                                                    persistPoints(before, PointMerge.merge(before, fresh))
                                                 }
                                             }
                                         },
@@ -908,6 +925,17 @@ fun App() {
             // handler above, so they win while open.
             PlatformBackHandler(enabled = startupScanMessage != null) { startupScanMessage = null }
             PlatformBackHandler(enabled = pendingRecovery != null) { pendingRecovery = null }
+
+            pointsSaveError?.let { text ->
+                AlertDialog(
+                    onDismissRequest = { pointsSaveError = null },
+                    title = { Text(tr("Сохранение точек", "Saving points")) },
+                    text = { Text(text) },
+                    confirmButton = {
+                        TextButton(onClick = { pointsSaveError = null }) { Text("OK") }
+                    },
+                )
+            }
 
             startupScanMessage?.let { text ->
                 AlertDialog(
