@@ -63,6 +63,23 @@ fun main() = application {
         },
     )
 
+    // Restore the window the user left; the first launch stays maximized.
+    val savedWindow = remember { WindowStateStore.load() }
+    val windowState = rememberWindowState(
+        placement = if (savedWindow == null || savedWindow.maximized) {
+            WindowPlacement.Maximized
+        } else {
+            WindowPlacement.Floating
+        },
+        position = savedWindow?.let {
+            androidx.compose.ui.window.WindowPosition(it.x.dp, it.y.dp)
+        } ?: androidx.compose.ui.window.WindowPosition(androidx.compose.ui.Alignment.Center),
+        size = androidx.compose.ui.unit.DpSize(
+            (savedWindow?.width ?: 1400).dp,
+            (savedWindow?.height ?: 900).dp,
+        ),
+    )
+
     Window(
         onCloseRequest = {
             val background = runCatching { SettingsStore().load().backgroundRecording }.getOrDefault(true)
@@ -86,11 +103,7 @@ fun main() = application {
         visible = windowVisible,
         title = "Азимут / Azimuth",
         icon = painterResource("icon.png"),
-        state = rememberWindowState(
-            placement = WindowPlacement.Maximized,
-            width = 1400.dp,
-            height = 900.dp,
-        ),
+        state = windowState,
         onPreviewKeyEvent = { event ->
             if (event.type == KeyEventType.KeyDown && event.isCtrlPressed && event.key == Key.R) {
                 toggleRecording()
@@ -103,6 +116,34 @@ fun main() = application {
         LaunchedEffect(Unit) {
             window.minimumSize = Dimension(980, 700)
             PlatformLocation.startPreview()
+        }
+        // Remember the window geometry while the user works with it, so the next launch
+        // opens exactly where it was left instead of always maximized.
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            fun remember() = runCatching {
+                val b = window.bounds
+                WindowStateStore.save(
+                    x = b.x,
+                    y = b.y,
+                    width = b.width,
+                    height = b.height,
+                    // Windows may resize the frame behind Compose state, so judge by bounds.
+                    maximized = runCatching {
+                        val screen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                            .maximumWindowBounds
+                        b.width >= screen.width - 16 && b.height >= screen.height - 16
+                    }.getOrDefault(false),
+                )
+            }
+            val listener = object : java.awt.event.ComponentAdapter() {
+                override fun componentResized(e: java.awt.event.ComponentEvent) { remember() }
+                override fun componentMoved(e: java.awt.event.ComponentEvent) { remember() }
+            }
+            window.addComponentListener(listener)
+            onDispose {
+                remember()
+                window.removeComponentListener(listener)
+            }
         }
         App()
     }
