@@ -23,17 +23,24 @@ expect object PlatformFiles {
     fun delete(relativePath: String): Boolean
     fun exists(relativePath: String): Boolean
 
-    /** Phone-wide scan (Android «All files access»): matching file paths, or empty when unavailable. */
+    /**
+     * Scan of user-approved folders (Android: folders picked once with the system picker; files
+     * arrive as content URIs). Returns matching paths/URIs, or empty when nothing was approved.
+     */
     fun scanExternalFiles(): List<String>
+    /** File name of an external (path or content URI) item. */
+    fun externalName(absolutePath: String): String
     /** Size in bytes of an external (absolute-path) file; -1 when unavailable. */
     fun externalSize(absolutePath: String): Long
     fun readExternalFile(absolutePath: String): ByteArray?
     /** Stages an external file into NavData (e.g. import/) so the normal import pipeline can take it. */
     fun copyExternalToNavData(absolutePath: String, relativePath: String): Boolean
-    /** Android: «All files access» granted (desktop: always true). */
-    fun hasAllFilesAccess(): Boolean
-    /** Opens the Android «All files access» system page (desktop: no-op). */
-    fun requestAllFilesAccess()
+    /** Number of folders approved for scanning (desktop: 0). */
+    fun scanFolderCount(): Int
+    /** Android: at least one folder approved for scanning (desktop: always true). */
+    fun hasScanFolders(): Boolean
+    /** Opens the system folder picker and remembers the chosen folder (desktop: no-op). */
+    fun pickScanFolder()
 }
 
 expect object PlatformInfo {

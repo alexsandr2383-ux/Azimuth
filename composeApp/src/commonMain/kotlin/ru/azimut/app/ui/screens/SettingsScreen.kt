@@ -75,6 +75,7 @@ import ru.azimut.app.core.storage.pruneBackups
 import ru.azimut.app.ui.components.PlatformBackHandler
 import ru.azimut.app.core.weather.WeatherSnapshot
 import ru.azimut.app.core.weather.WeatherStore
+import ru.azimut.app.core.weather.weatherDescription
 import ru.azimut.app.core.weather.weatherText
 import ru.azimut.app.ui.components.AccordionSection
 import ru.azimut.app.ui.components.BackHeader
@@ -360,17 +361,22 @@ fun SettingsScreen(
                     tr("Искать GPX и карты в доверенных папках", "Scan trusted folders for GPX and maps"),
                 )
                 SwitchRow(
-                    tr("Искать по всему телефону", "Scan the whole phone"),
+                    tr("Искать в выбранных папках", "Scan picked folders"),
                     settings.phoneScan,
                     { onSettingsChange(settings.copy(phoneScan = it)) },
                     tr(
-                        "GPX, карты и DEM в любых папках телефона",
-                        "GPX, maps and DEM in any folder of the device",
+                        "GPX, карты и DEM в папках, которые вы отметили",
+                        "GPX, maps and DEM in the folders you picked",
                     ),
                 )
-                if (settings.phoneScan && !PlatformFiles.hasAllFilesAccess()) {
-                    TextButton(onClick = { PlatformFiles.requestAllFilesAccess() }) {
-                        Text(tr("Выдать доступ ко всем файлам", "Grant all-files access"))
+                if (settings.phoneScan) {
+                    TextButton(onClick = { PlatformFiles.pickScanFolder() }) {
+                        Text(
+                            tr(
+                                "Добавить папку для поиска (выбрано: ${PlatformFiles.scanFolderCount()})",
+                                "Add a folder to scan (picked: ${PlatformFiles.scanFolderCount()})",
+                            ),
+                        )
                     }
                 }
                 SwitchRow(
@@ -711,6 +717,31 @@ fun SettingsScreen(
                     tr("Погода", "Weather"),
                     weather?.let { weatherText(it, settings.language) } ?: tr("нет данных", "no data"),
                 )
+                weather?.daily?.takeIf { it.isNotEmpty() }?.let { daily ->
+                    Text(
+                        tr("Прогноз на 3 дня", "Forecast for 3 days"),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    val rowStyle = MaterialTheme.typography.bodySmall
+                    daily.forEach { entry ->
+                        val day = entry.date.substringAfter('-') // "MM-DD"
+                        val dayText = day.substringAfter('-') + "." + day.substringBefore('-')
+                        val range = when {
+                            entry.minC != null && entry.maxC != null ->
+                                "${entry.minC.roundToInt()}…${entry.maxC.roundToInt()}°C"
+                            entry.maxC != null -> "${entry.maxC.roundToInt()}°C"
+                            else -> "—"
+                        }
+                        val precip = entry.precipitationPercent?.let { "$it%" } ?: "—"
+                        val windLabel = if (settings.language == "en") "rain" else "дождь"
+                        Text(
+                            "$dayText · $range · ${weatherDescription(entry.code, settings.language)} · $windLabel $precip",
+                            style = rowStyle,
+                            maxLines = 1,
+                        )
+                    }
+                }
                 weather?.hourly?.takeIf { it.isNotEmpty() }?.let { hourly ->
                     Text(
                         tr("Почасовой прогноз (24 ч)", "Hourly forecast (24 h)"),

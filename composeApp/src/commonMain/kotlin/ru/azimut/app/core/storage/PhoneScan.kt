@@ -20,7 +20,7 @@ object PhoneScan {
     fun pending(): List<Found> = runCatching {
         val known = loadState().files.associate { it.path to it.fingerprint }
         PlatformFiles.scanExternalFiles().mapNotNull { path ->
-            val name = path.substringAfterLast('/').substringAfterLast('\\')
+            val name = PlatformFiles.externalName(path)
             if (name == "phone-scan.json") return@mapNotNull null // our own state file
             val ext = name.substringAfterLast('.', "").lowercase()
             if (ext !in EXTS) return@mapNotNull null

@@ -48,12 +48,7 @@ kotlin {
         }
     }
 
-    val isMac = System.getProperty("os.name").startsWith("Mac")
-    if (isMac) {
-        iosX64()
-        iosArm64()
-        iosSimulatorArm64()
-    }
+    // iOS is not a target: the owner does not need it, and no iosMain sources exist.
 
     sourceSets {
         val commonMain by getting {

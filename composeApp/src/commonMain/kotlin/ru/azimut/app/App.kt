@@ -371,12 +371,12 @@ fun App() {
         val items = withContext(Dispatchers.Default) {
             buildList {
                 AutoScan.pending().forEach { add(ScanItem(it.name, it.name, null, it.fingerprint)) }
-                if (settings.phoneScan && PlatformFiles.hasAllFilesAccess()) {
+                if (settings.phoneScan && PlatformFiles.hasScanFolders()) {
                     PhoneScan.pending().forEach { add(ScanItem(it.name, null, it.path, it.fingerprint)) }
                 }
             }
         }
-        val noAccess = settings.phoneScan && !PlatformFiles.hasAllFilesAccess()
+        val noAccess = settings.phoneScan && !PlatformFiles.hasScanFolders()
         if (items.isEmpty() && !noAccess) return@LaunchedEffect
         var tracks = 0
         var waypoints = 0
@@ -613,8 +613,8 @@ fun App() {
         val problems = buildList {
             if (noAccess) {
                 add(
-                    if (en) "No «All files access» — enable it in Android settings to scan the whole phone."
-                    else "Нет доступа ко всем файлам — выдайте его в настройках Android для поиска по телефону."
+                    if (en) "No folder picked for scanning — add one in Settings → Files."
+                    else "Не выбрана папка для поиска — добавьте её в Настройках → Файлы."
                 )
             }
             if (failed.isNotEmpty()) {

@@ -88,10 +88,41 @@ class PointsStore {
 
     fun save(points: List<Waypoint>) {
         PlatformFiles.ensureDirs()
+        val jsonText = json.encodeToString(points)
         runCatching {
-            PlatformFiles.writeText("points.json", json.encodeToString(points))
+            // Snapshot the state we are about to overwrite, so an import or a wipe can be undone.
+            PointsBackup.capture(jsonText)
+            PlatformFiles.writeText("points.json", jsonText)
             PlatformFiles.writeText("points.gpx", Gpx.writeWaypoints(points))
         }
+    }
+}
+
+/**
+ * Rotation of points.json snapshots in backups/: the last [KEEP] states that differed from the
+ * one being written. Kept deliberately dumb — no zip, no timestamps parsing — because this is
+ * the last line of defence for the whole point collection.
+ */
+object PointsBackup {
+    const val KEEP = 3
+    private const val DIR = "backups"
+    private const val PREFIX = "points-"
+
+    /** Snapshot names, oldest first. */
+    fun list(): List<String> = PlatformFiles.listFiles(DIR)
+        .filter { it.startsWith(PREFIX) && it.endsWith(".json") }
+        .sorted()
+
+    /** Names that must go so that at most [keep] snapshots survive (oldest first). */
+    fun prune(names: List<String>, keep: Int = KEEP): List<String> = names.dropLast(keep.coerceAtLeast(0))
+
+    fun capture(nextJson: String, nowMillis: Long = System.currentTimeMillis()) {
+        val current = PlatformFiles.readText("points.json") ?: return
+        if (current == nextJson) return
+        var stamp = nowMillis
+        while (PlatformFiles.exists("$DIR/$PREFIX$stamp.json")) stamp++
+        PlatformFiles.writeText("$DIR/$PREFIX$stamp.json", current)
+        prune(list()).forEach { PlatformFiles.delete("$DIR/$it") }
     }
 }
 

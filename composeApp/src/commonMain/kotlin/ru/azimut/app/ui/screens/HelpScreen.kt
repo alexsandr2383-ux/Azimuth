@@ -263,14 +263,16 @@ fun HelpScreen(onBack: () -> Unit) {
                     "«Настройки → Погода и световой день» показывает восход, закат и продолжительность " +
                         "дня на текущую дату для последней GPS-позиции (или базы). На полярных широтах " +
                         "вместо времени выводится полярный день или полярная ночь.\n" +
-                        "Погода загружается по кнопке «Обновить» с open-meteo.com: температура, ветер и " +
-                        "явление. Без сети показывается последний кэш. Переключатель «Учитывать рельеф» " +
+                        "Погода загружается по кнопке «Обновить» с open-meteo.com: температура, ветер, " +
+                        "явление, прогноз на 3 дня и почасовой на 24 ч. Без сети показывается последний кэш. " +
+                        "Переключатель «Учитывать рельеф» " +
                         "пока не меняет расчёт: коррекция по DEM-горизонту не подключена.",
                     "Settings → Weather and daylight shows sunrise, sunset and day length for today at " +
                         "the last GPS position (or base). At polar latitudes it shows polar day or polar " +
                         "night instead of times.\n" +
                         "Weather is downloaded with the Refresh button from open-meteo.com: temperature, " +
-                        "wind and conditions. Without network the last cache is shown. The terrain switch " +
+                        "wind, conditions, a 3-day outlook and 24 h hourly. Without network the last cache " +
+                        "is shown. The terrain switch " +
                         "does not change the calculation yet: DEM horizon correction is not connected.",
                 ),
             )
@@ -285,6 +287,9 @@ fun HelpScreen(onBack: () -> Unit) {
                         "архивом (запись трека должна быть остановлена).\n" +
                         "Автоимпорт: включите «Карты и слои → Автосканирование файлов» и положите .gpx/.mbtiles " +
                         "в NavData/import — они импортируются при следующем запуске.\n" +
+                        "Поиск по чужим папкам: «Искать в выбранных папках» → выберите папку системным " +
+                        "проводником; доступ сохраняется, разрешение «Все файлы» не запрашивается.\n" +
+                        "Автобэкап точек: последние 3 версии points.json — в NavData/backups (points-<время>.json).\n" +
                         "Перенос между устройствами — вручную, копированием NavData или zip-копии по USB, " +
                         "локальному Wi-Fi или через облако.\n" +
                         "Windows: Документы\\Azimut\\NavData. Android: " +
@@ -298,6 +303,10 @@ fun HelpScreen(onBack: () -> Unit) {
                         "before restoring).\n" +
                         "Auto-import: enable Maps & layers → File auto-scan and put .gpx/.mbtiles into " +
                         "NavData/import; they are imported on the next launch.\n" +
+                        "Scanning other folders: pick folders once from the system picker; the grant is kept " +
+                        "and no all-files permission is requested.\n" +
+                        "Points auto-backup: the last 3 points.json versions live in NavData/backups " +
+                        "(points-<time>.json).\n" +
                         "Move data between devices manually by copying NavData or the zip backup via USB, " +
                         "local Wi-Fi or cloud storage.\n" +
                         "Windows: Documents\\Azimut\\NavData. Android: " +

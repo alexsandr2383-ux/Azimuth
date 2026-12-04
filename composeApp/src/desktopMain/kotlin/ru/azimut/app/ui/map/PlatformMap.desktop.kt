@@ -1844,6 +1844,10 @@ private fun parseHexColor(hex: String): Color {
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPoiIcon(center: Offset, type: String, scale: Float) {
     val s = 15.dp.toPx() * scale
+    if (type == ru.azimut.app.core.model.PoiTypes.CACHE) {
+        drawGeocacheEmblem(center, s, scale)
+        return
+    }
     val color = parseHexColor(ru.azimut.app.ui.components.poiTypeColorHex(type))
     val (paths, accents, circles) = poiGlyphPaths(type, center, s)
     fun paint(color: androidx.compose.ui.graphics.Color, width: Float) {
@@ -1859,6 +1863,48 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPoiIcon(center:
     accents.forEach { drawPath(it, Color.White) }
     val circleColor = if (type == ru.azimut.app.core.model.PoiTypes.OTHER) color else Color.White
     circles.forEach { drawCircle(circleColor, radius = it.third, center = Offset(it.first, it.second)) }
+}
+
+/**
+ * Geocache marker: the geocaching.su mark — four-colour ring, orange disc, dark pennant on a
+ * pole. It is a logo, so it keeps its own colours instead of the shared one-colour glyph style.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGeocacheEmblem(
+    center: Offset,
+    s: Float,
+    scale: Float,
+) {
+    val ring = s * 0.44f
+    val outer = s * 1.12f
+    val discR = outer - ring
+    val shadowOffset = Offset(1.5.dp.toPx() * scale, 2.dp.toPx() * scale)
+    drawCircle(Color(0x50000000), outer, center + shadowOffset)
+    drawCircle(Color.White, outer, center)
+    val ringColors = listOf(0xFFFFD400, 0xFF00A651, 0xFF0072BC, 0xFFF7931E)
+    val midR = outer - ring / 2f
+    for (i in 0 until 4) {
+        drawArc(
+            color = Color(ringColors[i]),
+            startAngle = i * 90f - 90f,
+            sweepAngle = 90f,
+            useCenter = false,
+            topLeft = Offset(center.x - midR, center.y - midR),
+            size = Size(midR * 2f, midR * 2f),
+            style = Stroke(width = ring),
+        )
+    }
+    drawCircle(Color(0xFFE97B2F), discR, center)
+    val dark = Color(0xFF231F20)
+    val poleW = s * 0.18f
+    val poleX = center.x - s * 0.5f
+    drawRect(dark, topLeft = Offset(poleX, center.y - s * 0.85f), size = Size(poleW, s * 1.7f))
+    val flag = Path().apply {
+        moveTo(poleX + poleW, center.y - s * 0.85f)
+        lineTo(center.x + s * 0.85f, center.y - s * 0.52f)
+        lineTo(poleX + poleW, center.y - s * 0.18f)
+        close()
+    }
+    drawPath(flag, dark)
 }
 
 /** Glyph silhouettes, white accents and white dots for one POI type (desktop renderer). */
@@ -1969,17 +2015,6 @@ private fun poiGlyphPaths(
             circles += Triple(cx + s * 0.55f, cy + s * 0.75f, s * 0.24f)
             accents += rect(cx - s * 0.7f, cy - s * 0.35f, cx - s * 0.1f, cy + s * 0.05f)
             accents += rect(cx + s * 0.1f, cy - s * 0.35f, cx + s * 0.7f, cy + s * 0.05f)
-        }
-        ru.azimut.app.core.model.PoiTypes.CACHE -> {
-            paths += poly(
-                cx - s, cy - s * 0.25f, cx + s, cy - s * 0.25f, cx + s, cy + s * 0.9f, cx - s, cy + s * 0.9f,
-            )
-            paths += poly(
-                cx - s, cy - s * 0.3f, cx - s * 0.82f, cy - s * 0.85f, cx, cy - s,
-                cx + s * 0.82f, cy - s * 0.85f, cx + s, cy - s * 0.3f,
-            )
-            accents += rect(cx - s, cy - s * 0.32f, cx + s, cy - s * 0.14f)
-            circles += Triple(cx, cy + s * 0.3f, s * 0.22f)
         }
         ru.azimut.app.core.model.PoiTypes.COMPETITION -> {
             paths += rect(cx - s * 0.62f, cy - s, cx - s * 0.38f, cy + s)

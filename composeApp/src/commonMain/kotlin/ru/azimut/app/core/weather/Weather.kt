@@ -21,6 +21,19 @@ data class WeatherSnapshot(
     val code: Int? = null,
     /** Next 24 h from the same request; empty in old snapshots. */
     val hourly: List<HourlyEntry> = emptyList(),
+    /** Daily outlook for the next days ([DAYS]); empty in old snapshots. */
+    val daily: List<DailyEntry> = emptyList(),
+)
+
+/** One day of the outlook: date plus the min/max range and the dominant conditions. */
+@Serializable
+data class DailyEntry(
+    /** ISO local date "2025-11-12". */
+    val date: String,
+    val minC: Double? = null,
+    val maxC: Double? = null,
+    val precipitationPercent: Int? = null,
+    val code: Int? = null,
 )
 
 @Serializable
@@ -51,7 +64,8 @@ object WeatherStore {
             "?latitude=$lat&longitude=$lon" +
             "&current=temperature_2m,weather_code,wind_speed_10m" +
             "&hourly=temperature_2m,precipitation_probability,wind_speed_10m" +
-            "&forecast_days=1&timezone=auto"
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+            "&forecast_days=$DAYS&timezone=auto"
         val text = PlatformHttp.getText(url) ?: return null
         val root = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
         val current = root["current"]?.jsonObject ?: return null
@@ -64,9 +78,36 @@ object WeatherStore {
             wind = current["wind_speed_10m"]?.jsonPrimitive?.content?.toDoubleOrNull(),
             code = current["weather_code"]?.jsonPrimitive?.content?.toIntOrNull(),
             hourly = hourly,
+            daily = parseDaily(root["daily"]?.jsonObject),
         )
         runCatching { PlatformFiles.writeText(PATH, json.encodeToString(snapshot)) }
         return snapshot
+    }
+
+    /** How many days the outlook covers (today included). */
+    const val DAYS = 3
+
+    /** Daily arrays are parallel lists too; [DAYS] entries, one per date. */
+    private fun parseDaily(obj: kotlinx.serialization.json.JsonObject?): List<DailyEntry> {
+        if (obj == null) return emptyList()
+        val dates = obj["time"] as? kotlinx.serialization.json.JsonArray ?: return emptyList()
+        val maxT = obj["temperature_2m_max"] as? kotlinx.serialization.json.JsonArray
+        val minT = obj["temperature_2m_min"] as? kotlinx.serialization.json.JsonArray
+        val precip = obj["precipitation_probability_max"] as? kotlinx.serialization.json.JsonArray
+        val codes = obj["weather_code"] as? kotlinx.serialization.json.JsonArray
+        return dates
+            .mapIndexed { index, element ->
+                DailyEntry(
+                    date = (element as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return@mapIndexed null,
+                    minC = minT?.getOrNull(index)?.jsonPrimitive?.content?.toDoubleOrNull(),
+                    maxC = maxT?.getOrNull(index)?.jsonPrimitive?.content?.toDoubleOrNull(),
+                    precipitationPercent = precip?.getOrNull(index)?.jsonPrimitive?.content
+                        ?.toDoubleOrNull()?.roundToInt(),
+                    code = codes?.getOrNull(index)?.jsonPrimitive?.content?.toIntOrNull(),
+                )
+            }
+            .filterNotNull()
+            .take(DAYS)
     }
 
     /** Hourly arrays come as parallel lists; entries zip by index, trimmed to 24. */

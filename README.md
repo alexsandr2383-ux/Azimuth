@@ -23,17 +23,25 @@ MapLibre (Android view + Desktop canvas), kotlinx.serialization, Gradle 8 / JDK 
 - **Коллекции** — журнал треков с плитками статистики и графиком высот, сравнение записи
   с маршрутом, экспорт GPX/PNG/PDF, корзина «Недавно удалённые».
 - **Точки и POI** — свои точки с фото и голосовыми заметками, категории (вода, еда, топливо,
-  медицина, ночлег…), POI из OpenStreetMap по выбранной области (Overpass + офлайн-кэш),
-  офлайн-поиск по точкам и координатам.
+  медицина, ночлег, тайники…), POI из OpenStreetMap по выбранной области (Overpass + офлайн-кэш),
+  офлайн-поиск по точкам и координатам, поиск по названию через Nominatim.
+- **Маркеры без подложки** — единый набор глифов с белым кантом на Android и Windows: капля,
+  домик, палатка, кружка, сумка, колонка, крест, звезда, автобус, эмблема geocaching.su, флажок.
+- **Инструменты (Windows)** — пакетный импорт папки (gpx/kml/kmz/tcx/geojson/wpt/osf), экспорт
+  точек в GPX/CSV/GeoJSON/KML, массовый экспорт треков, импорт `.mbtiles`, конвертация
+  `.sqlitedb`/`.gpkg`, POI из карт OsmAnd `.obf`.
 - **Справка и безопасность** — зоны запретов/ООПТ из OSM, расчёт светового дня с учётом
-  рельефа, компас-стрелка местоположения, резервные копии и синхронизация `NavData`
-  по USB/Wi-Fi, встроенная офлайн-справка.
+  рельефа, погода на 3 дня (Open-Meteo), компас-стрелка местоположения, резервные копии
+  и синхронизация `NavData` по USB/Wi-Fi, автобэкап точек, встроенная офлайн-справка.
 
 ## Сборка
 
 ```bash
-./gradlew :composeApp:desktopTest   # unit-тесты core (JVM)
-./gradlew :composeApp:assembleDebug # APK: composeApp/build/outputs/apk/debug/composeApp-debug.apk
+./gradlew :composeApp:desktopTest        # unit-тесты core (JVM)
+./gradlew :composeApp:assembleDebug      # APK: composeApp/build/outputs/apk/debug/composeApp-debug.apk
+./gradlew :composeApp:assembleRelease    # подписанный APK
+./gradlew :composeApp:bundleRelease      # AAB для Google Play
+./gradlew :composeApp:createDistributable :composeApp:packageMsi :composeApp:packageExe
 ```
 
 - `composeApp/src/commonMain/core` — вся логика (роутинг, треки, DEM, POI) без зависимостей от UI.

@@ -123,6 +123,9 @@ actual object PlatformFiles {
         head.contains("FeatureCollection", ignoreCase = true) || head.contains("\"features\"", ignoreCase = true)
     }.getOrDefault(false)
 
+    actual fun externalName(absolutePath: String): String =
+        absolutePath.substringAfterLast('/').substringAfterLast('\\')
+
     actual fun externalSize(absolutePath: String): Long = runCatching {
         File(absolutePath).length()
     }.getOrDefault(-1L)
@@ -139,9 +142,11 @@ actual object PlatformFiles {
         true
     }.getOrDefault(false)
 
-    actual fun hasAllFilesAccess(): Boolean = true
+    actual fun scanFolderCount(): Int = 0
 
-    actual fun requestAllFilesAccess() = Unit
+    actual fun hasScanFolders(): Boolean = true
+
+    actual fun pickScanFolder() = Unit
 
     /** Writes via a temp file + rename so a crash mid-write never leaves a truncated file. */
     private fun writeAtomically(file: File, bytes: ByteArray) {

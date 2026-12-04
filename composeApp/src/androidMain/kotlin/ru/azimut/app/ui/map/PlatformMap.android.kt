@@ -850,6 +850,10 @@ internal fun poiIconBitmap(type: String): android.graphics.Bitmap {
     val cx = size / 2f
     val cy = size / 2f
     val s = 26f
+    if (type == ru.azimut.app.core.model.PoiTypes.CACHE) {
+        drawGeocacheEmblem(c, cx, cy, s)
+        return bmp
+    }
     val color = android.graphics.Color.parseColor(ru.azimut.app.ui.components.poiTypeColorHex(type))
     val (shapes, accents) = poiGlyph(type, cx, cy, s)
     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -875,6 +879,52 @@ internal fun poiIconBitmap(type: String): android.graphics.Bitmap {
     paint.color = android.graphics.Color.WHITE
     accents.forEach { c.drawPath(it, paint) }
     return bmp
+}
+
+/**
+ * Geocache marker: the geocaching.su mark — four-colour ring, orange disc, dark pennant on a
+ * pole. It is a logo, so it keeps its own colours instead of the shared one-colour glyph style.
+ */
+private fun drawGeocacheEmblem(c: android.graphics.Canvas, cx: Float, cy: Float, s: Float) {
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    val ring = s * 0.44f
+    val outer = s * 1.12f
+    val discR = outer - ring
+    val shadow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb(60, 0, 0, 0)
+    }
+    c.drawCircle(cx + 1.5f, cy + 2f, outer, shadow)
+    paint.color = android.graphics.Color.WHITE
+    c.drawCircle(cx, cy, outer, paint)
+    val ringColors = intArrayOf(
+        android.graphics.Color.parseColor("#FFD400"),
+        android.graphics.Color.parseColor("#00A651"),
+        android.graphics.Color.parseColor("#0072BC"),
+        android.graphics.Color.parseColor("#F7931E"),
+    )
+    val midR = outer - ring / 2f
+    val oval = android.graphics.RectF(cx - midR, cy - midR, cx + midR, cy + midR)
+    val arc = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = ring
+    }
+    for (i in 0 until 4) {
+        arc.color = ringColors[i]
+        c.drawArc(oval, i * 90f - 90f, 90f, false, arc)
+    }
+    paint.color = android.graphics.Color.parseColor("#E97B2F")
+    c.drawCircle(cx, cy, discR, paint)
+    paint.color = android.graphics.Color.parseColor("#231F20")
+    val poleW = s * 0.18f
+    val poleX = cx - s * 0.5f
+    c.drawRect(poleX, cy - s * 0.85f, poleX + poleW, cy + s * 0.85f, paint)
+    val flag = android.graphics.Path().apply {
+        moveTo(poleX + poleW, cy - s * 0.85f)
+        lineTo(cx + s * 0.85f, cy - s * 0.52f)
+        lineTo(poleX + poleW, cy - s * 0.18f)
+        close()
+    }
+    c.drawPath(flag, paint)
 }
 
 /** Glyph silhouettes plus white accents (keyhole, pin hole) for one POI type. */
@@ -1018,24 +1068,6 @@ private fun poiGlyph(
             shapes += oval(cx + s * 0.55f, cy + s * 0.75f, s * 0.24f)
             accents += rect(cx - s * 0.7f, cy - s * 0.35f, cx - s * 0.1f, cy + s * 0.05f)
             accents += rect(cx + s * 0.1f, cy - s * 0.35f, cx + s * 0.7f, cy + s * 0.05f)
-        }
-        ru.azimut.app.core.model.PoiTypes.CACHE -> {
-            // Treasure chest: the locally recognisable geocache symbol.
-            shapes += poly(
-                cx - s, cy - s * 0.25f,
-                cx + s, cy - s * 0.25f,
-                cx + s, cy + s * 0.9f,
-                cx - s, cy + s * 0.9f,
-            )
-            shapes += poly(
-                cx - s, cy - s * 0.3f,
-                cx - s * 0.82f, cy - s * 0.85f,
-                cx, cy - s,
-                cx + s * 0.82f, cy - s * 0.85f,
-                cx + s, cy - s * 0.3f,
-            )
-            accents += rect(cx - s, cy - s * 0.32f, cx + s, cy - s * 0.14f)
-            accents += oval(cx, cy + s * 0.3f, s * 0.22f)
         }
         ru.azimut.app.core.model.PoiTypes.COMPETITION -> {
             shapes += rect(cx - s * 0.62f, cy - s, cx - s * 0.38f, cy + s)

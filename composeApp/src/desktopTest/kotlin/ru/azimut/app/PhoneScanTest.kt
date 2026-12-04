@@ -35,6 +35,6 @@ class PhoneScanTest {
             System.setProperty("user.home", oldHome)
             temp.deleteRecursively()
         }
-        assertTrue(PlatformFiles.hasAllFilesAccess())
+        assertTrue(PlatformFiles.hasScanFolders())
     }
 }

@@ -13,7 +13,9 @@ import androidx.core.content.ContextCompat
 import org.maplibre.android.MapLibre
 import ru.azimut.app.core.platform.AndroidApp
 import ru.azimut.app.core.platform.AppCommands
+import ru.azimut.app.core.platform.PlatformFiles
 import ru.azimut.app.core.platform.PlatformLocation
+import ru.azimut.app.core.platform.ScanFolderPicker
 import ru.azimut.app.core.platform.SystemBars
 import ru.azimut.app.core.platform.applyBarIcons
 import ru.azimut.app.core.platform.applySystemBars
@@ -23,6 +25,16 @@ class MainActivity : ComponentActivity() {
     private val backgroundPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { }
+
+    /** Folder picked for the whole-phone scan: the grant is persisted, then the scan re-runs. */
+    private val scanFolderLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            PlatformFiles.addScanTree(uri)
+            AppCommands.requestRescan()
+        }
+    }
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -57,6 +69,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         SystemBars.activity = this
         AndroidApp.context = applicationContext
+        ScanFolderPicker.request = { runCatching { scanFolderLauncher.launch(null) } }
         MapLibre.getInstance(this)
         requestPermissions()
         handleIntent(intent)

@@ -1,15 +1,18 @@
-# Азимут / Azimuth — документация разработчика (v0.5.1)
+﻿# Азимут / Azimuth — документация разработчика (v0.6.0)
 
 Всё, что нужно для продолжения работы. Пользовательская инструкция — `INSTRUKCIYA.md` (обновляется вместе с кодом).
 
 ## Сборка и тесты
 
 ```
-# JDK: D:\Azimut\.tools\jdk-21.0.13.0.2+1  (JAVA_HOME)
+# JDK: C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot  (JAVA_HOME)
 .\gradlew.bat compileKotlinDesktop compileDebugKotlinAndroid   # быстрая проверка
 .\gradlew.bat assembleDebug                                     # APK: composeApp\build\outputs\apk\debug\
+.\gradlew.bat assembleRelease                                   # подписанный APK (keystore.properties)
+.\gradlew.bat bundleRelease                                     # AAB: composeApp\build\outputs\bundle\release\
 .\gradlew.bat createDistributable                               # Desktop: composeApp\build\compose\binaries\main\app\Azimuth\Azimuth.exe
-.\gradlew.bat desktopTest                                       # unit-тесты (98)
+.\gradlew.bat packageExe packageMsi                             # установщики (WiX Gradle скачивает сам)
+.\gradlew.bat desktopTest                                       # unit-тесты (177)
 ```
 
 **ВАЖНО: тесты запускать с ASCII-хомом Gradle** — с кириллическим `C:\Users\Александр\.gradle` воркер тестов падает
@@ -63,6 +66,13 @@ powershell: Word COM → SaveAs(..., 17)   # xelatex/pandoc-pdf на машин�
 | `core/model/TrackSimplify.kt` | Дуглас–Пекер (1,5 м) для рендера обеих платформ; generic `simplifyPoints` + `simplifyTrack`/`simplifyGeoLine` |
 | `core/model/ExifGeo.kt` | pure EXIF GPS-парсер JPEG (desktop не имеет платформенного) |
 | `core/storage/Backup.kt` | `pruneBackups(keep)` — ретеншн; настройка `backupKeep` (default 20) |
+| `core/storage/PointsBackup.kt` (в `Stores.kt`) | автобэкап `points.json`: прежняя версия → `backups/points-<epochMs>.json` при каждом реальном изменении, хранятся 3 (`PointsBackup.KEEP`); `prune()` — чистая функция под тестом |
+| `core/storage/PhoneScan.kt` | поиск файлов по папкам, выбранным пользователем; дедуп по пути+размеру, состояние в `phone-scan.json` |
+| `core/import/ObfReader.kt` | читатель карт OsmAnd `.obf` → POI (сверен с Python-эталоном `tools/obf2gpx.py`) |
+| `core/geocode/Geocoder.kt` | поиск по названию через Nominatim (OSM), кэш ответов |
+| `core/weather/Weather.kt` | Open-Meteo: текущая, 24 ч почасово, 3 дня посуточно (`WeatherStore.DAYS`) |
+| `ui/screens/ToolsScreen.kt` | Windows-экран «Инструменты»: пакетный импорт папки, экспорт точек/треков, конвертация карт, POI из `.obf` |
+| `ui/map/PlatformMap.*.kt` | маркеры: `poiGlyphPaths`(desktop)/`poiGlyph`(Android) рисуют глифы кодом; тайник — отдельная эмблема geocaching.su (`drawGeocacheEmblem`), единственное исключение из одноцветного стиля |
 | `ui/components/Share.kt` | системный шэринг (Android ACTION_SEND / desktop clipboard) |
 
 **Правила, которые нельзя ломать:**
@@ -70,6 +80,8 @@ powershell: Word COM → SaveAs(..., 17)   # xelatex/pandoc-pdf на машин�
 - IO — Dispatchers.IO/Default; запись трека никогда не блокируется; тяжёлое (парсинг зон/DEM/сериализация GPX) — не в композиции и не на main.
 - Запись трека: `TrackPoint.segStart` = первая точка после паузы/рестарта/разрыва GPS (> max(30 с, 10 интервалов)); в GPX это новый `<trkseg>`, дистанция «моста» не считается, на карте (запись) мост — пунктир. Сервис держит PARTIAL_WAKE_LOCK и один раз просит исключение из экономии батареи. Высота: на Android 14+ — MSL (`mslOrNull`), ниже — эллипсоид.
 - Новые поля моделей — только с default (JSON-миграция бесплатная).
+- Хранилище на Android — без `MANAGE_EXTERNAL_STORAGE` (запрещено политикой Play): чужие папки читаются только через SAF-дерево, выбранное пользователем; `PlatformFiles.externalName/externalSize/readExternalFile/copyExternalToNavData` принимают и `content://`, и обычные пути. `ScanFolderPicker.request` привязывается к `OpenDocumentTree` в `MainActivity`.
+- Иконки маркеров рисуются кодом, без ассетов: правка одного глифа — сразу в двух файлах (`PlatformMap.desktop.kt` и `PlatformMap.android.kt`), стиль — белый кант + цветной глиф, без круглой подложки.
 - Новые папки NavData — добавить в `PlatformFiles.ensureDirs()` (оба actual) и в zip-бэкап.
 - offline-first: сеть только по явному действию или подтверждению «Загрузить?».
 - После любого изменения NavData — `dataVersion++` (App.kt) или локальный reload (MapScreen) — DEM-кэш/слои обновляются мгновенно.
@@ -80,8 +92,16 @@ powershell: Word COM → SaveAs(..., 17)   # xelatex/pandoc-pdf на машин�
 ## Данные и сервисы
 - NavData: `maps/ tracks/ dem/ photos/ voice/ backups/ import/ protected/ export/ xyz/ routing/segments4 profiles2`.
 - Автоимпорт из `import/` на старте (gpx kml kmz tcx geojson json mbtiles sqlitedb gpkg hgt tif tiff), исключение `autoscan.json`.
-- Источники: Copernicus GLO-30/90 (S3, без токена), Overpass API (overpass-api.de), Open-Meteo (текущая+24 ч). Никаких выдуманных URL.
-- Версия 0.5.1: см. «Версионирование» и `AppInfo.kt`. Desktop `packageVersion` синхронизирован с `AppInfo`.
+- Источники: Copernicus GLO-30/90 (S3, без токена), Overpass API (overpass-api.de), Open-Meteo (текущая + 24 ч + 3 дня), Nominatim (поиск по названию). Никаких выдуманных URL.
+- Версия 0.6.0: см. «Версионирование» и `AppInfo.kt`. Desktop `packageVersion` синхронизирован с `AppInfo`.
+
+## Что нового в 0.5.6–0.6.0 (для разработчика)
+- Маркеры POI переписаны на рисованные кодом глифы без подложки (0.5.8–0.5.9): белый кант, тень, 12 типов; тайник — эмблема geocaching.su. Миграции настроек v3/v4 включают скрытые ранее типы (еда/АЗС/транспорт/магазин).
+- Экран «Инструменты» (Windows): пакетный импорт папки, экспорт GPX/CSV/GeoJSON/KML, массовый экспорт треков, `.mbtiles`/`.sqlitedb`/`.gpkg`, POI из `.obf` (`core/import/ObfReader.kt`, эталон — `tools/obf2gpx.py`).
+- Поиск по названию через Nominatim (`core/geocode/Geocoder.kt`), блок в шторке поиска.
+- `MANAGE_EXTERNAL_STORAGE` убран ради Google Play: сканирование — только по SAF-папкам, выбранным пользователем (`ScanFolderPicker` + `PlatformFiles.scanExternalFiles`).
+- Автобэкап `points.json` (3 копии) и погода на 3 дня.
+- iOS-таргеты удалены из `build.gradle.kts` (владелец сказал: iOS не нужен).
 
 ## Известные ограничения
 - Векторные .mbtiles — отказ; броды только из OSM-роутинга; SMB нет; PIN-шифрование бэкапов нет.
@@ -89,12 +109,14 @@ powershell: Word COM → SaveAs(..., 17)   # xelatex/pandoc-pdf на машин�
 - LAN-синк: канал не шифрован (токен 12 симв., path-guard по canonical containment) — для домашней сети.
 - Overpass: relations → только внешние контуры; 429/504 → «сервер перегружен».
 - desktopTest требует GRADLE_USER_HOME-обход (см. выше).
+- Android: чужие папки видны только после выбора SAF-папки; «все файлы» не запрашиваются (требование Play).
+- На карте нет подписей точек — только маркеры.
 - Окно маршрута/контекст-меню вынесены из `MapScreen.kt` (~2030 строк) в `MapRouteDialog.kt`/`MapContextMenu.kt`; дальнейшие кандидаты — `AddPointDialog`, карточки/панели.
 
 ## Дорожная карта (обсуждено с заказчиком)
 1. **P5 iOS** — только при наличии Mac; архитектура готова (expect/actual изолированы).
 2. **Нижняя навигационная панель** — сделана в 0.3.4 (ширина < 600 dp; выпадающее меню карты сохранено).
 3. Идеи на потом: кластеры POI на Android, поиск АЗС для трамплинов-топлива (нужен офлайн-источник данных).
-4. Тесты: синк/DEM/ретеншн/ДП/EXIF/TileDb-битые/трек-сравнение/топливо покрыты (98 desktop-тестов, `desktopTest`); осталась Compose UI-инфраструктура (uiTest + правила навигации).
+4. Тесты: синк/DEM/ретеншн/ДП/EXIF/TileDb-битые/трек-сравнение/топливо/автобэкап покрыты (`desktopTest`); осталась Compose UI-инфраструктура (uiTest + правила навигации). Android-юнит-тестов по-прежнему нет: общий код тестируется на JVM.
 5. **Форматы координат (ввод/импорт точек)** — сейчас только десятичные градусы (DD). Нужны автоопределение и/или выбор формата при импорте и ручном вводе (файлы организаторов/геокэшинг, сотни точек): DDM (N 55° 12.345'), DMS, варианты разделителей/колонок CSV и т.п.; уточнить по реальному файлу.
 6. **Подключение карт «как в AlpineQuest»** — уточнить сценарий (URL-шаблоны {s}/TMS {-y}/quadkey, WMS/WMTS, импорт каталогов/описаний провайдеров, пакетная загрузка области для пользовательских XYZ и др.); сейчас: XYZ {z}/{x}/{y} + растровый MBTiles (импорт .sqlitedb/.gpkg).

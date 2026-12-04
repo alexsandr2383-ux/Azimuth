@@ -1,6 +1,5 @@
 package ru.azimut.app.core.platform
 
-import android.os.Build
 import java.io.File
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
@@ -80,65 +79,138 @@ actual object PlatformFiles {
 
     actual fun exists(relativePath: String): Boolean = File(root, relativePath).exists()
 
-    // --- Phone-wide scan (requires «All files access» on Android 11+) ---
-
+    // --- Phone-wide scan ---
+    // Android 11+ hides other apps' folders behind «All files access», which Google Play does
+    // not grant to navigation apps. Instead the user picks the folders to scan once: the system
+    // grant is persistable and needs no dangerous permission. Picked folders are kept in
+    // SharedPreferences and walked through DocumentsContract, so files are read by content URI.
     private val SCAN_EXTS = ru.azimut.app.core.import.ImportExts.ALL
-    private val SKIP_DIRS = setOf("Android", "DCIM", ".android", "data", "obb", "lost+found")
+    private val SCAN_PREFS = "azimut_scan"
+    private val SCAN_KEY = "trees"
+
+    private fun scanTrees(): List<android.net.Uri> = runCatching {
+        AndroidApp.context.getSharedPreferences(SCAN_PREFS, android.content.Context.MODE_PRIVATE)
+            .getStringSet(SCAN_KEY, emptySet()).orEmpty()
+            .mapNotNull { runCatching { android.net.Uri.parse(it) }.getOrNull() }
+    }.getOrDefault(emptyList())
+
+    /** Keeps the picked folder for later scans (called from the system folder picker). */
+    fun addScanTree(uri: android.net.Uri) {
+        runCatching {
+            AndroidApp.context.contentResolver.takePersistableUriPermission(
+                uri,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        }
+        val trees = scanTrees().map { it.toString() }.toMutableSet()
+        trees += uri.toString()
+        AndroidApp.context.getSharedPreferences(SCAN_PREFS, android.content.Context.MODE_PRIVATE)
+            .edit().putStringSet(SCAN_KEY, trees).apply()
+    }
 
     actual fun scanExternalFiles(): List<String> {
-        if (!hasAllFilesAccess()) return emptyList()
-        val base = File("/sdcard")
-        if (!base.isDirectory) return emptyList()
-        val navData = root.canonicalPath
         val found = mutableListOf<String>()
-        fun walk(dir: File, depth: Int) {
-            if (depth > 8 || found.size >= 500) return
-            val list = runCatching { dir.listFiles() }.getOrNull() ?: return
-            for (f in list) {
-                if (found.size >= 500) return
-                if (f.isDirectory) {
-                    if (f.name in SKIP_DIRS) continue
-                    val canonical = runCatching { f.canonicalPath }.getOrNull() ?: continue
-                    if (canonical == navData || navData.startsWith(canonical + "/")) continue
-                    walk(f, depth + 1)
-                } else {
-                    val ext = f.extension.lowercase()
-                    if (ext in SCAN_EXTS && f.length() > 0L) found.add(f.absolutePath)
-                }
-            }
-        }
-        walk(base, 0)
+        scanTrees().forEach { walkTree(it, found, 0) }
         return found
     }
 
+    private fun walkTree(tree: android.net.Uri, found: MutableList<String>, depth: Int) {
+        if (depth > 8 || found.size >= 500) return
+        val children = runCatching {
+            android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(
+                tree,
+                android.provider.DocumentsContract.getDocumentId(tree),
+            )
+        }.getOrNull() ?: return
+        val projection = arrayOf(
+            android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE,
+        )
+        runCatching {
+            AndroidApp.context.contentResolver.query(children, projection, null, null, null)?.use { c ->
+                while (c.moveToNext() && found.size < 500) {
+                    val id = c.getString(0) ?: continue
+                    val name = c.getString(1) ?: continue
+                    val mime = c.getString(2)
+                    val doc = runCatching {
+                        android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id)
+                    }.getOrNull() ?: continue
+                    if (mime == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) {
+                        // App-private trees are huge and already covered by the trusted scan.
+                        if (name == "Android" || name == "data" || name == "obb") continue
+                        walkTree(doc, found, depth + 1)
+                    } else {
+                        val ext = name.substringAfterLast('.', "").lowercase()
+                        if (ext in SCAN_EXTS) found += doc.toString()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun isContentPath(path: String): Boolean = path.startsWith("content://")
+
+    private fun queryName(uri: android.net.Uri): String? = runCatching {
+        AndroidApp.context.contentResolver.query(
+            uri,
+            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    }.getOrNull()
+
+    actual fun externalName(absolutePath: String): String {
+        if (isContentPath(absolutePath)) {
+            queryName(android.net.Uri.parse(absolutePath))?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+        return absolutePath.substringAfterLast('/').substringAfterLast('\\')
+    }
+
     actual fun externalSize(absolutePath: String): Long = runCatching {
-        File(absolutePath).length()
+        if (isContentPath(absolutePath)) {
+            AndroidApp.context.contentResolver.query(
+                android.net.Uri.parse(absolutePath),
+                arrayOf(android.provider.OpenableColumns.SIZE),
+                null,
+                null,
+                null,
+            )?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else -1L } ?: -1L
+        } else {
+            File(absolutePath).length()
+        }
     }.getOrDefault(-1L)
 
     actual fun readExternalFile(absolutePath: String): ByteArray? = runCatching {
-        val f = File(absolutePath)
-        if (f.isFile && f.canRead()) f.readBytes() else null
+        if (isContentPath(absolutePath)) {
+            AndroidApp.context.contentResolver.openInputStream(android.net.Uri.parse(absolutePath))
+                ?.use { it.readBytes() }
+        } else {
+            val f = File(absolutePath)
+            if (f.isFile && f.canRead()) f.readBytes() else null
+        }
     }.getOrNull()
 
     actual fun copyExternalToNavData(absolutePath: String, relativePath: String): Boolean = runCatching {
         val target = File(root, relativePath)
         target.parentFile?.mkdirs()
-        File(absolutePath).copyTo(target, overwrite = true)
+        if (isContentPath(absolutePath)) {
+            AndroidApp.context.contentResolver.openInputStream(android.net.Uri.parse(absolutePath))
+                ?.use { input -> target.outputStream().use { out -> input.copyTo(out, 64 * 1024) } }
+                ?: return@runCatching false
+        } else {
+            File(absolutePath).copyTo(target, overwrite = true)
+        }
         true
     }.getOrDefault(false)
 
-    actual fun hasAllFilesAccess(): Boolean = runCatching {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && android.os.Environment.isExternalStorageManager()
-    }.getOrDefault(false)
+    actual fun scanFolderCount(): Int = scanTrees().size
 
-    actual fun requestAllFilesAccess() {
-        runCatching {
-            val intent = android.content.Intent(
-                android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                android.net.Uri.parse("package:" + AndroidApp.context.packageName),
-            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-            AndroidApp.context.startActivity(intent)
-        }
+    actual fun hasScanFolders(): Boolean = scanTrees().isNotEmpty()
+
+    actual fun pickScanFolder() {
+        ScanFolderPicker.request()
     }
 
     /** Writes via a temp file + rename so a crash mid-write never leaves a truncated file. */
@@ -155,6 +227,11 @@ actual object PlatformFiles {
             Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
     }
+}
+
+/** Bound to the activity's folder picker in MainActivity; a no-op until the activity exists. */
+object ScanFolderPicker {
+    var request: () -> Unit = {}
 }
 
 actual object PlatformInfo {
