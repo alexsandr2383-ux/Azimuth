@@ -66,6 +66,7 @@ import ru.azimut.app.ui.LocalLang
 import ru.azimut.app.ui.components.BackHeader
 import ru.azimut.app.ui.components.EmptyState
 import ru.azimut.app.ui.components.InfoRow
+import ru.azimut.app.ui.components.PlatformBackHandler
 import ru.azimut.app.ui.components.gpxFileName
 import ru.azimut.app.ui.components.rememberBytesSaver
 import ru.azimut.app.ui.components.rememberGpxSaver
@@ -462,6 +463,18 @@ fun JournalScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
         )
     }
+
+    // The system «Back» closes the topmost dialog instead of leaving the screen. Declared
+    // inside the screen, after the global handler in App.kt, so it takes priority while a
+    // dialog is open; with nothing open the usual navigation runs.
+    PlatformBackHandler(enabled = preStart != null) { preStart = null }
+    PlatformBackHandler(enabled = precheck != null) { precheck = null }
+    PlatformBackHandler(enabled = comparePicker != null) { comparePicker = null }
+    PlatformBackHandler(enabled = compare != null) { compare = null }
+    PlatformBackHandler(enabled = showTrash) { showTrash = false }
+    PlatformBackHandler(enabled = confirmPurge != null) { confirmPurge = null }
+    PlatformBackHandler(enabled = confirmDelete != null) { confirmDelete = null }
+    PlatformBackHandler(enabled = message != null) { message = null }
 
     preStart?.let { (track, profile, initial) ->
         var setup by remember(track.id) { mutableStateOf(initial) }

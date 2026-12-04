@@ -16,7 +16,7 @@ object OsmandExport {
     // multi-gigabyte archive with maps, which must not be unpacked in memory.
     private const val MAX_TOTAL_BYTES = 32L * 1024 * 1024
 
-    fun parse(bytes: ByteArray, fallbackProfile: String): Parsed {
+    fun parse(bytes: ByteArray, fallbackProfile: String, lang: String = "ru"): Parsed {
         val entries = ZipKml.entries(bytes, MAX_TOTAL_BYTES, setOf("gpx"))
         val tracks = mutableListOf<Track>()
         val points = mutableListOf<Waypoint>()
@@ -24,7 +24,7 @@ object OsmandExport {
             if (!name.lowercase().endsWith(".gpx")) continue
             val content = data.toString(Charsets.UTF_8)
             val parsed = runCatching {
-                GpxImporter.parse(name.substringAfterLast('/'), content, fallbackProfile)
+                GpxImporter.parse(name.substringAfterLast('/'), content, fallbackProfile, lang)
             }.getOrNull() ?: continue
             tracks += parsed.tracks
             points += parsed.waypoints

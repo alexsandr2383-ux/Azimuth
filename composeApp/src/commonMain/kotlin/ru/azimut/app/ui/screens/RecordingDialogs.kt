@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import ru.azimut.app.core.model.AppSettings
+import ru.azimut.app.ui.components.PlatformBackHandler
 import ru.azimut.app.ui.tr
 
 /** Recording accuracy presets (idea from AlpineQuest): one choice instead of raw seconds. */
@@ -54,6 +55,8 @@ internal fun StartRecordingDialog(
     onDismiss: () -> Unit,
 ) {
     val current = RecordingPreset.of(settings)
+    // Composed only while the dialog is open: «Back» closes it instead of leaving the map.
+    PlatformBackHandler(enabled = true) { onDismiss() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr("Запись трека", "Record track")) },
@@ -98,6 +101,7 @@ internal fun StartRecordingDialog(
 /** Guards against accidentally ending a recording with one tap. */
 @Composable
 internal fun StopRecordingDialog(onStop: () -> Unit, onDismiss: () -> Unit) {
+    PlatformBackHandler(enabled = true) { onDismiss() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr("Остановить запись?", "Stop recording?")) },
@@ -118,6 +122,7 @@ internal fun ContinueOrNewDialog(
     onNew: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    PlatformBackHandler(enabled = true) { onDismiss() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr("Запись трека", "Record track")) },

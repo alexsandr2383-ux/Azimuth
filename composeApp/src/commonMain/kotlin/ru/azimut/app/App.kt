@@ -305,7 +305,7 @@ fun App() {
     }
     val importGpx: suspend (String, String) -> GpxImportOutcome = { fileName, xml ->
         val parsed = withContext(Dispatchers.Default) {
-            GpxImporter.parse(fileName, xml, settings.transportProfile)
+            GpxImporter.parse(fileName, xml, settings.transportProfile, settings.language)
         }
         if (parsed.outcome.failed || parsed.outcome.empty) {
             parsed.outcome
@@ -419,6 +419,7 @@ fun App() {
                                 file.name,
                                 content,
                                 settings.transportProfile,
+                                settings.language,
                             )
                         }
                         if (parsed.outcome.failed || parsed.outcome.empty) {
@@ -456,6 +457,7 @@ fun App() {
                             file.name.substringBeforeLast('.') + ".kml",
                             it,
                             settings.transportProfile,
+                            settings.language,
                         )
                     }
                     if (parsed == null || parsed.outcome.empty || parsed.outcome.failed) {
@@ -508,7 +510,7 @@ fun App() {
                     val bytes = readBytes(file)
                     val parsed = bytes?.let {
                         withContext(Dispatchers.Default) {
-                            ru.azimut.app.core.import.OsmandExport.parse(it, settings.transportProfile)
+                            ru.azimut.app.core.import.OsmandExport.parse(it, settings.transportProfile, settings.language)
                         }
                     }
                     if (parsed == null || (parsed.tracks.isEmpty() && parsed.waypoints.isEmpty())) {
@@ -818,6 +820,11 @@ fun App() {
                 }
             }
             }
+
+            // «Назад» closes the app-level dialogs too: they are declared after the global
+            // handler above, so they win while open.
+            PlatformBackHandler(enabled = startupScanMessage != null) { startupScanMessage = null }
+            PlatformBackHandler(enabled = pendingRecovery != null) { pendingRecovery = null }
 
             startupScanMessage?.let { text ->
                 AlertDialog(

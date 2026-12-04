@@ -795,12 +795,20 @@ fun MapScreen(
             }
         }
     }
+    // Dialogs get their own «Back». Declared after the handler above, they win while open;
+    // without them the map would arm the exit confirmation instead of closing the dialog.
+    PlatformBackHandler(enabled = dataOfferNeeds != null) { dataOfferNeeds = null }
+    PlatformBackHandler(enabled = renamingTrack != null) { renamingTrack = null }
+    PlatformBackHandler(enabled = showPoiTypes) { showPoiTypes = false }
+    PlatformBackHandler(enabled = showExit) { showExit = false }
+    PlatformBackHandler(enabled = trailWarning != null) { trailWarning = null }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
         val compact = maxHeight < 600.dp
         val panelMaxHeight = maxHeight * 0.6f
         val screenWidth = maxWidth
+        val screenHeight = maxHeight
         val controlSize = if (compact) 44.dp else 48.dp
         val controlSpacing = if (compact) 6.dp else 8.dp
         val recordSize = if (compact) 52.dp else 62.dp
@@ -1408,9 +1416,15 @@ fun MapScreen(
         }
 
         // Right side controls; the strip swallows taps so misses hit nothing.
+        // In landscape (~390 dp high) the centred strip used to run into «Поиск» above and
+        // the menu button below. Keep it between those corners and scroll when it does not
+        // fit, so the buttons never overlap whatever the screen height is.
+        val railReserve = controlSize * 2 + controlSpacing + 16.dp
+        val railMaxHeight = (screenHeight - railReserve * 2).coerceAtLeast(controlSize * 2 + controlSpacing)
         Column(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
+                .heightIn(max = railMaxHeight)
                 .padding(top = 10.dp, end = 10.dp, bottom = 10.dp)
                 .verticalScroll(rememberScrollState())
                 .gestureBarrier(),

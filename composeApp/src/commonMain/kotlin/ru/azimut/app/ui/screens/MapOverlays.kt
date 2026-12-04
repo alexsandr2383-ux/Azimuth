@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ru.azimut.app.core.model.GeoPoint
 import ru.azimut.app.core.model.parseCoordPair
+import ru.azimut.app.ui.components.PlatformBackHandler
 import ru.azimut.app.ui.tr
 
 /** "Go to coordinates" dialog. Reports a parsed point via [onGo] or an error text via [onInvalid]. */
@@ -33,6 +34,7 @@ internal fun GotoDialog(
         "Не удалось разобрать координаты. Примеры: 55.75, 37.62 или 55°07'23\"N 37°27'18\"E",
         "Could not parse the coordinates. Examples: 55.75, 37.62 or 55°07'23\"N 37°27'18\"E",
     )
+    PlatformBackHandler(enabled = true) { onDismiss() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr("К координатам", "Go to coordinates")) },
@@ -86,6 +88,8 @@ internal fun ExitHintOverlay(hint: String) {
 
 @Composable
 internal fun MessageDialog(text: String, onDismiss: () -> Unit) {
+    // The map's exit hint uses the message slot too; it is not shown through this dialog.
+    PlatformBackHandler(enabled = true) { onDismiss() }
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text(tr("OK", "OK")) } },

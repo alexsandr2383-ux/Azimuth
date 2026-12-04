@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import ru.azimut.app.core.model.GeoPoint
 import ru.azimut.app.core.model.Waypoint
 import ru.azimut.app.core.model.parseCoordPair
+import ru.azimut.app.ui.components.PlatformBackHandler
 import ru.azimut.app.ui.tr
 
 /** Offline search: coordinates ("55.75, 37.62") or the name of a saved point. */
@@ -46,6 +47,7 @@ internal fun MapSearchSheet(
     onDismiss: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
+    PlatformBackHandler(enabled = true) { onDismiss() }
     val q = query.trim()
     val coords = remember(q) { if (q.isEmpty()) null else parseCoordPair(q) }
     val matches = remember(points, q) {

@@ -173,6 +173,8 @@ internal fun AddPointDialog(
         voiceNotes.forEach(::deleteVoice)
         onDismiss()
     }
+    // The dialog is only composed while open, so «Back» always means "close".
+    PlatformBackHandler(enabled = true) { cancel() }
     AlertDialog(
         onDismissRequest = cancel,
         title = { Text(tr("Новая точка", "New waypoint")) },
@@ -250,6 +252,7 @@ internal fun WaypointInfoDialog(
     onDelete: () -> Unit,
     onNavigate: () -> Unit,
 ) {
+    PlatformBackHandler(enabled = true) { onDismiss() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(waypoint.name.ifBlank { poiTypeLabel(waypoint.poiType) }) },
@@ -288,6 +291,7 @@ internal fun PlanSaveDialog(
     onExport: (String) -> Unit,
 ) {
     var name by remember { mutableStateOf(defaultName) }
+    PlatformBackHandler(enabled = true) { onDismiss() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr("Сохранить маршрут", "Save route")) },

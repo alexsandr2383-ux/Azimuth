@@ -54,8 +54,13 @@ object TrackImport {
 
     data class Parsed(val outcome: GpxImportOutcome, val tracks: List<Track>, val waypoints: List<Waypoint>)
 
-    fun parse(fileName: String, content: String, fallbackProfile: String): Parsed = when (detect(fileName, content)) {
-        Kind.GPX -> GpxImporter.parse(fileName, content, fallbackProfile).let {
+    fun parse(
+        fileName: String,
+        content: String,
+        fallbackProfile: String,
+        lang: String = "ru",
+    ): Parsed = when (detect(fileName, content)) {
+        Kind.GPX -> GpxImporter.parse(fileName, content, fallbackProfile, lang).let {
             Parsed(it.outcome, it.tracks, it.waypoints)
         }
         Kind.KML -> parseKml(fileName, content, fallbackProfile)

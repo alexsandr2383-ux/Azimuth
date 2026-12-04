@@ -65,6 +65,7 @@ import ru.azimut.app.ui.components.BackHeader
 import ru.azimut.app.ui.components.EmptyState
 import ru.azimut.app.ui.components.PhotoEditor
 import ru.azimut.app.ui.components.PhotoStrip
+import ru.azimut.app.ui.components.PlatformBackHandler
 import ru.azimut.app.ui.components.PoiTypePicker
 import ru.azimut.app.ui.components.VoiceEditor
 import ru.azimut.app.ui.components.VoiceNoteStrip
@@ -439,6 +440,15 @@ fun PointsScreen(
         }
     }
 
+    // The system «Back» closes an open dialog first. Declared inside the screen, after the
+    // global handler in App.kt, so these win while a dialog is open and plain navigation
+    // still works when everything is closed.
+    PlatformBackHandler(enabled = photoMessage != null) { photoMessage = null }
+    PlatformBackHandler(enabled = showExportChoice) { showExportChoice = false }
+    PlatformBackHandler(enabled = ioMessage != null) { ioMessage = null }
+    PlatformBackHandler(enabled = voiceMessage != null) { voiceMessage = null }
+    PlatformBackHandler(enabled = detailPoint != null) { detailPoint = null }
+
     photoMessage?.let { text ->
         AlertDialog(
             onDismissRequest = { photoMessage = null },
@@ -540,6 +550,7 @@ fun PointsScreen(
             voiceNotes.forEach(::deleteVoice)
             showAdd = false
         }
+        PlatformBackHandler(enabled = true) { cancel() }
         var name by remember { mutableStateOf("") }
         var description by remember { mutableStateOf("") }
         var lat by remember { mutableStateOf("") }

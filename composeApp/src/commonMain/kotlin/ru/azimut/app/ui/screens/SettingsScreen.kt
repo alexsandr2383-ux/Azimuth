@@ -72,6 +72,7 @@ import ru.azimut.app.core.routing.RouteData
 import ru.azimut.app.core.storage.Backup
 import ru.azimut.app.core.storage.BackupEntry
 import ru.azimut.app.core.storage.pruneBackups
+import ru.azimut.app.ui.components.PlatformBackHandler
 import ru.azimut.app.core.weather.WeatherSnapshot
 import ru.azimut.app.core.weather.WeatherStore
 import ru.azimut.app.core.weather.weatherText
@@ -1360,6 +1361,8 @@ fun SettingsScreen(
                     Text(if (syncBusy) tr("Синхронизация…", "Syncing…") else tr("Синхронизировать сейчас", "Sync now"))
                 }
                 if (conflictsOpen) {
+                    // «Back» closes the dialog instead of leaving Settings.
+                    PlatformBackHandler(enabled = true) { conflictsOpen = false }
                     AlertDialog(
                         onDismissRequest = { conflictsOpen = false },
                         title = { Text(conflictsTitle) },
@@ -1408,6 +1411,9 @@ fun SettingsScreen(
             AboutSection({ expanded(it) }, { setExpanded(it) }, onOpenHelp, onOpenAbout)
         }
     }
+
+    PlatformBackHandler(enabled = restoreChoices != null) { restoreChoices = null }
+    PlatformBackHandler(enabled = message != null) { message = null }
 
     restoreChoices?.let { entries ->
         AlertDialog(

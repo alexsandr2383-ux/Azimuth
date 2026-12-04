@@ -62,6 +62,7 @@ import ru.azimut.app.core.model.formatDistance
 import ru.azimut.app.core.routing.RouteError
 import ru.azimut.app.core.routing.RouteResult
 import ru.azimut.app.core.routing.formatRouteDuration
+import ru.azimut.app.ui.components.PlatformBackHandler
 import ru.azimut.app.ui.tr
 import androidx.compose.ui.window.DialogProperties
 
@@ -105,6 +106,8 @@ internal fun RouteDialog(
     onDismiss: () -> Unit,
 ) {
     var tab by remember { mutableStateOf(0) }
+    // The sheet is modal: «Back» closes it, not the map behind it.
+    PlatformBackHandler(enabled = true) { if (!busy) onDismiss() }
     ModalBottomSheet(
         onDismissRequest = { if (!busy) onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
