@@ -45,6 +45,7 @@ import ru.azimut.app.core.model.Waypoint
 import ru.azimut.app.core.model.formatDistance
 import ru.azimut.app.core.platform.AppCommands
 import ru.azimut.app.core.platform.PlatformFiles
+import ru.azimut.app.core.platform.PlatformInfo
 import ru.azimut.app.core.platform.PlatformLocation
 import ru.azimut.app.core.platform.applyBarIcons
 import ru.azimut.app.core.platform.applySystemBars
@@ -64,6 +65,7 @@ import ru.azimut.app.ui.screens.JournalScreen
 import ru.azimut.app.ui.screens.MapScreen
 import ru.azimut.app.ui.screens.PointsScreen
 import ru.azimut.app.ui.screens.SettingsScreen
+import ru.azimut.app.ui.screens.ToolsScreen
 import ru.azimut.app.ui.theme.AzimutTheme
 import ru.azimut.app.ui.tr
 
@@ -73,6 +75,7 @@ enum class Screen {
     Journal,
     Routes,
     Settings,
+    Tools,
     Help,
     About,
 }
@@ -671,6 +674,7 @@ fun App() {
                     onOpenSettings = { navigate(Screen.Settings) },
                     onOpenHelp = { navigate(Screen.Help) },
                     onOpenAbout = { navigate(Screen.About) },
+                    onOpenTools = if (PlatformInfo.isDesktop) ({ navigate(Screen.Tools) }) else null,
                     shownTrack = shownTrack,
                     backgroundTracks = backgroundTracks,
                     following = following,
@@ -756,6 +760,45 @@ fun App() {
                     onOpenAbout = { navigate(Screen.About) },
                     onOpenHelp = { navigate(Screen.Help) },
                     onDataRestored = { reloadData() },
+                    onBack = { goBack() },
+                )
+
+                Screen.Tools -> ToolsScreen(
+                    points = points,
+                    summaries = summaries,
+                    profile = settings.transportProfile,
+                    onImportTracks = { imported ->
+                        if (imported.isNotEmpty()) {
+                            scope.launch {
+                                val saved = withContext(Dispatchers.IO) {
+                                    imported.filter { runCatching { trackStore.save(it) }.isSuccess }
+                                }
+                                summaries = withContext(Dispatchers.IO) { trackStore.list() }
+                                if (saved.isNotEmpty()) {
+                                    // Same feedback as the auto-import: show what just arrived.
+                                    val nextShown = (backgroundTracks + saved).distinctBy { it.id }.takeLast(12)
+                                    backgroundTracks = nextShown
+                                    updateSettings(settings.copy(shownTrackIds = nextShown.map { it.id }.toSet()))
+                                    dataVersion++
+                                }
+                            }
+                        }
+                    },
+                    onImportPoints = { imported ->
+                        if (imported.isNotEmpty()) {
+                            scope.launch {
+                                val fresh = imported.map { point ->
+                                    if (point.source.isBlank()) point.copy(source = "import") else point
+                                }
+                                val ids = fresh.map { it.id }.toSet()
+                                val next = points.filterNot { it.id in ids } + fresh
+                                points = next
+                                savePoints(next)
+                            }
+                        }
+                    },
+                    // Parsing the GPX happens in this coroutine: keep it off the UI thread.
+                    onLoadTrack = { id -> withContext(Dispatchers.IO) { trackStore.load(id) } },
                     onBack = { goBack() },
                 )
 

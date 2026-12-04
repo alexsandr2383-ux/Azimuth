@@ -219,6 +219,7 @@ def extract_pois(poi, bbox=None):
                 continue
             dx = dy = None
             cs, tc, tv = [], [], []
+            elo = 0
             for n3, w3, v3 in fields(atom, 0, len(atom)):
                 if n3 == 2 and w3 == 0:
                     dx = zigzag(v3)
@@ -228,6 +229,8 @@ def extract_pois(poi, bbox=None):
                     cs.append(v3)
                 elif n3 == 14 and w3 == 0:
                     tc.append(v3)
+                elif n3 == 12 and w3 == 0:
+                    elo = v3
                 elif n3 == 15 and w3 == 2:
                     tv.append(v3.decode("utf-8", "replace"))
             if dx is None:
@@ -257,6 +260,7 @@ def extract_pois(poi, bbox=None):
                     "lon": lon,
                     "category": full,
                     "azimut": to_azimut(full),
+                    "elo": elo,
                 }
             )
     return out
@@ -306,6 +310,12 @@ def main():
     ap.add_argument("--bbox", help="latMin,lonMin,latMax,lonMax — только эта область")
     ap.add_argument("--categories", help="оставить только категории Азимута: water,food,sight,...")
     ap.add_argument("--limit", type=int, default=0, help="ограничить число точек")
+    ap.add_argument(
+        "--top",
+        type=int,
+        default=0,
+        help="по N самых заметных точек в каждой категории (рейтинг OBF), 0 = все",
+    )
     ap.add_argument("--csv", action="store_true", help="писать CSV вместо GPX")
     args = ap.parse_args()
 
@@ -340,6 +350,17 @@ def main():
         seen.add(key)
         unique.append(p)
     points = unique
+    if args.top > 0:
+        # Самое ценное в первую очередь: у объектов OBF есть рейтинг заметности,
+        # поэтому «топ-N в категории» даёт осмысленный набор вместо 60 тысяч точек.
+        by_cat = {}
+        for p in points:
+            by_cat.setdefault(p["azimut"], []).append(p)
+        picked = []
+        for cat_points in by_cat.values():
+            cat_points.sort(key=lambda p: p.get("elo", 0), reverse=True)
+            picked.extend(cat_points[: args.top])
+        points = picked
     if args.limit > 0:
         points = points[: args.limit]
 

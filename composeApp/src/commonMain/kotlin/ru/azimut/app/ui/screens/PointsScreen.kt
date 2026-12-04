@@ -278,6 +278,14 @@ fun PointsScreen(
             }
             if (points.isEmpty()) {
                 EmptyState(tr("Пока нет точек. Добавьте точку вручную или тапом по карте.", "No waypoints yet."))
+            } else if (filteredPoints.isEmpty()) {
+                // A filter or a search with no hits used to render a blank screen.
+                EmptyState(
+                    tr(
+                        "По этому фильтру точек нет. Сбросьте фильтр или измените запрос.",
+                        "No waypoints match this filter.",
+                    ),
+                )
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),

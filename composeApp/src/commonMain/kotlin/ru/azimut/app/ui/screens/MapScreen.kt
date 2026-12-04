@@ -175,6 +175,8 @@ fun MapScreen(
     onOpenSettings: () -> Unit,
     onOpenHelp: () -> Unit,
     onOpenAbout: () -> Unit,
+    /** Desktop-only «Инструменты» entry; null keeps the row out of the menu (Android). */
+    onOpenTools: (() -> Unit)? = null,
     onOpenRoutes: () -> Unit = {},
     /** Bumped by the app when NavData content changes; reloads DEM cache and OOPT layer. */
     dataVersion: Int = 0,
@@ -1577,6 +1579,7 @@ fun MapScreen(
                     onRoutes = { showMenu = false; onOpenRoutes() },
                     onSettings = { showMenu = false; onOpenSettings() },
                     onHelp = { showMenu = false; onOpenHelp() },
+                    onTools = onOpenTools?.let { open -> ({ showMenu = false; open() }) },
                     onDownloadPoi = { showMenu = false; downloadPoiHere() },
                     onDownloadArea = if (PlatformInfo.isDesktop) null else ({ showMenu = false; areaDownload++ }),
                     baseSet = settings.basePoint != null,

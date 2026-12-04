@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Route
@@ -80,6 +81,8 @@ internal fun MapMenuSheet(
     onTogglePois: () -> Unit = {},
     tracksShown: Boolean = false,
     onToggleTracks: () -> Unit = {},
+    /** Desktop-only «Инструменты»; null hides the row, so Android keeps the old menu. */
+    onTools: (() -> Unit)? = null,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -105,7 +108,7 @@ internal fun MapMenuSheet(
                 MenuRow(
                     Icons.Filled.Route, Color(0xFF7C3AED), tr("Треки", "Tracks"), onToggleTracks,
                     subtitle = if (tracksShown) {
-                        tr("показаны все, кого включили", "shown: everything you enabled")
+                        tr("показаны все включённые", "shown: all enabled")
                     } else {
                         tr("скрыты — включите журнал", "hidden — enable in the journal")
                     },
@@ -182,6 +185,13 @@ internal fun MapMenuSheet(
             MenuSectionLabel(tr("Приложение", "Application"))
             MenuGroup {
                 MenuRow(Icons.Filled.Settings, Color(0xFF8E8E93), tr("Настройки", "Settings"), onSettings)
+                if (onTools != null) {
+                    MenuDivider()
+                    MenuRow(
+                        Icons.Filled.Build, Color(0xFF6366F1), tr("Инструменты", "Tools"), onTools,
+                        subtitle = tr("импорт и экспорт файлов", "import and export files"),
+                    )
+                }
                 MenuDivider()
                 MenuRow(Icons.AutoMirrored.Filled.Help, Color(0xFF0891B2), tr("Справка", "Help"), onHelp)
             }
