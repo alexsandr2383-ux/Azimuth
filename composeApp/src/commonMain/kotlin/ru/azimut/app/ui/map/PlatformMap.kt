@@ -60,6 +60,8 @@ expect fun PlatformMap(
      * Each track is split at its recording gaps, so a pause is not bridged by a solid line.
      */
     backgroundTracks: List<List<List<GeoPoint>>> = emptyList(),
+    /** Colour per background track (hex, aligned with [backgroundTracks]); empty = default palette. */
+    backgroundTrackColors: List<String> = emptyList(),
     /** Protected area (OOPT) polygons drawn as translucent fill + outline. */
     protectedAreas: List<ru.azimut.app.core.protected.ProtectedPolygon> = emptyList(),
     /** Per-segment track grade in percent (same count as trackPoints-1); null = plain color. */

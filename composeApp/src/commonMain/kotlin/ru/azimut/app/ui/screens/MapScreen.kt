@@ -87,6 +87,7 @@ import ru.azimut.app.core.routing.RouteError
 import ru.azimut.app.core.routing.RouteRequest
 import ru.azimut.app.core.routing.RouteResult
 import ru.azimut.app.core.routing.SegmentDownloader
+import ru.azimut.app.ui.components.BG_TRACK_HEX_COLORS
 import ru.azimut.app.ui.components.PlatformBackHandler
 import ru.azimut.app.ui.map.MapCamera
 import ru.azimut.app.ui.map.PlatformMap
@@ -132,6 +133,9 @@ fun MapScreen(
     onSavePlan: suspend (Track) -> Result<Unit>,
     /** Journal eye toggle from the map context menu: show a hidden track or hide a shown one. */
     onToggleTrackShown: (Track) -> Unit = {},
+    /** Track picker sheet: show/hide a saved track by id, and set its line colour. */
+    onToggleTrackId: (String, Boolean) -> Unit = { _, _ -> },
+    onSetTrackColor: (String, String) -> Unit = { _, _ -> },
     onRenameTrack: (Track, String) -> Unit = { _, _ -> },
     onDeleteTrack: (String) -> Unit = {},
     /** Journal contents for the route window's «Tracks & plans» tab. */
@@ -244,6 +248,7 @@ fun MapScreen(
     val segmentsFailedPrefix = tr("Не удалось скачать: ", "Could not download: ")
     var trailWarning by remember { mutableStateOf<RouteResult?>(null) }
     var pickTarget by remember { mutableStateOf<RouteTarget?>(null) }
+    var showTrackPicker by remember { mutableStateOf(false) }
     var secondaryMenu by remember { mutableStateOf<SecondaryMenu?>(null) }
 
     // Fuel ramps: recomputed when the route result or the fuel settings change (off = tank/consumption 0).
@@ -780,6 +785,19 @@ fun MapScreen(
     }
     val hasRoute = routeFrom != null || routeTo != null || routeVia.isNotEmpty() || routeResult != null
 
+    // Background tracks split at recording gaps, with their ids, so the colour list stays aligned.
+    val backgroundDraws =
+        remember(backgroundTracks) {
+            backgroundTracks.mapNotNull { track ->
+                val segments =
+                    ru.azimut.app.core.model
+                        .splitSegments(track.points)
+                        .filter { it.size >= 2 }
+                        .map { seg -> seg.map { GeoPoint(it.lat, it.lon) } }
+                if (segments.isEmpty()) null else track.id to segments
+            }
+        }
+
     val shownRoutePoints =
         remember(shownTrack) {
             shownTrack?.points?.map { GeoPoint(it.lat, it.lon) }.orEmpty()
@@ -1138,15 +1156,11 @@ fun MapScreen(
             onViewportChange = { lat, lon, zoom -> camera = MapCamera(lat, lon, zoom) },
             recenterKey = recenter,
             // Split each saved track at its recording gaps so a pause is not drawn as one line.
-            backgroundTracks =
-                remember(backgroundTracks) {
-                    backgroundTracks
-                        .map { track ->
-                            ru.azimut.app.core.model
-                                .splitSegments(track.points)
-                                .filter { it.size >= 2 }
-                                .map { seg -> seg.map { GeoPoint(it.lat, it.lon) } }
-                        }.filter { it.isNotEmpty() }
+            backgroundTracks = backgroundDraws.map { it.second },
+            backgroundTrackColors =
+                backgroundDraws.mapIndexed { index, draw ->
+                    settings.trackColors[draw.first]
+                        ?: BG_TRACK_HEX_COLORS[index % BG_TRACK_HEX_COLORS.size]
                 },
             protectedAreas = if (settings.showProtected) protectedPolygons else emptyList(),
             trackGrades = trackGrades,
@@ -1390,6 +1404,7 @@ fun MapScreen(
                         tr("Точки POI: вкл/выкл", "POI points: on/off"),
                         settings.showPois,
                         size = controlSize,
+                        onLongPress = { showTrackPicker = true },
                     ) {
                         onSettingsChange(settings.copy(showPois = !settings.showPois))
                     }
@@ -1805,6 +1820,21 @@ fun MapScreen(
                 }
             },
             onDismiss = { showExit = false },
+        )
+    }
+
+    if (showTrackPicker) {
+        TrackPickerSheet(
+            tracks = trackSummaries,
+            shownIds =
+                buildSet {
+                    shownTrack?.let { add(it.id) }
+                    backgroundTracks.forEach { add(it.id) }
+                },
+            colors = settings.trackColors,
+            onToggle = onToggleTrackId,
+            onColor = onSetTrackColor,
+            onDismiss = { showTrackPicker = false },
         )
     }
 }

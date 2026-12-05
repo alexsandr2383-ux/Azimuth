@@ -161,6 +161,8 @@ data class AppSettings(
     val poiTypesVersion: Int = 0,
     /** Tracks the user asked to see on the map; restored on the next launch. */
     val shownTrackIds: Set<String> = emptySet(),
+    /** Per-track line colour chosen by the user: track id -> "#RRGGBB". */
+    val trackColors: Map<String, String> = emptyMap(),
     /** Last map viewport, restored on launch (mobile; desktop uses MapViewStore). */
     val mapCenterLat: Double? = null,
     val mapCenterLon: Double? = null,

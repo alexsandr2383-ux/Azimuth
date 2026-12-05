@@ -99,6 +99,7 @@ actual fun PlatformMap(
     downloadCorridor: Pair<String, List<GeoPoint>>?,
     /** Saved tracks drawn as thin background lines (journal eye toggle). */
     backgroundTracks: List<List<List<GeoPoint>>>,
+    backgroundTrackColors: List<String>,
     protectedAreas: List<ru.azimut.app.core.protected.ProtectedPolygon>,
     trackGrades: List<Float>?,
     sunsetAzimuthDeg: Double?,
@@ -481,7 +482,9 @@ actual fun PlatformMap(
             withContext(Dispatchers.Default) {
                 // "c" is the track index (colour); pieces of one track share it, so a recording
                 // gap is simply a missing line instead of a long straight hop.
-                backgroundTracks.flatMapIndexed { index, pieces ->
+                val paletteSize = (backgroundTrackColors.size.takeIf { it > 0 } ?: BG_TRACK_COLORS.size)
+                backgroundTracks.flatMapIndexed { trackIndex, pieces ->
+                    val index = trackIndex % paletteSize
                     pieces.mapNotNull { line ->
                         if (line.size < 2) return@mapNotNull null
                         Feature
@@ -497,6 +500,29 @@ actual fun PlatformMap(
                 }
             }
         source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
+    }
+
+    // Custom track colours from the tracks sheet: recolour the per-colour layers and add
+    // extra ones when more tracks are shown than the six default palette entries.
+    LaunchedEffect(backgroundTrackColors, styleVersion) {
+        val style = map?.style ?: return@LaunchedEffect
+        val palette = backgroundTrackColors.ifEmpty { BG_TRACK_COLORS }
+        palette.forEachIndexed { index, hex ->
+            val id = "saved-tracks-line-$index"
+            val existing = style.getLayer(id) as? LineLayer
+            if (existing != null) {
+                existing.setProperties(PropertyFactory.lineColor(hex))
+            } else {
+                style.addLayer(
+                    LineLayer(id, "saved-tracks-src")
+                        .withProperties(
+                            PropertyFactory.lineColor(hex),
+                            PropertyFactory.lineWidth(4f),
+                            PropertyFactory.lineOpacity(0.9f),
+                        ).withFilter(Expression.eq(Expression.get("c"), index)),
+                )
+            }
+        }
     }
 
     // Protected areas (OOPT): translucent fill + solid outline under the route lines.

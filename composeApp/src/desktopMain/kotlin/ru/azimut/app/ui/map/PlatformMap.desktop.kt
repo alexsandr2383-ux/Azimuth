@@ -154,6 +154,7 @@ actual fun PlatformMap(
     downloadCorridor: Pair<String, List<GeoPoint>>?,
     /** Saved tracks drawn as thin background lines (journal eye toggle). */
     backgroundTracks: List<List<List<GeoPoint>>>,
+    backgroundTrackColors: List<String>,
     protectedAreas: List<ru.azimut.app.core.protected.ProtectedPolygon>,
     trackGrades: List<Float>?,
     sunsetAzimuthDeg: Double?,
@@ -821,7 +822,13 @@ actual fun PlatformMap(
             // A recording gap is a separate piece; the hop between pieces is a faint dashed bridge.
             for ((trackIndex, pieces) in simplifiedBackgroundTracks.withIndex()) {
                 if (pieces.isEmpty()) continue
-                val savedTrackColor = Color(BG_TRACK_COLORS[trackIndex % BG_TRACK_COLORS.size]).copy(alpha = 0.9f)
+                val custom = backgroundTrackColors.getOrNull(trackIndex)
+                val savedTrackColor =
+                    if (custom != null) {
+                        parseHexColor(custom).copy(alpha = 0.9f)
+                    } else {
+                        Color(BG_TRACK_COLORS[trackIndex % BG_TRACK_COLORS.size]).copy(alpha = 0.9f)
+                    }
                 for (pieceIndex in pieces.indices) {
                     val line = pieces[pieceIndex]
                     for (i in 1 until line.size) {

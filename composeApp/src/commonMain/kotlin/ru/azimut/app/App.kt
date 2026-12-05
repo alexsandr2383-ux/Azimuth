@@ -864,6 +864,37 @@ fun App() {
                                             }
                                         },
                                         onToggleTrackShown = ::toggleTrackShown,
+                                        onToggleTrackId = { id, show ->
+                                            if (show) {
+                                                appScope.launch {
+                                                    val track =
+                                                        withContext(Dispatchers.IO) {
+                                                            runCatching { trackStore.load(id) }.getOrNull()
+                                                        } ?: return@launch
+                                                    shownTrack = null
+                                                    following = false
+                                                    showTracks(backgroundTracks.filterNot { it.id == id } + track)
+                                                }
+                                            } else {
+                                                if (shownTrack?.id == id) {
+                                                    shownTrack = null
+                                                    following = false
+                                                }
+                                                showTracks(backgroundTracks.filterNot { it.id == id })
+                                            }
+                                        },
+                                        onSetTrackColor = { id, hex ->
+                                            updateSettings(
+                                                settings.copy(
+                                                    trackColors =
+                                                        if (hex.isEmpty()) {
+                                                            settings.trackColors - id
+                                                        } else {
+                                                            settings.trackColors + (id to hex)
+                                                        },
+                                                ),
+                                            )
+                                        },
                                         onRenameTrack = ::renameTrack,
                                         onDeleteTrack = ::deleteTrack,
                                         dataVersion = dataVersion,
