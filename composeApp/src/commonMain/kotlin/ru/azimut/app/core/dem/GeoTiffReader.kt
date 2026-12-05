@@ -269,15 +269,27 @@ object GeoTiffReader {
             return
         }
         if (predictor == 3) {
+            // TIFF floating-point predictor: the row is stored as byte planes, most
+            // significant plane first, and each plane is horizontally differenced on its own.
+            // The old code differenced with the byte stride of a sample (mixing planes) and
+            // wrote plane 0 into the least significant byte, so every Copernicus GLO-30 tile
+            // (float32 + predictor 3) decoded to garbage and the DEM looked "not loading".
             for (y in 0 until height) {
                 val base = y * rowBytes
-                for (i in bps until rowBytes) {
-                    buf[base + i] = ((buf[base + i].toInt() and 0xFF) + (buf[base + i - bps].toInt() and 0xFF)).toByte()
+                for (p in 0 until bps) {
+                    val plane = base + p * width
+                    for (i in 1 until width) {
+                        buf[plane + i] =
+                            ((buf[plane + i].toInt() and 0xFF) + (buf[plane + i - 1].toInt() and 0xFF)).toByte()
+                    }
                 }
                 val row = buf.copyOfRange(base, base + rowBytes)
                 for (i in 0 until width) {
                     for (j in 0 until bps) {
-                        buf[base + i * bps + j] = row[j * width + i]
+                        // Plane j holds byte j counted from the most significant one; store the
+                        // sample back in the file's own byte order so the rest of the reader works.
+                        val plane = if (le) bps - 1 - j else j
+                        buf[base + i * bps + j] = row[plane * width + i]
                     }
                 }
             }

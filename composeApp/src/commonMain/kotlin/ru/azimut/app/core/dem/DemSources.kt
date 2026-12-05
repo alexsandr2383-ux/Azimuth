@@ -16,6 +16,12 @@ data class DemSourceDef(
      */
     val urlTemplate: String,
     val note: String = "",
+    /**
+     * The same tiles on another endpoint, tried in order when the main host is unreachable or
+     * answers with an error. AWS has several names for one bucket, and in some networks one of
+     * them resolves while the others do not.
+     */
+    val mirrors: List<String> = emptyList(),
 ) {
     fun title(lang: String): String = if (lang == "en") titleEn else titleRu
 }
@@ -29,6 +35,11 @@ object DemSources {
                 "Copernicus GLO-30 (~30 m)",
                 "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_{tile}_DEM/Copernicus_DSM_COG_10_{tile}_DEM.tif",
                 "? ESA/Copernicus",
+                mirrors =
+                    listOf(
+                        "https://copernicus-dem-30m.s3.eu-central-1.amazonaws.com/Copernicus_DSM_COG_10_{tile}_DEM/Copernicus_DSM_COG_10_{tile}_DEM.tif",
+                        "https://s3.eu-central-1.amazonaws.com/copernicus-dem-30m/Copernicus_DSM_COG_10_{tile}_DEM/Copernicus_DSM_COG_10_{tile}_DEM.tif",
+                    ),
             ),
             DemSourceDef(
                 "glo90",
@@ -36,6 +47,11 @@ object DemSources {
                 "Copernicus GLO-90 (~90 m)",
                 "https://copernicus-dem-90m.s3.amazonaws.com/Copernicus_DSM_COG_30_{tile}_DEM/Copernicus_DSM_COG_30_{tile}_DEM.tif",
                 "? ESA/Copernicus",
+                mirrors =
+                    listOf(
+                        "https://copernicus-dem-90m.s3.eu-central-1.amazonaws.com/Copernicus_DSM_COG_30_{tile}_DEM/Copernicus_DSM_COG_30_{tile}_DEM.tif",
+                        "https://s3.eu-central-1.amazonaws.com/copernicus-dem-90m/Copernicus_DSM_COG_30_{tile}_DEM/Copernicus_DSM_COG_30_{tile}_DEM.tif",
+                    ),
             ),
         )
 
@@ -45,8 +61,22 @@ object DemSources {
     fun urlFor(
         def: DemSourceDef,
         tileShort: String,
+    ): String? = def.urlTemplate.takeIf { it.isNotBlank() }?.let { expand(it, tileShort) }
+
+    /** Main URL first, then the mirrors; duplicates and blank templates are dropped. */
+    fun urlsFor(
+        def: DemSourceDef,
+        tileShort: String,
+    ): List<String> =
+        (listOf(def.urlTemplate) + def.mirrors)
+            .filter { it.isNotBlank() }
+            .mapNotNull { expand(it, tileShort) }
+            .distinct()
+
+    private fun expand(
+        tpl: String,
+        tileShort: String,
     ): String? {
-        val tpl = def.urlTemplate.takeIf { it.isNotBlank() } ?: return null
         val m = Regex("([NS])(\\d{1,2})([EW])(\\d{1,3})").matchEntire(tileShort.uppercase())
         val (ns, lat, ew, lon) =
             if (m != null) {

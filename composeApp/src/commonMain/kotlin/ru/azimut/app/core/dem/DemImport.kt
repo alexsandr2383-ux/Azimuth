@@ -3,6 +3,7 @@ package ru.azimut.app.core.dem
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import ru.azimut.app.core.platform.HttpResp
 import ru.azimut.app.core.platform.PlatformFiles
 import ru.azimut.app.core.platform.PlatformHttp
 import kotlin.math.ceil
@@ -103,7 +104,8 @@ object DemImport {
 
     data class TilePlan(
         val tile: String,
-        val url: String,
+        /** The main host first, then its mirrors; cancelling happens between attempts. */
+        val urls: List<String>,
         val sizeBytes: Long,
     )
 
@@ -127,8 +129,8 @@ object DemImport {
         for (lat in latB downTo latA) {
             for (lon in lonA..lonB) {
                 val tile = DemIndex.tileOf(lat.toDouble() + 0.5, lon.toDouble() + 0.5)
-                val url = DemSources.urlFor(tplDef, tile) ?: continue
-                tiles.add(TilePlan(tile, url, perTile))
+                val urls = DemSources.urlsFor(tplDef, tile)
+                if (urls.isNotEmpty()) tiles.add(TilePlan(tile, urls, perTile))
             }
         }
         return tiles
@@ -166,22 +168,34 @@ object DemImport {
             val fileName = "${plan.tile}.tif"
             if (!PlatformFiles.exists("$DIR/$fileName")) {
                 val existing = PlatformFiles.readBytes("$DIR/$fileName.tmp")
-                val resp =
-                    PlatformHttp.request(
-                        "GET",
-                        plan.url,
-                        rangeFrom = existing?.size?.toLong() ?: 0L,
-                    )
-                if (resp == null) {
+                val rangeFrom = existing?.size?.toLong() ?: 0L
+                var resp: HttpResp? = null
+                var online = false
+                var lastStatus = 0
+                for (url in plan.urls) {
+                    val r = PlatformHttp.request("GET", url, rangeFrom = rangeFrom)
+                    if (r == null) continue
+                    online = true
+                    lastStatus = r.status
+                    if (r.status in 200..299) {
+                        resp = r
+                        break
+                    }
+                    // A missing tile is missing everywhere; no point asking the mirrors.
+                    if (r.status == 404) break
+                }
+                if (!online) {
                     offline = true
                     onProgress(done, plans.size)
                     return DownloadOutcome(imported, failed, cancelled, offline, errors)
                 }
-                if (resp.status == 404) {
-                    PlatformFiles.delete("$DIR/$fileName.tmp")
-                } else if (resp.status !in 200..299) {
-                    failed.add(fileName)
-                    errors += "${plan.tile}: HTTP ${resp.status}"
+                if (resp == null) {
+                    if (lastStatus == 404) {
+                        PlatformFiles.delete("$DIR/$fileName.tmp")
+                    } else {
+                        failed.add(fileName)
+                        errors += "${plan.tile}: HTTP $lastStatus"
+                    }
                 } else {
                     val chunk = resp.body
                     val full = if (existing != null && resp.status == 206) existing + chunk else chunk
