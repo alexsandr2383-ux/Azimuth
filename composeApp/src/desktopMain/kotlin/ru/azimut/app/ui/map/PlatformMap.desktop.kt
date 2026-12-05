@@ -1114,7 +1114,6 @@ actual fun PlatformMap(
                 )
             }
 
-
             // Points are big on a desktop screen and hide the map: show them only when zoomed in.
             if (showPois && state.zoom >= POI_ICON_MIN_ZOOM) {
                 val margin = 12.dp.toPx()
