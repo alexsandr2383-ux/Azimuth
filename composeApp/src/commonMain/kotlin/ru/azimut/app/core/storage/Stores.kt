@@ -229,8 +229,38 @@ class TrackStore {
         val stale =
             stored == null ||
                 stored.any { it.durationSeconds == null && it.kind != KIND_ROUTE }
-        if (!stale) return null
-        return rebuildIndex().ifEmpty { stored }
+        if (stale) return rebuildIndex().ifEmpty { stored }
+        return reconcileMissingFiles(stored)
+    }
+
+    /**
+     * The GPX file and `index.json` are written separately, so a crash, a second instance or an
+     * interrupted import can leave a valid track in `tracks/` that the journal never lists.
+     * Parse only the files the index does not know about and merge them in.
+     */
+    private fun reconcileMissingFiles(stored: List<TrackSummary>): List<TrackSummary>? {
+        val known = stored.mapTo(HashSet()) { it.id }
+        val missing =
+            PlatformFiles
+                .listFiles("tracks")
+                .filter { it.endsWith(".gpx", ignoreCase = true) && it != "autosave.gpx" }
+                .map { it.substringBeforeLast('.') }
+                .filterNot { it in known }
+        if (missing.isEmpty()) return null
+        val parsed = missing.mapNotNull { parseSummary("$it.gpx") }
+        if (parsed.isEmpty()) return null
+        ru.azimut.app.core.log.AppLog
+            .debug("REBUILD", "index missed ${parsed.size} tracks: ${parsed.joinToString { it.id }}")
+        val merged = (parsed + stored).sortedByDescending { it.startedAt }
+        PlatformFiles.writeText("tracks/index.json", json.encodeToString(merged))
+        return merged
+    }
+
+    /** Summary of one stored GPX, or null when the file is missing or cannot be parsed. */
+    private fun parseSummary(fileName: String): TrackSummary? {
+        val text = PlatformFiles.readText("tracks/$fileName") ?: return null
+        val track = runCatching { Gpx.parseImport(text).tracks.firstOrNull() }.getOrNull() ?: return null
+        return track.copy(id = fileName.substringBeforeLast('.')).toSummary()
     }
 
     /** Recreates the journal index from the GPX files in tracks/ when it is missing or damaged. */
@@ -242,13 +272,12 @@ class TrackStore {
                 .filter { it.endsWith(".gpx", ignoreCase = true) && it != "autosave.gpx" }
                 .mapNotNull { fileName ->
                     val fileStart = System.currentTimeMillis()
-                    val text = PlatformFiles.readText("tracks/$fileName") ?: return@mapNotNull null
-                    val track =
-                        runCatching { Gpx.parseImport(text).tracks.firstOrNull() }.getOrNull()
-                            ?: return@mapNotNull null
-                    ru.azimut.app.core.log.AppLog
-                        .debug("REBUILD", "$fileName ${System.currentTimeMillis() - fileStart} ms")
-                    track.copy(id = fileName.substringBeforeLast('.')).toSummary()
+                    val summary = parseSummary(fileName)
+                    if (summary != null) {
+                        ru.azimut.app.core.log.AppLog
+                            .debug("REBUILD", "$fileName ${System.currentTimeMillis() - fileStart} ms")
+                    }
+                    summary
                 }.sortedByDescending { it.startedAt }
         ru.azimut.app.core.log.AppLog
             .debug("REBUILD", "total ${System.currentTimeMillis() - t0} ms, ${summaries.size} tracks")
