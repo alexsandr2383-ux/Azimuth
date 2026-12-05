@@ -1,4 +1,4 @@
-package ru.azimut.app.ui.screens
+﻿package ru.azimut.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -121,7 +121,7 @@ fun MapScreen(
     onOpenSettings: () -> Unit,
     onOpenHelp: () -> Unit,
     onOpenAbout: () -> Unit,
-    /** Desktop-only «Инструменты» entry; null keeps the row out of the menu (Android). */
+    /** Desktop-only В«РРЅСЃС‚СЂСѓРјРµРЅС‚С‹В» entry; null keeps the row out of the menu (Android). */
     onOpenTools: (() -> Unit)? = null,
     /** Bumped by the app when NavData content changes; reloads DEM cache and OOPT layer. */
     dataVersion: Int = 0,
@@ -130,7 +130,7 @@ fun MapScreen(
     /** Extra saved tracks drawn as thin background lines (journal eye toggle). */
     backgroundTracks: List<Track> = emptyList(),
     following: Boolean,
-    /** Pre-start choices from the «Ведение по треку» screen (reversed/loop/threshold/auto-target). */
+    /** Pre-start choices from the В«Р’РµРґРµРЅРёРµ РїРѕ С‚СЂРµРєСѓВ» screen (reversed/loop/threshold/auto-target). */
     followSetup: ru.azimut.app.core.routing.FollowSetup =
         ru.azimut.app.core.routing
             .FollowSetup(),
@@ -141,11 +141,11 @@ fun MapScreen(
     /** Track picker sheet: show/hide a saved track by id, and set its line colour. */
     onToggleTrackId: (String, Boolean) -> Unit = { _, _ -> },
     onSetTrackColor: (String, String) -> Unit = { _, _ -> },
-    /** Turns every drawn track off (sheet button «Погасить все»). */
+    /** Turns every drawn track off (sheet button В«РџРѕРіР°СЃРёС‚СЊ РІСЃРµВ»). */
     onClearShownTracks: () -> Unit = {},
     onRenameTrack: (Track, String) -> Unit = { _, _ -> },
     onDeleteTrack: (String) -> Unit = {},
-    /** Journal contents for the route window's «Tracks & plans» tab. */
+    /** Journal contents for the route window's В«Tracks & plansВ» tab. */
     trackSummaries: List<ru.azimut.app.core.model.TrackSummary> = emptyList(),
     onShowSaved: (ru.azimut.app.core.model.TrackSummary, Boolean) -> Unit = { _, _ -> },
 ) {
@@ -188,11 +188,11 @@ fun MapScreen(
     var message by remember { mutableStateOf<String?>(null) }
     val saveFailedMessage =
         tr(
-            "Не удалось сохранить трек. Точки остались в файле автосохранения.",
+            "РќРµ СѓРґР°Р»РѕСЃСЊ СЃРѕС…СЂР°РЅРёС‚СЊ С‚СЂРµРє. РўРѕС‡РєРё РѕСЃС‚Р°Р»РёСЃСЊ РІ С„Р°Р№Р»Рµ Р°РІС‚РѕСЃРѕС…СЂР°РЅРµРЅРёСЏ.",
             "Could not save the track. Points are kept in the autosave file.",
         )
-    val trackSavedPrefix = tr("Трек сохранён: ", "Track saved: ")
-    val emptyTrackMessage = tr("Трек пустой — сохранять нечего.", "Track is empty — nothing to save.")
+    val trackSavedPrefix = tr("РўСЂРµРє СЃРѕС…СЂР°РЅС‘РЅ: ", "Track saved: ")
+    val emptyTrackMessage = tr("РўСЂРµРє РїСѓСЃС‚РѕР№ вЂ” СЃРѕС…СЂР°РЅСЏС‚СЊ РЅРµС‡РµРіРѕ.", "Track is empty вЂ” nothing to save.")
     LaunchedEffect(Unit) { TrackRecorder.saveFailed.collect { message = saveFailedMessage } }
     LaunchedEffect(Unit) { TrackRecorder.emptyStop.collect { message = emptyTrackMessage } }
     LaunchedEffect(Unit) {
@@ -210,7 +210,7 @@ fun MapScreen(
     var showSearch by remember { mutableStateOf(false) }
     var selectedWaypoint by remember { mutableStateOf<Waypoint?>(null) }
     var showStartRecording by remember { mutableStateOf(false) }
-    // Journal track finished recently — ask "continue or new?" before the preset dialog.
+    // Journal track finished recently вЂ” ask "continue or new?" before the preset dialog.
     var continueCandidate by remember { mutableStateOf<Track?>(null) }
     val trackStore =
         remember {
@@ -251,8 +251,8 @@ fun MapScreen(
     var routeBusy by remember { mutableStateOf(false) }
     var segmentsProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var fuelResult by remember { mutableStateOf<FuelRangeResult?>(null) }
-    val segmentsSavedMessage = tr("Данные для роутинга загружены.", "Routing data downloaded.")
-    val segmentsFailedPrefix = tr("Не удалось скачать: ", "Could not download: ")
+    val segmentsSavedMessage = tr("Р”Р°РЅРЅС‹Рµ РґР»СЏ СЂРѕСѓС‚РёРЅРіР° Р·Р°РіСЂСѓР¶РµРЅС‹.", "Routing data downloaded.")
+    val segmentsFailedPrefix = tr("РќРµ СѓРґР°Р»РѕСЃСЊ СЃРєР°С‡Р°С‚СЊ: ", "Could not download: ")
     var trailWarning by remember { mutableStateOf<RouteResult?>(null) }
     var pickTarget by remember { mutableStateOf<RouteTarget?>(null) }
     var showTrackPicker by remember { mutableStateOf(false) }
@@ -262,6 +262,8 @@ fun MapScreen(
     var poiFetchTick by remember { mutableStateOf(0) }
     var zonesFetchTick by remember { mutableStateOf(0) }
     var zonesFetchBusy by remember { mutableStateOf(false) }
+    var roadSearchTick by remember { mutableStateOf(0) }
+    var roadSearchBusy by remember { mutableStateOf(false) }
     var secondaryMenu by remember { mutableStateOf<SecondaryMenu?>(null) }
 
     // Fuel ramps: recomputed when the route result or the fuel settings change (off = tank/consumption 0).
@@ -286,7 +288,7 @@ fun MapScreen(
     var renamingTrack by remember { mutableStateOf<Track?>(null) }
 
     // Fuel line for the top route card and the route dialog; hidden entirely when
-    // fuel settings are zero/blank — display must not rely on stale fuelResult alone.
+    // fuel settings are zero/blank вЂ” display must not rely on stale fuelResult alone.
     val fuelText =
         if (!fuelEnabled) {
             null
@@ -295,15 +297,15 @@ fun MapScreen(
                 val range = f.rangeKm ?: return@let null
                 val route = f.routeKm ?: return@let null
                 val fmt: (Double) -> String = { formatDistance(it * 1000.0) }
-                val parts = mutableListOf(tr("Бак хватает на ", "The tank covers ") + fmt(range))
+                val parts = mutableListOf(tr("Р‘Р°Рє С…РІР°С‚Р°РµС‚ РЅР° ", "The tank covers ") + fmt(range))
                 if (f.emptyCut == null) {
-                    parts += tr("— маршрут ", "— the route ") + fmt(route) + tr(" помещается", " fits")
+                    parts += tr("вЂ” РјР°СЂС€СЂСѓС‚ ", "вЂ” the route ") + fmt(route) + tr(" РїРѕРјРµС‰Р°РµС‚СЃСЏ", " fits")
                 } else {
-                    parts += tr("из маршрута ", "of the route ") + fmt(route)
+                    parts += tr("РёР· РјР°СЂС€СЂСѓС‚Р° ", "of the route ") + fmt(route)
                 }
-                if (f.reserveCutKm != null) parts += tr("резерв через ", "reserve after ") + fmt(f.reserveCutKm)
-                if (f.emptyCutKm != null) parts += tr("сухой бак через ", "dry tank after ") + fmt(f.emptyCutKm)
-                parts.joinToString(" · ")
+                if (f.reserveCutKm != null) parts += tr("СЂРµР·РµСЂРІ С‡РµСЂРµР· ", "reserve after ") + fmt(f.reserveCutKm)
+                if (f.emptyCutKm != null) parts += tr("СЃСѓС…РѕР№ Р±Р°Рє С‡РµСЂРµР· ", "dry tank after ") + fmt(f.emptyCutKm)
+                parts.joinToString(" В· ")
             }
         }
     var renameTrackText by remember { mutableStateOf("") }
@@ -314,12 +316,12 @@ fun MapScreen(
     val satellites by PlatformLocation.satellites.collectAsState()
     val routeScope = rememberCoroutineScope()
 
-    // REC button and the "Не записано" card share one entry point: a journal track
+    // REC button and the "РќРµ Р·Р°РїРёСЃР°РЅРѕ" card share one entry point: a journal track
     // finished within the continue window gets a continue-or-new question first.
     val preciseLocationRequired =
         tr(
-            "Нужен точный доступ к геопозиции: включите «Точное местоположение» в разрешениях приложения.",
-            "Precise location is required: enable «Use precise location» in the app permissions.",
+            "РќСѓР¶РµРЅ С‚РѕС‡РЅС‹Р№ РґРѕСЃС‚СѓРї Рє РіРµРѕРїРѕР·РёС†РёРё: РІРєР»СЋС‡РёС‚Рµ В«РўРѕС‡РЅРѕРµ РјРµСЃС‚РѕРїРѕР»РѕР¶РµРЅРёРµВ» РІ СЂР°Р·СЂРµС€РµРЅРёСЏС… РїСЂРёР»РѕР¶РµРЅРёСЏ.",
+            "Precise location is required: enable В«Use precise locationВ» in the app permissions.",
         )
 
     fun startRecordingOrExplain(continueFrom: ru.azimut.app.core.model.Track? = null) {
@@ -370,7 +372,7 @@ fun MapScreen(
                 .SusaninWatch(demStore)
         }
     // Parsing every zone JSON on the main thread stalls the first frame and every
-    // dataVersion bump — load the polygons on Default and start empty meanwhile.
+    // dataVersion bump вЂ” load the polygons on Default and start empty meanwhile.
     var protectedPolygons by remember(settings.showProtected) {
         mutableStateOf<List<ru.azimut.app.core.protected.ProtectedPolygon>>(emptyList())
     }
@@ -382,12 +384,12 @@ fun MapScreen(
         }
     // Fired once per zone/condition; clears when the condition goes away.
     val langEn = settings.language == "en"
-    val zoneNameFallback = if (langEn) "Protected area" else "ООПТ"
+    val zoneNameFallback = if (langEn) "Protected area" else "РћРћРџРў"
 
     // --- A1 pause / A2 proximity / A3 compass target state ---
     val navTarget = remember { mutableStateOf<Waypoint?>(null) }
     val proximityAlerted = remember { HashSet<String>() }
-    val nearPointPrefix = tr("Точка рядом: ", "Waypoint nearby: ")
+    val nearPointPrefix = tr("РўРѕС‡РєР° СЂСЏРґРѕРј: ", "Waypoint nearby: ")
     val heading by ru.azimut.app.core.platform.PlatformHeading.heading
         .collectAsState()
     DisposableEffect(settings.headingSmoothing) {
@@ -407,7 +409,7 @@ fun MapScreen(
         }
     }
 
-    // --- Unified "Загрузить?" funnel: one scanner, one dialog, one downloader ---
+    // --- Unified "Р—Р°РіСЂСѓР·РёС‚СЊ?" funnel: one scanner, one dialog, one downloader ---
     var dataOfferShown by rememberSaveable { mutableStateOf(false) }
     var dataOfferNeeds by remember { mutableStateOf<List<ru.azimut.app.core.dem.DataNeed>?>(null) }
     var localZonesReload by remember { mutableStateOf(0) }
@@ -438,7 +440,7 @@ fun MapScreen(
             ru.azimut.app.core.dem.DataNeeds
                 .missing(demStore, lat, lon, zoneFilesLoaded)
         // Only nag about terrain: missing restriction zones alone are not worth a dialog on
-        // every launch (they can be fetched from "Данные района" when the user wants them).
+        // every launch (they can be fetched from "Р”Р°РЅРЅС‹Рµ СЂР°Р№РѕРЅР°" when the user wants them).
         if (ru.azimut.app.core.dem.DataNeed.DEM in needs) dataOfferNeeds = needs
     }
     LaunchedEffect(currentGeo, recorder.recording) {
@@ -462,23 +464,23 @@ fun MapScreen(
             dataOfferShown = true
         }
     }
-    val offerTitle = tr("Загрузить данные района?", "Fetch district data?")
+    val offerTitle = tr("Р—Р°РіСЂСѓР·РёС‚СЊ РґР°РЅРЅС‹Рµ СЂР°Р№РѕРЅР°?", "Fetch district data?")
     val offerText =
         tr(
-            "Для этого района нет DEM-рельефа и/или зон запретов из OSM. Загрузить сейчас? " +
-                "Нужна сеть один раз; дальше работает офлайн.",
+            "Р”Р»СЏ СЌС‚РѕРіРѕ СЂР°Р№РѕРЅР° РЅРµС‚ DEM-СЂРµР»СЊРµС„Р° Рё/РёР»Рё Р·РѕРЅ Р·Р°РїСЂРµС‚РѕРІ РёР· OSM. Р—Р°РіСЂСѓР·РёС‚СЊ СЃРµР№С‡Р°СЃ? " +
+                "РќСѓР¶РЅР° СЃРµС‚СЊ РѕРґРёРЅ СЂР°Р·; РґР°Р»СЊС€Рµ СЂР°Р±РѕС‚Р°РµС‚ РѕС„Р»Р°Р№РЅ.",
             "This district has no DEM terrain and/or OSM restriction zones yet. Fetch now? " +
                 "Network is needed once; everything works offline afterwards.",
         )
-    val offerYes = tr("Загрузить", "Fetch")
-    val offerNo = tr("Не сейчас", "Not now")
-    val offerZonesDone = tr("Зоны OSM загружены: ", "OSM zones loaded: ")
-    val offerZonesNone = tr("Зон OSM в районе не найдено.", "No OSM zones in the district.")
-    val offerZonesBusy = tr("Сервер OSM перегружен, попробуйте позже.", "The OSM server is busy, try later.")
-    val offerZonesFail = tr("Зоны OSM загрузить не удалось.", "Could not fetch OSM zones.")
-    val offerDemDone = tr("DEM загружен.", "DEM loaded.")
-    val offerDemNoNet = tr("DEM не скачан: нет сети.", "DEM not fetched: no network.")
-    val offerDemFail = tr("DEM не скачан. Проверьте сеть и повторите позже.", "DEM not fetched. Check the network and retry later.")
+    val offerYes = tr("Р—Р°РіСЂСѓР·РёС‚СЊ", "Fetch")
+    val offerNo = tr("РќРµ СЃРµР№С‡Р°СЃ", "Not now")
+    val offerZonesDone = tr("Р—РѕРЅС‹ OSM Р·Р°РіСЂСѓР¶РµРЅС‹: ", "OSM zones loaded: ")
+    val offerZonesNone = tr("Р—РѕРЅ OSM РІ СЂР°Р№РѕРЅРµ РЅРµ РЅР°Р№РґРµРЅРѕ.", "No OSM zones in the district.")
+    val offerZonesBusy = tr("РЎРµСЂРІРµСЂ OSM РїРµСЂРµРіСЂСѓР¶РµРЅ, РїРѕРїСЂРѕР±СѓР№С‚Рµ РїРѕР·Р¶Рµ.", "The OSM server is busy, try later.")
+    val offerZonesFail = tr("Р—РѕРЅС‹ OSM Р·Р°РіСЂСѓР·РёС‚СЊ РЅРµ СѓРґР°Р»РѕСЃСЊ.", "Could not fetch OSM zones.")
+    val offerDemDone = tr("DEM Р·Р°РіСЂСѓР¶РµРЅ.", "DEM loaded.")
+    val offerDemNoNet = tr("DEM РЅРµ СЃРєР°С‡Р°РЅ: РЅРµС‚ СЃРµС‚Рё.", "DEM not fetched: no network.")
+    val offerDemFail = tr("DEM РЅРµ СЃРєР°С‡Р°РЅ. РџСЂРѕРІРµСЂСЊС‚Рµ СЃРµС‚СЊ Рё РїРѕРІС‚РѕСЂРёС‚Рµ РїРѕР·Р¶Рµ.", "DEM not fetched. Check the network and retry later.")
     dataOfferNeeds?.let { needs ->
         val needsText =
             needs.joinToString(", ") {
@@ -554,8 +556,8 @@ fun MapScreen(
             .now()
             .toLocalDateTime(timeZoneNow)
             .date
-    // TerrainSunTimes rebuilds the full horizon (hundreds of DEM samples) — recompute
-    // only on ~1 km movement (0.01° cells) and off the main thread.
+    // TerrainSunTimes rebuilds the full horizon (hundreds of DEM samples) вЂ” recompute
+    // only on ~1 km movement (0.01В° cells) and off the main thread.
     val sunsetCellLat = currentGeo?.lat?.let { kotlin.math.round(it * 100.0) }
     val sunsetCellLon = currentGeo?.lon?.let { kotlin.math.round(it * 100.0) }
     var sunsetAzimuthDeg by remember { mutableStateOf<Double?>(null) }
@@ -611,12 +613,12 @@ fun MapScreen(
 
     val noDemForGradesMessage =
         tr(
-            "Нет DEM для района этого трека — уклоны не раскрашены. Скачайте данные района.",
-            "No DEM for this track area — grade colours are unavailable. Download the area data.",
+            "РќРµС‚ DEM РґР»СЏ СЂР°Р№РѕРЅР° СЌС‚РѕРіРѕ С‚СЂРµРєР° вЂ” СѓРєР»РѕРЅС‹ РЅРµ СЂР°СЃРєСЂР°С€РµРЅС‹. РЎРєР°С‡Р°Р№С‚Рµ РґР°РЅРЅС‹Рµ СЂР°Р№РѕРЅР°.",
+            "No DEM for this track area вЂ” grade colours are unavailable. Download the area data.",
         )
-    val avoidTrailsMessage = tr("Строю вариант без троп…", "Building a no-trail option…")
+    val avoidTrailsMessage = tr("РЎС‚СЂРѕСЋ РІР°СЂРёР°РЅС‚ Р±РµР· С‚СЂРѕРївЂ¦", "Building a no-trail optionвЂ¦")
     val areaDataUpToDateMessage =
-        tr("DEM и зоны запретов для этого района уже загружены.", "DEM and restriction zones for this district are already downloaded.")
+        tr("DEM Рё Р·РѕРЅС‹ Р·Р°РїСЂРµС‚РѕРІ РґР»СЏ СЌС‚РѕРіРѕ СЂР°Р№РѕРЅР° СѓР¶Рµ Р·Р°РіСЂСѓР¶РµРЅС‹.", "DEM and restriction zones for this district are already downloaded.")
     // A track outside the imported DEM cannot be grade-coloured; say so instead of showing a
     // plain line that looks like the feature is broken.
     LaunchedEffect(shownTrack?.id) {
@@ -650,13 +652,13 @@ fun MapScreen(
                         if (langEn) {
                             "You entered zone $name (access=$access)"
                         } else {
-                            "Вы въехали в зону $name (access=$access)"
+                            "Р’С‹ РІСЉРµС…Р°Р»Рё РІ Р·РѕРЅСѓ $name (access=$access)"
                         }
                     } else {
                         if (langEn) {
                             "You entered zone $name"
                         } else {
-                            "Вы въехали в зону $name"
+                            "Р’С‹ РІСЉРµС…Р°Р»Рё РІ Р·РѕРЅСѓ $name"
                         }
                     }
             }
@@ -679,7 +681,7 @@ fun MapScreen(
             }
             if (nearest != null && nearestDist < 200.0) {
                 if (proximityAlerted.add(nearest.id)) {
-                    message = nearPointPrefix + nearest.name + " · " + formatDistance(nearestDist)
+                    message = nearPointPrefix + nearest.name + " В· " + formatDistance(nearestDist)
                     PlatformAlert.offRoute()
                 }
             } else if (nearest != null && nearestDist > 400.0) {
@@ -732,7 +734,7 @@ fun MapScreen(
     var followProgress by remember(shownTrack) { mutableStateOf<FollowProgress?>(null) }
     var offRoute by remember(shownTrack) { mutableStateOf(false) }
     var lastAlarmAt by remember(shownTrack) { mutableStateOf(0L) }
-    val finishedMessage = tr("Финиш маршрута!", "Route finished!")
+    val finishedMessage = tr("Р¤РёРЅРёС€ РјР°СЂС€СЂСѓС‚Р°!", "Route finished!")
     LaunchedEffect(current, following, follower) {
         val position = currentGeo
         if (!following || follower == null || position == null) {
@@ -754,16 +756,16 @@ fun MapScreen(
         }
     }
 
-    val saveGpxErrorMessage = tr("Не удалось сохранить GPX.", "Could not save GPX.")
-    val gpxSavedPrefix = tr("GPX сохранён: ", "GPX saved: ")
+    val saveGpxErrorMessage = tr("РќРµ СѓРґР°Р»РѕСЃСЊ СЃРѕС…СЂР°РЅРёС‚СЊ GPX.", "Could not save GPX.")
+    val gpxSavedPrefix = tr("GPX СЃРѕС…СЂР°РЅС‘РЅ: ", "GPX saved: ")
     val saveGpx =
         rememberGpxSaver(
             onSaved = { message = gpxSavedPrefix + it },
             onError = { message = saveGpxErrorMessage },
         )
-    val planSavedMessage = tr("Маршрут сохранён в журнал.", "Route saved to the journal.")
-    val planSaveErrorMessage = tr("Не удалось сохранить маршрут: ", "Could not save the route: ")
-    val planNamePrefix = tr("Маршрут", "Route")
+    val planSavedMessage = tr("РњР°СЂС€СЂСѓС‚ СЃРѕС…СЂР°РЅС‘РЅ РІ Р¶СѓСЂРЅР°Р».", "Route saved to the journal.")
+    val planSaveErrorMessage = tr("РќРµ СѓРґР°Р»РѕСЃСЊ СЃРѕС…СЂР°РЅРёС‚СЊ РјР°СЂС€СЂСѓС‚: ", "Could not save the route: ")
+    val planNamePrefix = tr("РњР°СЂС€СЂСѓС‚", "Route")
 
     fun defaultPlanName(): String = planNamePrefix + " " + shortDateTime(Clock.System.now().toEpochMilliseconds())
 
@@ -773,7 +775,7 @@ fun MapScreen(
     ): Track {
         val now = Clock.System.now().toEpochMilliseconds()
         val track = result.toPlannedTrack("plan-$now", name.ifBlank { defaultPlanName() }, routeProfile, now)
-        // Default "Маршрут 13.11 01:20" tells nothing; plans get "Маршрут dd.MM · длина".
+        // Default "РњР°СЂС€СЂСѓС‚ 13.11 01:20" tells nothing; plans get "РњР°СЂС€СЂСѓС‚ dd.MM В· РґР»РёРЅР°".
         val isDefault = name.isBlank() || name.startsWith(planNamePrefix)
         return if (isDefault) {
             val dt =
@@ -783,8 +785,8 @@ fun MapScreen(
             val two: (Int) -> String = { it.toString().padStart(2, '0') }
             track.copy(
                 name =
-                    "$planNamePrefix ${two(dt.day)}.${two(dt.monthNumber)} · " +
-                        "%.1f км".format(track.distanceMeters / 1000),
+                    "$planNamePrefix ${two(dt.day)}.${two(dt.monthNumber)} В· " +
+                        "%.1f РєРј".format(track.distanceMeters / 1000),
             )
         } else {
             track
@@ -858,10 +860,10 @@ fun MapScreen(
             shownTrack?.let { track -> trackSections(track.points) }.orEmpty()
         }
 
-    val noFixMessage = tr("Нет GPS-фикса. Дождитесь определения координат.", "No GPS fix yet.")
-    val baseSavedMessage = tr("Точка «база» сохранена.", "Base point saved.")
-    val waypointName = tr("Точка", "Waypoint")
-    val waypointSavedMessage = tr("Точка сохранена.", "Waypoint saved.")
+    val noFixMessage = tr("РќРµС‚ GPS-С„РёРєСЃР°. Р”РѕР¶РґРёС‚РµСЃСЊ РѕРїСЂРµРґРµР»РµРЅРёСЏ РєРѕРѕСЂРґРёРЅР°С‚.", "No GPS fix yet.")
+    val baseSavedMessage = tr("РўРѕС‡РєР° В«Р±Р°Р·Р°В» СЃРѕС…СЂР°РЅРµРЅР°.", "Base point saved.")
+    val waypointName = tr("РўРѕС‡РєР°", "Waypoint")
+    val waypointSavedMessage = tr("РўРѕС‡РєР° СЃРѕС…СЂР°РЅРµРЅР°.", "Waypoint saved.")
 
     // Offered right in the route dialog when the router has no segment data for the area.
     fun downloadRoutingData() {
@@ -890,7 +892,7 @@ fun MapScreen(
         }
     }
 
-    val exitHint = tr("Нажмите «Назад» ещё раз для выхода", "Press Back again to exit")
+    val exitHint = tr("РќР°Р¶РјРёС‚Рµ В«РќР°Р·Р°РґВ» РµС‰С‘ СЂР°Р· РґР»СЏ РІС‹С…РѕРґР°", "Press Back again to exit")
     LaunchedEffect(exitArmed) {
         if (exitArmed) {
             delay(2000)
@@ -911,7 +913,7 @@ fun MapScreen(
             }
         }
     }
-    // Dialogs get their own «Back». Declared after the handler above, they win while open;
+    // Dialogs get their own В«BackВ». Declared after the handler above, they win while open;
     // without them the map would arm the exit confirmation instead of closing the dialog.
     PlatformBackHandler(enabled = dataOfferNeeds != null) { dataOfferNeeds = null }
     PlatformBackHandler(enabled = renamingTrack != null) { renamingTrack = null }
@@ -948,15 +950,24 @@ fun MapScreen(
         var corridorBounds by remember { mutableStateOf<Pair<GeoPoint, GeoPoint>?>(null) }
         var corridorMaxZoom by remember { mutableStateOf(15) }
         var corridorProgress by remember { mutableStateOf<Pair<Long, Long>?>(null) }
-        val corridorDoneMessage = tr("Карты вдоль маршрута сохранены.", "Route maps saved.")
+        val corridorDoneMessage = tr("РљР°СЂС‚С‹ РІРґРѕР»СЊ РјР°СЂС€СЂСѓС‚Р° СЃРѕС…СЂР°РЅРµРЅС‹.", "Route maps saved.")
         val corridorFailedMessage =
             tr(
-                "Не удалось скачать карты маршрута (возможно, слишком большая область).",
+                "РќРµ СѓРґР°Р»РѕСЃСЊ СЃРєР°С‡Р°С‚СЊ РєР°СЂС‚С‹ РјР°СЂС€СЂСѓС‚Р° (РІРѕР·РјРѕР¶РЅРѕ, СЃР»РёС€РєРѕРј Р±РѕР»СЊС€Р°СЏ РѕР±Р»Р°СЃС‚СЊ).",
                 "Could not download route maps (the area may be too large).",
             )
-        // Mobile «Карты вдоль маршрута»: bbox of the track with ~2 km padding, zoom cap
+        // Mobile В«РљР°СЂС‚С‹ РІРґРѕР»СЊ РјР°СЂС€СЂСѓС‚Р°В»: bbox of the track with ~2 km padding, zoom cap
         // scales with the area so a long route does not request tens of thousands of tiles.
-        val corridorShortMessage = tr("Маршрут слишком короткий.", "The route is too short.")
+        val corridorShortMessage = tr("РњР°СЂС€СЂСѓС‚ СЃР»РёС€РєРѕРј РєРѕСЂРѕС‚РєРёР№.", "The route is too short.")
+        val roadFoundPrefix = tr("Р‘Р»РёР¶Р°Р№С€Р°СЏ РґРѕСЂРѕРіР°: ", "Nearest road: ")
+        val roadUnnamed = tr("Р±РµР· РЅР°Р·РІР°РЅРёСЏ", "unnamed")
+        val roadNoNetMessage = tr("РќРµС‚ СЃРµС‚Рё вЂ” РїРѕРёСЃРє РґРѕСЂРѕРіРё РЅРµРґРѕСЃС‚СѓРїРµРЅ.", "No network вЂ” road search unavailable.")
+        val roadNotFoundMessage = tr("Р”РѕСЂРѕРіР° РІ СЂР°РґРёСѓСЃРµ 2 РєРј РЅРµ РЅР°Р№РґРµРЅР°.", "No road within 2 km.")
+        val noTrackForCorridorMessage =
+            tr(
+                "РќРµС‚ С‚СЂРµРєР° РёР»Рё РјР°СЂС€СЂСѓС‚Р°: РїРѕСЃС‚СЂРѕР№С‚Рµ РјР°СЂС€СЂСѓС‚ РёР»Рё РѕС‚РєСЂРѕР№С‚Рµ С‚СЂРµРє.",
+                "No track or route: build a route or open a track first.",
+            )
 
         fun requestCorridor(track: Track) {
             val pts = track.points
@@ -1027,7 +1038,7 @@ fun MapScreen(
                     }.getOrDefault(emptyList())
                 }
         }
-        // Steepness overlay: same 1° tiles as the hillshade, rendered by SlopeShade and drawn
+        // Steepness overlay: same 1В° tiles as the hillshade, rendered by SlopeShade and drawn
         // above it. Cached inside SlopeShade, so panning back is instant.
         var slopeTiles by remember { mutableStateOf(emptyList<HillshadeTile>()) }
         LaunchedEffect(hillshadeKey, settings.slopeOverlay) {
@@ -1051,9 +1062,9 @@ fun MapScreen(
                     }.getOrDefault(emptyList())
                 }
         }
-        val areaDownloadProgressPrefix = tr("Загрузка карт: ", "Downloading maps: ")
-        val areaDownloadDoneMessage = tr("Область сохранена для офлайн-просмотра.", "Area saved for offline viewing.")
-        val areaDownloadFailedMessage = tr("Не удалось загрузить область.", "Could not download the area.")
+        val areaDownloadProgressPrefix = tr("Р—Р°РіСЂСѓР·РєР° РєР°СЂС‚: ", "Downloading maps: ")
+        val areaDownloadDoneMessage = tr("РћР±Р»Р°СЃС‚СЊ СЃРѕС…СЂР°РЅРµРЅР° РґР»СЏ РѕС„Р»Р°Р№РЅ-РїСЂРѕСЃРјРѕС‚СЂР°.", "Area saved for offline viewing.")
+        val areaDownloadFailedMessage = tr("РќРµ СѓРґР°Р»РѕСЃСЊ Р·Р°РіСЂСѓР·РёС‚СЊ РѕР±Р»Р°СЃС‚СЊ.", "Could not download the area.")
         val locationVisible =
             currentGeo != null &&
                 camera != null &&
@@ -1070,16 +1081,16 @@ fun MapScreen(
 
         // POI for the area around the camera: auto alongside the map area download, or
         // explicitly from the menu. The bbox span follows the zoom level.
-        val poiOkPrefix = tr("POI загружены: ", "POI downloaded: ")
-        val poiEmptyMsg = tr("В этой области POI не найдены.", "No POI found in this area.")
-        val poiNoNetMsg = tr("Нет сети или сервис недоступен — POI не загружены.", "No network or service unreachable — POI not downloaded.")
-        val poiBusyMsg = tr("Сервис POI занят, попробуйте позже.", "POI service busy, try later.")
-        val poiFailedMsg = tr("Не удалось загрузить POI.", "Could not download POI.")
-        val zonesOkMessage = tr("Зоны ООПТ загружены: ", "Protected zones downloaded: ")
-        val zonesEmptyMessage = tr("В этой области зон ООПТ не найдено.", "No protected zones found here.")
-        val zonesNoNetMessage = tr("Нет сети — зоны ООПТ не загружены.", "No network — zones not downloaded.")
-        val zonesBusyMessage = tr("Сервис Overpass занят, повторите позже.", "Overpass is busy, try again later.")
-        val zonesFailedMessage = tr("Не удалось загрузить зоны ООПТ.", "Could not download protected zones.")
+        val poiOkPrefix = tr("POI Р·Р°РіСЂСѓР¶РµРЅС‹: ", "POI downloaded: ")
+        val poiEmptyMsg = tr("Р’ СЌС‚РѕР№ РѕР±Р»Р°СЃС‚Рё POI РЅРµ РЅР°Р№РґРµРЅС‹.", "No POI found in this area.")
+        val poiNoNetMsg = tr("РќРµС‚ СЃРµС‚Рё РёР»Рё СЃРµСЂРІРёСЃ РЅРµРґРѕСЃС‚СѓРїРµРЅ вЂ” POI РЅРµ Р·Р°РіСЂСѓР¶РµРЅС‹.", "No network or service unreachable вЂ” POI not downloaded.")
+        val poiBusyMsg = tr("РЎРµСЂРІРёСЃ POI Р·Р°РЅСЏС‚, РїРѕРїСЂРѕР±СѓР№С‚Рµ РїРѕР·Р¶Рµ.", "POI service busy, try later.")
+        val poiFailedMsg = tr("РќРµ СѓРґР°Р»РѕСЃСЊ Р·Р°РіСЂСѓР·РёС‚СЊ POI.", "Could not download POI.")
+        val zonesOkMessage = tr("Р—РѕРЅС‹ РћРћРџРў Р·Р°РіСЂСѓР¶РµРЅС‹: ", "Protected zones downloaded: ")
+        val zonesEmptyMessage = tr("Р’ СЌС‚РѕР№ РѕР±Р»Р°СЃС‚Рё Р·РѕРЅ РћРћРџРў РЅРµ РЅР°Р№РґРµРЅРѕ.", "No protected zones found here.")
+        val zonesNoNetMessage = tr("РќРµС‚ СЃРµС‚Рё вЂ” Р·РѕРЅС‹ РћРћРџРў РЅРµ Р·Р°РіСЂСѓР¶РµРЅС‹.", "No network вЂ” zones not downloaded.")
+        val zonesBusyMessage = tr("РЎРµСЂРІРёСЃ Overpass Р·Р°РЅСЏС‚, РїРѕРІС‚РѕСЂРёС‚Рµ РїРѕР·Р¶Рµ.", "Overpass is busy, try again later.")
+        val zonesFailedMessage = tr("РќРµ СѓРґР°Р»РѕСЃСЊ Р·Р°РіСЂСѓР·РёС‚СЊ Р·РѕРЅС‹ РћРћРџРў.", "Could not download protected zones.")
 
         fun onControlMoved(
             id: String,
@@ -1139,6 +1150,38 @@ fun MapScreen(
         }
         LaunchedEffect(poiFetchTick) {
             if (poiFetchTick > 0) downloadPoiHere()
+        }
+        LaunchedEffect(roadSearchTick) {
+            if (roadSearchTick == 0) return@LaunchedEffect
+            val here = currentGeo ?: recorder.points.lastOrNull()?.let { GeoPoint(it.lat, it.lon) }
+            if (here == null) {
+                message = noFixMessage
+                return@LaunchedEffect
+            }
+            roadSearchBusy = true
+            val result =
+                withContext(Dispatchers.IO) {
+                    ru.azimut.app.core.routing.NearestRoad
+                        .find(here.lat, here.lon)
+                }
+            roadSearchBusy = false
+            val target = result.point
+            if (result.outcome == ru.azimut.app.core.routing.NearestRoad.Outcome.OK && target != null) {
+                routeFrom = here
+                routeTo = target
+                buildRoute(here, target)
+                message =
+                    roadFoundPrefix +
+                    result.name.ifBlank { roadUnnamed } +
+                    " В· ${formatDistance(result.distanceMeters)}"
+            } else {
+                message =
+                    if (result.outcome == ru.azimut.app.core.routing.NearestRoad.Outcome.NO_NET) {
+                        roadNoNetMessage
+                    } else {
+                        roadNotFoundMessage
+                    }
+            }
         }
         LaunchedEffect(zonesFetchTick) {
             if (zonesFetchTick == 0) return@LaunchedEffect
@@ -1322,20 +1365,20 @@ fun MapScreen(
                     ) {
                         Icon(
                             Icons.Filled.Navigation,
-                            contentDescription = tr("Направление", "Direction"),
+                            contentDescription = tr("РќР°РїСЂР°РІР»РµРЅРёРµ", "Direction"),
                             modifier = Modifier.size(26.dp).rotate(rotation),
                             tint = MaterialTheme.colorScheme.primary,
                         )
                         Column {
                             Text(target.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
                             Text(
-                                (distance?.let { formatDistance(it) } ?: "—") +
-                                    (bearing?.let { " · ${it.roundToInt()}°" } ?: ""),
+                                (distance?.let { formatDistance(it) } ?: "вЂ”") +
+                                    (bearing?.let { " В· ${it.roundToInt()}В°" } ?: ""),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
                         IconButton(onClick = { navTarget.value = null }) {
-                            Icon(Icons.Filled.Close, contentDescription = tr("Закрыть", "Close"))
+                            Icon(Icons.Filled.Close, contentDescription = tr("Р—Р°РєСЂС‹С‚СЊ", "Close"))
                         }
                     }
                 }
@@ -1433,9 +1476,9 @@ fun MapScreen(
                 ) {
                     Text(
                         if (target == RouteTarget.FROM) {
-                            tr("Укажите точку «Откуда» (клик по карте)", "Tap map for “From” point")
+                            tr("РЈРєР°Р¶РёС‚Рµ С‚РѕС‡РєСѓ В«РћС‚РєСѓРґР°В» (РєР»РёРє РїРѕ РєР°СЂС‚Рµ)", "Tap map for вЂњFromвЂќ point")
                         } else {
-                            tr("Укажите точку «Куда» (клик по карте)", "Tap map for “To” point")
+                            tr("РЈРєР°Р¶РёС‚Рµ С‚РѕС‡РєСѓ В«РљСѓРґР°В» (РєР»РёРє РїРѕ РєР°СЂС‚Рµ)", "Tap map for вЂњToвЂќ point")
                         },
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         style = MaterialTheme.typography.labelLarge,
@@ -1459,13 +1502,13 @@ fun MapScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            tr("Перетащите кнопки", "Drag the buttons"),
+                            tr("РџРµСЂРµС‚Р°С‰РёС‚Рµ РєРЅРѕРїРєРё", "Drag the buttons"),
                             style = MaterialTheme.typography.labelLarge,
                         )
                         TextButton(onClick = {
                             onSettingsChange(settings.copy(controlOffsets = emptyMap()))
-                        }) { Text(tr("Сброс", "Reset")) }
-                        TextButton(onClick = { layoutEdit = false }) { Text(tr("Готово", "Done")) }
+                        }) { Text(tr("РЎР±СЂРѕСЃ", "Reset")) }
+                        TextButton(onClick = { layoutEdit = false }) { Text(tr("Р“РѕС‚РѕРІРѕ", "Done")) }
                     }
                 }
             }
@@ -1487,7 +1530,7 @@ fun MapScreen(
                     if ("poi" !in settings.hiddenControls) {
                         MapControl(
                             Icons.Filled.Place,
-                            tr("Точки POI: вкл/выкл (долгий тап — типы)", "POI points: on/off (long press for types)"),
+                            tr("РўРѕС‡РєРё POI: РІРєР»/РІС‹РєР» (РґРѕР»РіРёР№ С‚Р°Рї вЂ” С‚РёРїС‹)", "POI points: on/off (long press for types)"),
                             settings.showPois,
                             size = controlSize,
                             modifier =
@@ -1501,7 +1544,7 @@ fun MapScreen(
                         MapControl(
                             // Eye = journal tracks sheet: which tracks are drawn and in which colour.
                             Icons.Filled.Visibility,
-                            tr("Треки на карте", "Tracks on the map"),
+                            tr("РўСЂРµРєРё РЅР° РєР°СЂС‚Рµ", "Tracks on the map"),
                             true,
                             size = controlSize,
                             modifier =
@@ -1514,7 +1557,7 @@ fun MapScreen(
                         Box {
                             MapControl(
                                 Icons.Filled.Layers,
-                                tr("Слои", "Layers"),
+                                tr("РЎР»РѕРё", "Layers"),
                                 settings.mapLayer == "satellite" || settings.overlayEnabled,
                                 size = controlSize,
                                 modifier =
@@ -1557,7 +1600,7 @@ fun MapScreen(
                 if ("search" !in settings.hiddenControls) {
                     MapControl(
                         Icons.Filled.Search,
-                        tr("Поиск", "Search"),
+                        tr("РџРѕРёСЃРє", "Search"),
                         size = controlSize,
                         modifier =
                             controlDragModifier("search", layoutEdit, settings.controlOffsets, ::onControlMoved),
@@ -1580,8 +1623,8 @@ fun MapScreen(
                 }
             }
 
-            // Shared caption: the «Маршрут» control and the route card below.
-            val routeLabel = tr("Маршрут", "Route")
+            // Shared caption: the В«РњР°СЂС€СЂСѓС‚В» control and the route card below.
+            val routeLabel = tr("РњР°СЂС€СЂСѓС‚", "Route")
             MapControlStack(
                 settings = settings,
                 onSettingsChange = onSettingsChange,
@@ -1622,6 +1665,18 @@ fun MapScreen(
                 controlOffsets = settings.controlOffsets,
                 onControlOffset = ::onControlMoved,
                 onToggleLayoutEdit = { layoutEdit = !layoutEdit },
+                onVoiceNote = {
+                    val here = currentGeo
+                    if (here == null) message = noFixMessage else picked = here
+                },
+                onCorridor = corridor@{
+                    val track = shownTrack ?: backgroundTracks.lastOrNull()
+                    if (track == null) {
+                        message = noTrackForCorridorMessage
+                    } else {
+                        requestCorridor(track)
+                    }
+                },
                 onFetchAreaData = { areaDataDialog = true },
                 onButtonsLayout = { showButtonsDialog = true },
                 onSaveBase = {
@@ -1878,6 +1933,7 @@ fun MapScreen(
                 onSettingsChange(settings.copy(poiTypes = next))
             },
             onAll = { onSettingsChange(settings.copy(poiTypes = PoiTypes.defaults)) },
+            onOnly = { only -> onSettingsChange(settings.copy(poiTypes = only + PoiTypes.OWN)) },
             onNone = { onSettingsChange(settings.copy(poiTypes = emptySet())) },
             onDismiss = { showPoiTypes = false },
         )
@@ -1907,14 +1963,14 @@ fun MapScreen(
         val targets =
             buildList {
                 settings.basePoint?.let { point ->
-                    add(Triple(tr("База", "Base"), point, distanceText(point)))
+                    add(Triple(tr("Р‘Р°Р·Р°", "Base"), point, distanceText(point)))
                 }
                 settings.rallyPoint?.let { point ->
-                    add(Triple(tr("Точка сбора", "Rally point"), point, distanceText(point)))
+                    add(Triple(tr("РўРѕС‡РєР° СЃР±РѕСЂР°", "Rally point"), point, distanceText(point)))
                 }
                 recorder.points.lastOrNull()?.let {
                     val point = GeoPoint(it.lat, it.lon)
-                    add(Triple(tr("Последняя точка трека", "Last track point"), point, distanceText(point)))
+                    add(Triple(tr("РџРѕСЃР»РµРґРЅСЏСЏ С‚РѕС‡РєР° С‚СЂРµРєР°", "Last track point"), point, distanceText(point)))
                 }
             }
         ExitHereDialog(
@@ -1929,6 +1985,12 @@ fun MapScreen(
                     buildRoute(from, target)
                 }
             },
+            onFindRoad =
+                if (roadSearchBusy) {
+                    null
+                } else {
+                    { roadSearchTick++ }
+                },
             onDismiss = { showExit = false },
         )
     }
@@ -1936,16 +1998,16 @@ fun MapScreen(
     if (showButtonsDialog) {
         val items =
             listOf(
-                "poi" to tr("Точки POI", "POI points"),
-                "tracks" to tr("Треки на карте", "Tracks on the map"),
-                "layers" to tr("Слои", "Layers"),
-                "search" to tr("Поиск", "Search"),
-                "rail" to tr("Запись и маршрут", "Recording and route"),
-                "recenter" to tr("К текущему месту", "Back to location"),
+                "poi" to tr("РўРѕС‡РєРё POI", "POI points"),
+                "tracks" to tr("РўСЂРµРєРё РЅР° РєР°СЂС‚Рµ", "Tracks on the map"),
+                "layers" to tr("РЎР»РѕРё", "Layers"),
+                "search" to tr("РџРѕРёСЃРє", "Search"),
+                "rail" to tr("Р—Р°РїРёСЃСЊ Рё РјР°СЂС€СЂСѓС‚", "Recording and route"),
+                "recenter" to tr("Рљ С‚РµРєСѓС‰РµРјСѓ РјРµСЃС‚Сѓ", "Back to location"),
             )
         AlertDialog(
             onDismissRequest = { showButtonsDialog = false },
-            title = { Text(tr("Кнопки на экране", "Buttons on screen")) },
+            title = { Text(tr("РљРЅРѕРїРєРё РЅР° СЌРєСЂР°РЅРµ", "Buttons on screen")) },
             text = {
                 Column {
                     items.forEach { (id, label) ->
@@ -1978,7 +2040,7 @@ fun MapScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showButtonsDialog = false }) { Text(tr("Готово", "Done")) }
+                TextButton(onClick = { showButtonsDialog = false }) { Text(tr("Р“РѕС‚РѕРІРѕ", "Done")) }
             },
         )
     }
@@ -2004,26 +2066,26 @@ fun MapScreen(
         }
         AlertDialog(
             onDismissRequest = { areaDataDialog = false },
-            title = { Text(tr("Данные района", "District data")) },
+            title = { Text(tr("Р”Р°РЅРЅС‹Рµ СЂР°Р№РѕРЅР°", "District data")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     TextButton(onClick = { requestAreaData() }) {
-                        Text(tr("Загрузить рельеф (DEM) и зоны запретов", "Download terrain (DEM) and restriction zones"))
+                        Text(tr("Р—Р°РіСЂСѓР·РёС‚СЊ СЂРµР»СЊРµС„ (DEM) Рё Р·РѕРЅС‹ Р·Р°РїСЂРµС‚РѕРІ", "Download terrain (DEM) and restriction zones"))
                     }
                     TextButton(onClick = { poiFetchTick++ }) {
-                        Text(tr("POI этой области (OpenStreetMap)", "POI of this area (OpenStreetMap)"))
+                        Text(tr("POI СЌС‚РѕР№ РѕР±Р»Р°СЃС‚Рё (OpenStreetMap)", "POI of this area (OpenStreetMap)"))
                     }
                     TextButton(enabled = !zonesFetchBusy, onClick = { zonesFetchTick++ }) {
                         Text(
                             if (zonesFetchBusy) {
-                                tr("Загрузка зон ООПТ…", "Fetching protected zones…")
+                                tr("Р—Р°РіСЂСѓР·РєР° Р·РѕРЅ РћРћРџРўвЂ¦", "Fetching protected zonesвЂ¦")
                             } else {
-                                tr("Зоны ООПТ этой области (OSM)", "Protected zones here (OSM)")
+                                tr("Р—РѕРЅС‹ РћРћРџРў СЌС‚РѕР№ РѕР±Р»Р°СЃС‚Рё (OSM)", "Protected zones here (OSM)")
                             },
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr("Рельеф (тени и уклоны)", "Terrain (hillshade and slopes)"), modifier = Modifier.weight(1f))
+                        Text(tr("Р РµР»СЊРµС„ (С‚РµРЅРё Рё СѓРєР»РѕРЅС‹)", "Terrain (hillshade and slopes)"), modifier = Modifier.weight(1f))
                         Switch(
                             checked = settings.hillshade || settings.slopeOverlay,
                             onCheckedChange = { on ->
@@ -2032,27 +2094,27 @@ fun MapScreen(
                         )
                     }
                     Text(
-                        tr("Видимость рельефа: ", "Terrain visibility: ") +
+                        tr("Р’РёРґРёРјРѕСЃС‚СЊ СЂРµР»СЊРµС„Р°: ", "Terrain visibility: ") +
                             "${(settings.demOpacity * 100).roundToInt()}%",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Slider(
                         value = settings.demOpacity,
-                        // Moving the slider implies "show me the relief" — otherwise it looks broken.
+                        // Moving the slider implies "show me the relief" вЂ” otherwise it looks broken.
                         onValueChange = {
                             onSettingsChange(settings.copy(demOpacity = it, hillshade = true, slopeOverlay = true))
                         },
                         valueRange = 0.1f..1f,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr("Особые зоны (ООПТ)", "Special zones (protected)"), modifier = Modifier.weight(1f))
+                        Text(tr("РћСЃРѕР±С‹Рµ Р·РѕРЅС‹ (РћРћРџРў)", "Special zones (protected)"), modifier = Modifier.weight(1f))
                         Switch(
                             checked = settings.showProtected,
                             onCheckedChange = { onSettingsChange(settings.copy(showProtected = it)) },
                         )
                     }
                     Text(
-                        tr("Видимость зон: ", "Zone visibility: ") +
+                        tr("Р’РёРґРёРјРѕСЃС‚СЊ Р·РѕРЅ: ", "Zone visibility: ") +
                             "${(settings.zoneOpacity * 100).roundToInt()}%",
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -2063,7 +2125,7 @@ fun MapScreen(
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = { areaDataDialog = false }) { Text(tr("Закрыть", "Close")) } },
+            confirmButton = { TextButton(onClick = { areaDataDialog = false }) { Text(tr("Р—Р°РєСЂС‹С‚СЊ", "Close")) } },
         )
     }
 

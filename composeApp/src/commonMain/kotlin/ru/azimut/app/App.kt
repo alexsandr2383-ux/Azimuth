@@ -39,7 +39,6 @@ import ru.azimut.app.core.model.TrackSummary
 import ru.azimut.app.core.model.Waypoint
 import ru.azimut.app.core.platform.AppCommands
 import ru.azimut.app.core.platform.PlatformFiles
-import ru.azimut.app.core.platform.PlatformInfo
 import ru.azimut.app.core.platform.PlatformLocation
 import ru.azimut.app.core.platform.applyBarIcons
 import ru.azimut.app.core.platform.applySystemBars
@@ -853,7 +852,8 @@ fun App() {
                                         onOpenSettings = { navigate(Screen.Settings) },
                                         onOpenHelp = { navigate(Screen.Help) },
                                         onOpenAbout = { navigate(Screen.About) },
-                                        onOpenTools = if (PlatformInfo.isDesktop) ({ navigate(Screen.Tools) }) else null,
+                                        // Tools (import/export, batch import) is useful on the phone too: the pickers are platform ones.
+                                        onOpenTools = { navigate(Screen.Tools) },
                                         shownTrack = shownTrack,
                                         backgroundTracks = backgroundTracks,
                                         following = following,

@@ -25,6 +25,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Timeline
@@ -102,6 +104,10 @@ internal fun MapMenuSheet(
     onMenuOffsetChange: (Float, Float) -> Unit = { _, _ -> },
     /** Opens the dialog that picks which map buttons are visible. */
     onButtonsLayout: () -> Unit = {},
+    /** Records a voice note as a new point at the current position; null hides the row. */
+    onVoiceNote: (() -> Unit)? = null,
+    /** Downloads map tiles along the shown track/route; null hides the row. */
+    onCorridor: (() -> Unit)? = null,
 ) {
     MenuFrame(
         onDismiss = onDismiss,
@@ -128,6 +134,17 @@ internal fun MapMenuSheet(
         }
         MenuSectionLabel(tr("Навигация", "Navigation"))
         MenuGroup {
+            if (onVoiceNote != null) {
+                MenuRow(
+                    Icons.Filled.Mic,
+                    Color(0xFF0D9488),
+                    tr("Голосовая заметка", "Voice note"),
+                    onVoiceNote,
+                    subtitle = tr("точка со звуком здесь", "a point with audio right here"),
+                    showChevron = false,
+                )
+                MenuDivider()
+            }
             MenuRow(
                 Icons.AutoMirrored.Filled.AltRoute,
                 Color(0xFF2563EB),
@@ -176,6 +193,17 @@ internal fun MapMenuSheet(
         }
         MenuSectionLabel(tr("Офлайн", "Offline"))
         MenuGroup {
+            if (onCorridor != null) {
+                MenuRow(
+                    Icons.Filled.Download,
+                    Color(0xFF0EA5E9),
+                    tr("Карты вдоль трека", "Maps along the track"),
+                    onCorridor,
+                    subtitle = tr("тайлы полосой по маршруту", "a corridor of tiles along the route"),
+                    showChevron = false,
+                )
+                MenuDivider()
+            }
             if (onFetchAreaData != null) {
                 MenuRow(
                     Icons.Filled.Terrain,

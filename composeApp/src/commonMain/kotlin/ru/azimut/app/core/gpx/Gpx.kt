@@ -194,20 +194,47 @@ private fun normalizeProfile(
 object Gpx {
     private const val MAX_IMPORT_CHARS = 200_000_000
 
+    /** Whole library in one file: one <trk> per track, shareable and importable anywhere. */
+    fun writeTracks(
+        tracks: List<Track>,
+        name: String = "Azimuth library",
+    ): String {
+        val sb = StringBuilder()
+        sb.append(header())
+        sb.append("  <metadata>\n")
+        sb.append("    <name>${escape(name)}</name>\n")
+        sb.append("    <time>${iso(tracks.maxOfOrNull { it.startedAt } ?: 0L)}</time>\n")
+        sb.append("  </metadata>\n")
+        for (track in tracks) sb.append(trackBlock(track))
+        sb.append("</gpx>\n")
+        return sb.toString()
+    }
+
+    private fun header(): String =
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+            "<gpx version=\"1.1\" creator=\"Azimuth\" " +
+            "xmlns=\"http://www.topografix.com/GPX/1/1\" " +
+            "xmlns:azimut=\"https://azimuth.app/gpx/1\" " +
+            "xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" " +
+            "xsi:schemaLocation=\"http://www.topografix.com/GPX/1/1 " +
+            "http://www.topografix.com/GPX/1/1/gpx.xsd\">\n"
+
     fun writeTrack(track: Track): String {
         val sb = StringBuilder()
-        sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
-        sb.append("<gpx version=\"1.1\" creator=\"Azimuth\" ")
-        sb.append("xmlns=\"http://www.topografix.com/GPX/1/1\" ")
-        sb.append("xmlns:azimut=\"https://azimuth.app/gpx/1\" ")
-        sb.append("xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" ")
-        sb.append("xsi:schemaLocation=\"http://www.topografix.com/GPX/1/1 ")
-        sb.append("http://www.topografix.com/GPX/1/1/gpx.xsd\">\n")
+        sb.append(header())
         sb.append("  <metadata>\n")
         sb.append("    <name>${escape(track.name)}</name>\n")
         sb.append("    <time>${iso(track.startedAt)}</time>\n")
         sb.append("    <extensions><azimut:profile>${escape(track.profile)}</azimut:profile></extensions>\n")
         sb.append("  </metadata>\n")
+        sb.append(trackBlock(track))
+        sb.append("</gpx>\n")
+        return sb.toString()
+    }
+
+    /** One <trk> element, without the document wrapper. */
+    private fun trackBlock(track: Track): String {
+        val sb = StringBuilder()
         sb.append("  <trk>\n")
         sb.append("    <name>${escape(track.name)}</name>\n")
         sb.append("    <type>${escape(track.profile)}</type>\n")
@@ -234,7 +261,6 @@ object Gpx {
         }
         sb.append("    </trkseg>\n")
         sb.append("  </trk>\n")
-        sb.append("</gpx>\n")
         return sb.toString()
     }
 

@@ -90,6 +90,8 @@ internal fun BoxScope.MapControlStack(
     controlOffsets: Map<String, String> = emptyMap(),
     onControlOffset: (String, Float, Float) -> Unit = { _, _, _ -> },
     onToggleLayoutEdit: () -> Unit = {},
+    onVoiceNote: (() -> Unit)? = null,
+    onCorridor: (() -> Unit)? = null,
     onExitHere: () -> Unit,
 ) {
     val startRecordingTooltip = tr("Начать запись трека (Ctrl+R)", "Start track recording (Ctrl+R)")
@@ -301,6 +303,8 @@ internal fun BoxScope.MapControlStack(
                 onToggleSlope = { onSettingsChange(settings.copy(slopeOverlay = !settings.slopeOverlay)) },
                 onFetchAreaData = onFetchAreaData,
                 onButtonsLayout = onButtonsLayout,
+                onVoiceNote = onVoiceNote,
+                onCorridor = onCorridor,
             )
         }
     }

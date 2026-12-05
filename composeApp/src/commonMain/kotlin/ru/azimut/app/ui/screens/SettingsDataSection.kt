@@ -70,6 +70,10 @@ fun SettingsDataSection(
     onRestoreChoices: (List<BackupEntry>) -> Unit,
     onImportGpx: suspend (fileName: String, xml: String) -> GpxImportOutcome,
     onDataRestored: () -> Unit,
+    /** Opens the in-app log viewer. */
+    onOpenLog: () -> Unit = {},
+    /** Exports every track of the journal into one GPX file. */
+    onExportAllTracks: () -> Unit = {},
 ) {
     var routeSegments by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) {

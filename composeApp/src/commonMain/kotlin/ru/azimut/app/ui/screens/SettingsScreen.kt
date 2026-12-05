@@ -66,6 +66,7 @@ import ru.azimut.app.ui.components.InfoRow
 import ru.azimut.app.ui.components.SwitchRow
 import ru.azimut.app.ui.components.rememberMapFilePicker
 import ru.azimut.app.ui.components.rememberFolderPicker
+import ru.azimut.app.ui.components.rememberGpxSaver
 import ru.azimut.app.ui.components.rememberTrackFilePicker
 import ru.azimut.app.ui.tr
 
@@ -102,7 +103,17 @@ fun SettingsScreen(
     var backupBusy by remember { mutableStateOf(false) }
     var restoreChoices by remember { mutableStateOf<List<BackupEntry>?>(null) }
     val recorder by TrackRecorder.state.collectAsState()
+    var showLog by remember { mutableStateOf(false) }
+    var exportAllBusy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val exportedPrefix = tr("Экспортировано: ", "Exported: ")
+    val saveFileFailed = tr("Не удалось сохранить файл.", "Could not save the file.")
+    val noTracksToExport = tr("Нет треков для экспорта.", "No tracks to export.")
+    val saveAllGpx =
+        rememberGpxSaver(
+            onSaved = { message = exportedPrefix + it },
+            onError = { message = saveFileFailed },
+        )
 
     val rallySavedMessage = tr("Rally point сохранён.", "Rally point saved.")
     val noFixMessage = tr("Нет GPS-фикса.", "No GPS fix.")
@@ -808,6 +819,26 @@ fun SettingsScreen(
                 onRestoreChoices = { restoreChoices = it },
                 onImportGpx = onImportGpx,
                 onDataRestored = onDataRestored,
+                onOpenLog = { showLog = true },
+                onExportAllTracks = {
+                    if (exportAllBusy) return@SettingsDataSection
+                    exportAllBusy = true
+                    scope.launch {
+                        val content =
+                            withContext(Dispatchers.IO) {
+                                val store =
+                                    ru.azimut.app.core.storage
+                                        .TrackStore()
+                                val tracks = store.list().mapNotNull { runCatching { store.load(it.id) }.getOrNull() }
+                                runCatching {
+                                    ru.azimut.app.core.gpx.Gpx
+                                        .writeTracks(tracks)
+                                }.getOrNull()
+                            }
+                        exportAllBusy = false
+                        if (content == null) message = noTracksToExport else saveAllGpx("azimut-library.gpx", content)
+                    }
+                },
             )
 
             SettingsGroupLabel(tr("Приложение", "App"))
@@ -816,6 +847,8 @@ fun SettingsScreen(
             AboutSection({ expanded(it) }, { setExpanded(it) }, onOpenHelp, onOpenAbout)
         }
     }
+
+    if (showLog) LogViewerDialog { showLog = false }
 
     PlatformBackHandler(enabled = restoreChoices != null) { restoreChoices = null }
     PlatformBackHandler(enabled = message != null) { message = null }

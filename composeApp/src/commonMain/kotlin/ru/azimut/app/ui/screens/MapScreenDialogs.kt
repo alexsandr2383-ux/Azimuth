@@ -71,6 +71,8 @@ internal fun PoiTypesDialog(
     onToggle: (String) -> Unit,
     onAll: () -> Unit,
     onNone: () -> Unit,
+    /** Quick presets: only geocaches or only competition points. */
+    onOnly: (Set<String>) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -83,6 +85,14 @@ internal fun PoiTypesDialog(
                         .heightIn(max = 420.dp)
                         .verticalScroll(rememberScrollState()),
             ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { onOnly(setOf(PoiTypes.CACHE)) }) {
+                        Text(tr("Только тайники", "Caches only"))
+                    }
+                    TextButton(onClick = { onOnly(setOf(PoiTypes.COMPETITION)) }) {
+                        Text(tr("Только КП", "CP only"))
+                    }
+                }
                 PoiTypes.ALL.forEach { type ->
                     val checked = type in selected
                     Row(
@@ -169,6 +179,8 @@ internal fun TrailWarningDialog(
 internal fun ExitHereDialog(
     targets: List<Triple<String, GeoPoint, String?>>,
     onPick: (GeoPoint) -> Unit,
+    /** Searches OSM for the nearest road and routes there instead of a saved target. */
+    onFindRoad: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -188,6 +200,18 @@ internal fun ExitHereDialog(
                 )
                 if (targets.isEmpty()) {
                     Text(tr("Нет сохранённых целей.", "No saved targets."))
+                }
+                if (onFindRoad != null) {
+                    TextButton(onClick = {
+                        onFindRoad()
+                        onDismiss()
+                    }) {
+                        Text(
+                            tr("Ближайшая дорога (поиск по OSM)", "Nearest road (search OSM)"),
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Start,
+                        )
+                    }
                 }
                 targets.forEach { (title, target, distance) ->
                     TextButton(
