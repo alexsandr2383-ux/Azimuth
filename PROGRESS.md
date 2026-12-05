@@ -530,3 +530,22 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
 - `gradle-wrapper.properties`: добавлен `distributionSha256Sum` для Gradle 9.9.3.
 - Компилятор: `-Xexpect-actual-classes` — убраны ~30 предупреждений Beta.
 - Тестов теперь **191** (189 desktop + 2 androidUnit), 0 падений; ktlint/detekt зелёные.
+
+### 0.9.0 (2026-12-05): разделение на :composeApp и :androidApp (AGP 9 без обхода)
+
+- AGP 9 запрещает `com.android.application` в одном модуле с KMP-плагином, поэтому приложение
+  разделено: `:androidApp` — манифест, `res`, `assets`, подпись, R8, ABI-фильтр, версия;
+  `:composeApp` — KMP-библиотека (`com.android.kotlin.multiplatform.library`, namespace
+  `ru.azimut.app.shared`) с `commonMain/jvmMain/androidMain/desktopMain` и Compose Desktop.
+- `MainActivity`, `TrackingService` и виджет переехали в `:androidApp` (им нужен `R`); библиотека
+  запускает службу записи через `ServiceHost`, который устанавливает активити, а `setContent`
+  вызывается из библиотеки (`setAzimutContent`) — иначе на устройстве был
+  `NoSuchMethodError: setContent$default`.
+- Временные обходы AGP (`android.builtInKotlin=false`, `android.newDsl=false`) убраны.
+- Compose 1.12.2: KMP-библиотека компилируется против SDK 37.0, а Compose 1.13 требует 37.1.
+  Gradle 9.9.3, AGP 9.5.3, Kotlin 2.3.21.
+- `androidUnitTest` растворён в `desktopTest` (перенесённый `SharedFormattingTest`), ktlint/detekt
+  подключены и к app-модулю; CI переведён на задачи `:androidApp`.
+- Проверки: desktopTest **191**, ktlint, detekt, debug и release собираются, release подписан тем же
+  ключом, ставится на телефон. Экранный прогон release не сделан: телефон был занят звонком,
+  экран не отдавал кадры. Релиз 0.9.0 пока не публиковался.

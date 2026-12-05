@@ -91,7 +91,7 @@ compileSdk **37.1** / targetSdk 37, minSdk 26. JDK 21. Более новый Com
 | `ui/map/PlatformMap.*.kt` | маркеры: `poiGlyphPaths`(desktop)/`poiGlyph`(Android) рисуют глифы кодом; тайник — отдельная эмблема geocaching.su (`drawGeocacheEmblem`), единственное исключение из одноцветного стиля |
 | `ui/components/Share.kt` | системный шэринг (Android ACTION_SEND / desktop clipboard) |
 
-**Source sets:** commonMain → jvmMain (общий JVM-код) → androidMain/desktopMain. Всё, что использует только java.* (Backup, ZipKml, ZipKmlWriter, SegmentDownloader, PlatformText, тело RouteEngine в RouteEngineJvm), живёт в jvmMain один раз — не копировать в оба actual'а. Android-юнит-тесты — src/androidUnitTest (:composeApp:testDebugUnitTest).
+**Модули:** `:composeApp` — KMP-библиотека (commonMain → jvmMain → androidMain/desktopMain) и Compose Desktop; `:androidApp` — манифест, res/assets, MainActivity, TrackingService, виджет, подпись и R8. Библиотека запускает службу через `ServiceHost` и вызывает `setAzimutContent()`. Всё, что использует только java.* (Backup, ZipKml, ZipKmlWriter, SegmentDownloader, PlatformText, тело RouteEngine в RouteEngineJvm), живёт в jvmMain один раз — не копировать в оба actual'а. Android-юнит-тесты — src/androidUnitTest (:composeApp:testDebugUnitTest).
 
 **Правила, которые нельзя ломать:**
 - тр() на каждый пользовательский текст (ru/en); строки, используемые в onClick/launch-колбэках, **хоистить** наверх composable (tr — @Composable).
