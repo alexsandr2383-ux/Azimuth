@@ -455,7 +455,7 @@ fun PointsScreen(
                                             text = { Text(tr("Поделиться", "Share")) },
                                             onClick = {
                                                 actionsOpen = false
-                                                Share.shareText(pointShareText)
+                                                Share.sharePoint(pointShareText, point.photos)
                                             },
                                             leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
                                         )

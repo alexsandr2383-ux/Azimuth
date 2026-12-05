@@ -136,7 +136,7 @@ internal fun PlaceSheet(
                 if (hitPoint != null) {
                     val shareText = waypointShareText(hitPoint, tr("Точка", "Point"))
                     MenuDivider()
-                    MenuRow(Icons.Filled.Share, Color(0xFF3B82F6), tr("Поделиться", "Share"), act { Share.shareText(shareText) })
+                    MenuRow(Icons.Filled.Share, Color(0xFF3B82F6), tr("Поделиться", "Share"), act { Share.sharePoint(shareText, hitPoint.photos) })
                     MenuDivider()
                     MenuRow(Icons.Filled.Explore, Color(0xFF0F766E), tr("Компас: к этой точке", "Compass: navigate to it"), act { onNavigateTo(hitPoint) })
                     MenuDivider()
