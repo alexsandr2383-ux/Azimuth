@@ -492,3 +492,16 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
 - Единицы ветра — `UiLanguage.windUnit` (м/с ↔ m/s).
 - Новые тесты: `BackupRestoreTest` — восстановление копии и защита от zip-slip. Всего 187.
 - Проверки: desktopTest 185, androidUnitTest 2, ktlint, detekt — зелёные; установлен debug 0.7.2.
+
+### Разбор SettingsScreen (2026-12-05)
+
+- `SettingsScreen.kt`: 1683 → **914 строк**. Три секции вынесены без изменения разметки:
+  `SettingsWeatherSection.kt` (погода/световой день, 262), `SettingsTerrainSection.kt`
+  (рельеф/DEM, 230), `SettingsDataSection.kt` (данные/хранилище/синк, 577 — внутри `StorageBlock`
+  и `SyncBlock`).
+- Всё, что живёт дольше аккордеона (`message`, `restoreChoices`, `importing`, `backupBusy`),
+  осталось в `SettingsScreen` и передаётся колбэками; локальные флаги (`weatherBusy`, `demBusy`,
+  `syncBusy`, секреты WebDAV) переехали в секции. `formatStamp`/`formatClock` стали `internal`.
+- Проверки: ktlint, detekt (0 замечаний, 220 файлов), desktopTest 185, androidUnitTest 2 — зелёные;
+  все 616 строк интерфейса сохранены (сверка мультимножеств), порядок элементов совпадает.
+- Следующий шаг по плану — вынос app-модуля под AGP 9, см. `AGP9-PLAN.md`.
