@@ -111,7 +111,8 @@ kotlin {
 
 android {
     namespace = "ru.azimut.app"
-    compileSdk = 36
+    compileSdk = 37
+    compileSdkMinor = 1
 
     sourceSets["main"].assets.srcDirs(file("src/sharedAssets"))
     defaultConfig {
@@ -122,7 +123,7 @@ android {
         }
         applicationId = "ru.azimut.app"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = appInfo("VERSION_CODE").toInt()
         versionName = appInfo("VERSION")
     }
