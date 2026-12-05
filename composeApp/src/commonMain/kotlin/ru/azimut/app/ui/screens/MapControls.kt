@@ -85,6 +85,11 @@ internal fun BoxScope.MapControlStack(
     onButtonsLayout: () -> Unit = {},
     /** Buttons the user hid in «Кнопки на экране». */
     hiddenControls: Set<String> = emptySet(),
+    /** Long press on Menu turns on free placement of the buttons. */
+    editLayout: Boolean = false,
+    controlOffsets: Map<String, String> = emptyMap(),
+    onControlOffset: (String, Float, Float) -> Unit = { _, _, _ -> },
+    onToggleLayoutEdit: () -> Unit = {},
     onExitHere: () -> Unit,
 ) {
     val startRecordingTooltip = tr("Начать запись трека (Ctrl+R)", "Start track recording (Ctrl+R)")
@@ -111,7 +116,10 @@ internal fun BoxScope.MapControlStack(
             HoverTooltip(if (recording) stopRecordingTooltip else startRecordingTooltip) {
                 FilledIconButton(
                     onClick = { onRecPressed() },
-                    modifier = Modifier.size(recordSize).shadow(4.dp, MapButtonShape),
+                    modifier =
+                        controlDragModifier("rec", editLayout, controlOffsets, onControlOffset)
+                            .size(recordSize)
+                            .shadow(4.dp, MapButtonShape),
                     shape = MapButtonShape,
                     colors =
                         IconButtonDefaults.filledIconButtonColors(
@@ -145,6 +153,7 @@ internal fun BoxScope.MapControlStack(
                     },
                     paused,
                     size = controlSize,
+                    modifier = controlDragModifier("pause", editLayout, controlOffsets, onControlOffset),
                 ) { TrackRecorder.setPaused(!paused) }
             }
 
@@ -153,6 +162,7 @@ internal fun BoxScope.MapControlStack(
                 routeLabel,
                 routeActive,
                 size = controlSize,
+                modifier = controlDragModifier("route", editLayout, controlOffsets, onControlOffset),
             ) { onOpenRoute() }
 
             MapControl(
@@ -161,6 +171,7 @@ internal fun BoxScope.MapControlStack(
                 orientation == "course",
                 iconRotation = -mapBearing,
                 size = controlSize,
+                modifier = controlDragModifier("orientation", editLayout, controlOffsets, onControlOffset),
             ) {
                 // A manual rotation is corrected first; the next tap switches the mode.
                 val actual = cameraBearing
@@ -194,9 +205,16 @@ internal fun BoxScope.MapControlStack(
                 Icons.Filled.MyLocation,
                 tr("К текущему местоположению", "Back to location"),
                 size = controlSize,
+                modifier = controlDragModifier("recenter", editLayout, controlOffsets, onControlOffset),
             ) { onRecenter() }
         }
-        MapControl(Icons.Filled.Menu, tr("Меню", "Menu"), size = controlSize) { onShowMenuChange(true) }
+        MapControl(
+            Icons.Filled.Menu,
+            tr("Меню", "Menu"),
+            size = controlSize,
+            modifier = controlDragModifier("menu", editLayout, controlOffsets, onControlOffset),
+            onLongPress = onToggleLayoutEdit,
+        ) { onShowMenuChange(true) }
         if (showMenu) {
             MapMenuSheet(
                 onDismiss = { onShowMenuChange(false) },

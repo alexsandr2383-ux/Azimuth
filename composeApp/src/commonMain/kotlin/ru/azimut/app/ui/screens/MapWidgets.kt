@@ -81,6 +81,8 @@ internal fun MapControl(
     active: Boolean = false,
     iconRotation: Float = 0f,
     size: Dp = 48.dp,
+    /** Free placement: offset + (in layout-edit mode) drag handling. */
+    modifier: Modifier = Modifier,
     /** Long press (touch) or right click (desktop) opens a related sheet instead of toggling. */
     onLongPress: (() -> Unit)? = null,
     onClick: () -> Unit,
@@ -95,7 +97,7 @@ internal fun MapControl(
                 Modifier.clickable { onClick() }
             }
         Box(
-            Modifier
+            modifier
                 .size(size)
                 .shadow(4.dp, MapButtonShape)
                 .clip(MapButtonShape)

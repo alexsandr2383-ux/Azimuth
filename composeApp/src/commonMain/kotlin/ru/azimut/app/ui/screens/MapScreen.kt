@@ -258,6 +258,7 @@ fun MapScreen(
     var showTrackPicker by remember { mutableStateOf(false) }
     var areaDataDialog by remember { mutableStateOf(false) }
     var showButtonsDialog by remember { mutableStateOf(false) }
+    var layoutEdit by remember { mutableStateOf(false) }
     var poiFetchTick by remember { mutableStateOf(0) }
     var zonesFetchTick by remember { mutableStateOf(0) }
     var zonesFetchBusy by remember { mutableStateOf(false) }
@@ -1080,6 +1081,18 @@ fun MapScreen(
         val zonesBusyMessage = tr("Сервис Overpass занят, повторите позже.", "Overpass is busy, try again later.")
         val zonesFailedMessage = tr("Не удалось загрузить зоны ООПТ.", "Could not download protected zones.")
 
+        fun onControlMoved(
+            id: String,
+            x: Float,
+            y: Float,
+        ) {
+            onSettingsChange(
+                settings.copy(
+                    controlOffsets = settings.controlOffsets + (id to formatControlOffset(x, y)),
+                ),
+            )
+        }
+
         fun downloadPoiHere() {
             if (poiBusy) return
             val cam =
@@ -1430,6 +1443,33 @@ fun MapScreen(
                 }
             }
 
+            if (layoutEdit) {
+                Surface(
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 24.dp, end = 64.dp)
+                            .gestureBarrier(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ) {
+                    Row(
+                        Modifier.padding(start = 12.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            tr("Перетащите кнопки", "Drag the buttons"),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        TextButton(onClick = {
+                            onSettingsChange(settings.copy(controlOffsets = emptyMap()))
+                        }) { Text(tr("Сброс", "Reset")) }
+                        TextButton(onClick = { layoutEdit = false }) { Text(tr("Готово", "Done")) }
+                    }
+                }
+            }
+
             // POI toggle + Layers, with Search right under Layers: top-right corner.
             Column(
                 Modifier
@@ -1450,6 +1490,8 @@ fun MapScreen(
                             tr("Точки POI: вкл/выкл (долгий тап — типы)", "POI points: on/off (long press for types)"),
                             settings.showPois,
                             size = controlSize,
+                            modifier =
+                                controlDragModifier("poi", layoutEdit, settings.controlOffsets, ::onControlMoved),
                             onLongPress = { showPoiTypes = true },
                         ) {
                             onSettingsChange(settings.copy(showPois = !settings.showPois))
@@ -1462,6 +1504,8 @@ fun MapScreen(
                             tr("Треки на карте", "Tracks on the map"),
                             true,
                             size = controlSize,
+                            modifier =
+                                controlDragModifier("tracks", layoutEdit, settings.controlOffsets, ::onControlMoved),
                         ) {
                             showTrackPicker = true
                         }
@@ -1473,6 +1517,13 @@ fun MapScreen(
                                 tr("Слои", "Layers"),
                                 settings.mapLayer == "satellite" || settings.overlayEnabled,
                                 size = controlSize,
+                                modifier =
+                                    controlDragModifier(
+                                        "layers",
+                                        layoutEdit,
+                                        settings.controlOffsets,
+                                        ::onControlMoved,
+                                    ),
                             ) {
                                 showLayers = true
                             }
@@ -1504,7 +1555,13 @@ fun MapScreen(
                     }
                 }
                 if ("search" !in settings.hiddenControls) {
-                    MapControl(Icons.Filled.Search, tr("Поиск", "Search"), size = controlSize) { showSearch = true }
+                    MapControl(
+                        Icons.Filled.Search,
+                        tr("Поиск", "Search"),
+                        size = controlSize,
+                        modifier =
+                            controlDragModifier("search", layoutEdit, settings.controlOffsets, ::onControlMoved),
+                    ) { showSearch = true }
                 }
                 if (showSearch) {
                     MapSearchSheet(
@@ -1561,6 +1618,10 @@ fun MapScreen(
                 onDownloadPoi = { downloadPoiHere() },
                 onDownloadArea = { areaDownload++ },
                 hiddenControls = settings.hiddenControls,
+                editLayout = layoutEdit,
+                controlOffsets = settings.controlOffsets,
+                onControlOffset = ::onControlMoved,
+                onToggleLayoutEdit = { layoutEdit = !layoutEdit },
                 onFetchAreaData = { areaDataDialog = true },
                 onButtonsLayout = { showButtonsDialog = true },
                 onSaveBase = {
