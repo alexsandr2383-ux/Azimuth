@@ -20,6 +20,8 @@ import ru.azimut.app.ui.tr
 @Composable
 internal fun AppStateDialogs(
     pointsSaveError: String?,
+    trackDeleteError: String? = null,
+    onDismissTrackDeleteError: () -> Unit = {},
     startupScanMessage: String?,
     pendingRecovery: Track?,
     onDismissPointsError: () -> Unit,
@@ -31,6 +33,17 @@ internal fun AppStateDialogs(
 ) {
     PlatformBackHandler(enabled = startupScanMessage != null) { onDismissStartupScan() }
     PlatformBackHandler(enabled = pendingRecovery != null) { onDismissRecovery() }
+
+    trackDeleteError?.let { text ->
+        AlertDialog(
+            onDismissRequest = onDismissTrackDeleteError,
+            title = { Text(tr("Удаление трека", "Deleting the track")) },
+            text = { Text(text) },
+            confirmButton = {
+                TextButton(onClick = onDismissTrackDeleteError) { Text("OK") }
+            },
+        )
+    }
 
     pointsSaveError?.let { text ->
         AlertDialog(

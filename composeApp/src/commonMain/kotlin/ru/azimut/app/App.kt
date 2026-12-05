@@ -119,6 +119,7 @@ fun App() {
         )
     }
     var startupScanMessage by remember { mutableStateOf<String?>(null) }
+    var trackDeleteError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         val t0 = System.currentTimeMillis()
@@ -283,8 +284,18 @@ fun App() {
         backgroundTracks = backgroundTracks.map { if (it.id == track.id) track.copy(name = name) else it }
     }
 
+    val trackDeleteFailedMessage =
+        tr(
+            "Не удалось удалить трек: файл занят или нет доступа. Закройте его на карте и повторите.",
+            "Could not delete the track: the file is locked or access is denied. Close it on the map and retry.",
+        )
+
     fun deleteTrack(id: String) {
-        runCatching { trackStore.delete(id) }
+        val deleted = runCatching { trackStore.delete(id) }.getOrDefault(false)
+        if (!deleted) {
+            trackDeleteError = trackDeleteFailedMessage
+            return
+        }
         if (shownTrack?.id == id) {
             shownTrack = null
             following = false
@@ -915,6 +926,8 @@ fun App() {
             }
 
             AppStateDialogs(
+                trackDeleteError = trackDeleteError,
+                onDismissTrackDeleteError = { trackDeleteError = null },
                 pointsSaveError = pointsSaveError,
                 startupScanMessage = startupScanMessage,
                 pendingRecovery = pendingRecovery,

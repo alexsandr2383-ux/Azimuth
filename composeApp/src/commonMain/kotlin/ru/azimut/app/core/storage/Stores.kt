@@ -274,12 +274,27 @@ class TrackStore {
             val entry = TrashedTrack(summary, Clock.System.now().toEpochMilliseconds())
             runCatching { PlatformFiles.writeText(TRASH_INDEX, json.encodeToString(TrashPolicy.add(listTrash(), entry))) }
         }
-        val deleted = PlatformFiles.delete(path) || !PlatformFiles.exists(path)
-        if (deleted) {
-            val summaries = list().filterNot { it.id == id }
-            PlatformFiles.writeText("tracks/index.json", json.encodeToString(summaries))
+        var deleted = PlatformFiles.delete(path) || !PlatformFiles.exists(path)
+        if (!deleted) {
+            // Windows can keep the handle for a moment (cloud sync, antivirus): truncate, retry.
+            runCatching { PlatformFiles.writeBytes(path, ByteArray(0)) }
+            deleted = PlatformFiles.delete(path) || !PlatformFiles.exists(path)
         }
-        return deleted
+        if (!deleted) {
+            ru.azimut.app.core.log.AppLog
+                .error("TRACKS", "cannot delete tracks/$id.gpx")
+            return false
+        }
+        val summaries = list().filterNot { it.id == id }
+        PlatformFiles.writeText("tracks/index.json", json.encodeToString(summaries))
+        // The journal shows the stored index: make sure the entry is really gone, otherwise the
+        // row would stay with placeholder stats.
+        val stillListed = list().any { it.id == id }
+        if (stillListed) {
+            ru.azimut.app.core.log.AppLog
+                .error("TRACKS", "index still lists $id after delete")
+        }
+        return !stillListed
     }
 
     fun listTrash(): List<TrashedTrack> = loadOrPreserve<List<TrashedTrack>>(TRASH_INDEX) ?: emptyList()
