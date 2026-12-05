@@ -341,9 +341,13 @@ class TrackStore {
         return true
     }
 
-    fun purge(id: String) {
-        PlatformFiles.delete("tracks/trash/$id.gpx")
-        saveTrash(listTrash().filterNot { it.summary.id == id })
+    fun purge(id: String) = purgeMany(listOf(id))
+
+    /** Removes several trash entries with a single index write; missing files are not an error. */
+    fun purgeMany(ids: Collection<String>) {
+        if (ids.isEmpty()) return
+        ids.forEach { PlatformFiles.delete("tracks/trash/$it.gpx") }
+        saveTrash(listTrash().filterNot { it.summary.id in ids })
     }
 
     /** Permanently removes trash entries older than the retention period. */

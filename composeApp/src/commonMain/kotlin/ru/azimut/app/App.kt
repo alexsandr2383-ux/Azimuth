@@ -861,6 +861,10 @@ fun App() {
                                             runCatching { trackStore.purge(id) }
                                             trash = trackStore.listTrash()
                                         },
+                                        onPurgeMany = { ids ->
+                                            runCatching { trackStore.purgeMany(ids) }
+                                            trash = trackStore.listTrash()
+                                        },
                                         onSwitchTab = ::switchTab,
                                         onBack = { goBack() },
                                     )

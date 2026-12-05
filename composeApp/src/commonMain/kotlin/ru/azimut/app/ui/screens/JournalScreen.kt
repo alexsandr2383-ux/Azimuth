@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -87,6 +89,8 @@ fun JournalScreen(
     trash: List<ru.azimut.app.core.storage.TrashedTrack> = emptyList(),
     onRestore: (id: String) -> Unit = {},
     onPurge: (id: String) -> Unit = {},
+    /** Permanent delete of several tracks at once (multiselect / empty the folder). */
+    onPurgeMany: (ids: List<String>) -> Unit = {},
     onSwitchTab: (ru.azimut.app.Screen) -> Unit = {},
     onBack: () -> Unit,
 ) {
@@ -103,6 +107,10 @@ fun JournalScreen(
                 .filterSort(scoped, query, sort)
         }
     var confirmPurge by remember { mutableStateOf<ru.azimut.app.core.storage.TrashedTrack?>(null) }
+
+    /** Multiselect inside the trash dialog; "empty the folder" reuses the same confirmation. */
+    var selectedTrash by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var confirmPurgeMany by remember { mutableStateOf<List<ru.azimut.app.core.storage.TrashedTrack>?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf<TrackSummary?>(null) }
     var precheck by remember { mutableStateOf<Pair<Track, ru.azimut.app.core.export.TrackPrecheck>?>(null) }
@@ -874,6 +882,7 @@ fun JournalScreen(
     }
 
     if (showTrash) {
+        val selectedIds = selectedTrash.filter { id -> trash.any { it.summary.id == id } }.toSet()
         AlertDialog(
             onDismissRequest = { showTrash = false },
             title = { Text(tr("Недавно удалённые", "Recently deleted")) },
@@ -881,16 +890,57 @@ fun JournalScreen(
                 if (trash.isEmpty()) {
                     Text(tr("Пусто", "Empty"))
                 } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(trash, key = { it.summary.id }) { item ->
-                            Column {
-                                Text(item.summary.name, style = MaterialTheme.typography.bodyLarge)
-                                Row {
-                                    TextButton(onClick = { onRestore(item.summary.id) }) {
-                                        Text(tr("Восстановить", "Restore"))
+                    Column {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(
+                                onClick = {
+                                    selectedTrash =
+                                        if (selectedIds.size == trash.size) {
+                                            emptySet()
+                                        } else {
+                                            trash.map { it.summary.id }.toSet()
+                                        }
+                                },
+                            ) {
+                                Text(
+                                    if (selectedIds.size == trash.size) {
+                                        tr("Снять выбор", "Clear selection")
+                                    } else {
+                                        tr("Выбрать все", "Select all")
+                                    },
+                                )
+                            }
+                            TextButton(onClick = { confirmPurgeMany = trash }) {
+                                Text(tr("Очистить папку", "Empty folder"))
+                            }
+                        }
+                        LazyColumn(
+                            modifier = Modifier.heightIn(max = 320.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            items(trash, key = { it.summary.id }) { item ->
+                                Column {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(
+                                            checked = item.summary.id in selectedIds,
+                                            onCheckedChange = { on ->
+                                                selectedTrash =
+                                                    if (on) {
+                                                        selectedIds + item.summary.id
+                                                    } else {
+                                                        selectedIds - item.summary.id
+                                                    }
+                                            },
+                                        )
+                                        Text(item.summary.name, style = MaterialTheme.typography.bodyLarge)
                                     }
-                                    TextButton(onClick = { confirmPurge = item }) {
-                                        Text(tr("Удалить навсегда", "Delete forever"))
+                                    Row {
+                                        TextButton(onClick = { onRestore(item.summary.id) }) {
+                                            Text(tr("Восстановить", "Restore"))
+                                        }
+                                        TextButton(onClick = { confirmPurge = item }) {
+                                            Text(tr("Удалить навсегда", "Delete forever"))
+                                        }
                                     }
                                 }
                             }
@@ -898,7 +948,51 @@ fun JournalScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showTrash = false }) { Text(tr("Закрыть", "Close")) } },
+            confirmButton = {
+                TextButton(
+                    onClick = { confirmPurgeMany = trash.filter { it.summary.id in selectedIds } },
+                    enabled = selectedIds.isNotEmpty(),
+                ) {
+                    Text(tr("Удалить выбранные (${selectedIds.size})", "Delete selected (${selectedIds.size})"))
+                }
+            },
+            dismissButton = { TextButton(onClick = { showTrash = false }) { Text(tr("Закрыть", "Close")) } },
+        )
+    }
+
+    confirmPurgeMany?.let { items ->
+        AlertDialog(
+            onDismissRequest = { confirmPurgeMany = null },
+            title = {
+                Text(
+                    if (items.size > 1) {
+                        tr("Удалить навсегда ${items.size} трека?", "Delete ${items.size} tracks forever?")
+                    } else {
+                        tr("Удалить навсегда?", "Delete forever?")
+                    },
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items.take(5).forEach { item ->
+                        Text("«${item.summary.name}»", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    if (items.size > 5) {
+                        Text(tr("… и ещё ${items.size - 5}", "… and ${items.size - 5} more"))
+                    }
+                    Text(tr("Восстановить будет нельзя.", "This cannot be undone."))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onPurgeMany(items.map { it.summary.id })
+                    selectedTrash = emptySet()
+                    confirmPurgeMany = null
+                }) {
+                    Text(tr("Удалить навсегда", "Delete forever"))
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmPurgeMany = null }) { Text(tr("Отмена", "Cancel")) } },
         )
     }
 

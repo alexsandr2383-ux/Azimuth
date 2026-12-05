@@ -6,6 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import ru.azimut.app.core.model.Track
 import ru.azimut.app.core.model.TrackPoint
+import ru.azimut.app.core.platform.PlatformFiles
 import ru.azimut.app.core.storage.TrackStore
 
 /**
@@ -58,6 +59,23 @@ class TrackStoreDeleteTest {
                 ru.azimut.app.core.platform.PlatformFiles
                     .exists("tracks/keep-1.gpx"),
             )
+        }
+    }
+
+    @Test
+    fun `purgeMany empties only the selected trash entries`() {
+        withTempHome {
+            val store = TrackStore()
+            listOf("a-1", "a-2", "a-3").forEach { store.save(track(it)) }
+            listOf("a-1", "a-2", "a-3").forEach { store.delete(it) }
+            assertEquals("all three in the trash", 3, store.listTrash().size)
+
+            store.purgeMany(listOf("a-1", "a-2"))
+
+            assertEquals("only the unselected one stays", listOf("a-3"), store.listTrash().map { it.summary.id })
+            assertFalse("trash file removed", PlatformFiles.exists("tracks/trash/a-1.gpx"))
+            assertTrue("kept entry still restorable", store.restore("a-3"))
+            assertEquals(listOf("a-3"), store.list().map { it.id })
         }
     }
 }
