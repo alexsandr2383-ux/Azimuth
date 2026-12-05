@@ -29,6 +29,16 @@ cd D:\1_My_Project\Azimut_2
 
 Артефакты 0.9.2 — в `dist/` (gitignore): APK 24,3 МБ, AAB 14,2 МБ, MSI/EXE/portable ZIP.
 
+## Где что установлено (2026-12-05, 21:35)
+
+- **Телефон**: debug 0.9.2, установлен 21:13:51 — включает текущий Android-код (слой уклонов,
+  четыре цветовых слоя, SAF/Robolectric-тесты в коде не влияют). Переустанавливать не нужно.
+- **ПК**: приложение обновлено на месте `D:\Azimut\app\Azimuth` (сборка 21:33:36, со стрелкой,
+  зумом «зум 12.9», уменьшенными POI). Старая версия сохранена в `D:\Azimut\app\Azimuth-old`.
+- `dist/Azimuth-0.9.2.*` пересобраны из текущего `main` (MSI/EXE/portable ZIP, 21:34).
+- После будущего изменения кода: `assembleDebug` → `adb install -r`, и для ПК — `createDistributable`
+  + скопировать `composeApp/build/compose/binaries/main/app/Azimuth` в `D:\Azimut\app\Azimuth`.
+
 ## Телефон
 
 - KingKong Star, Android 15, Wi-Fi adb: `adb connect 192.168.0.103:5555`.
