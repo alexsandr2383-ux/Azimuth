@@ -1005,7 +1005,8 @@ actual fun PlatformMap(
                 )
             }
 
-            if (showPois && state.zoom >= 10.0) {
+            // Points are big on a desktop screen and hide the map: show them only when zoomed in.
+            if (showPois && state.zoom >= POI_ICON_MIN_ZOOM) {
                 val margin = 12.dp.toPx()
 
                 fun onScreen(waypoint: Waypoint): Offset? {
@@ -1022,7 +1023,7 @@ actual fun PlatformMap(
                     if (onScreen(waypoint) != null) visible++
                 }
                 val stride = if (visible > MAX_POIS_ON_SCREEN) (visible + MAX_POIS_ON_SCREEN - 1) / MAX_POIS_ON_SCREEN else 1
-                val iconScale = ((state.zoom - 10.0) / 7.0).coerceIn(0.8, 1.2).toFloat()
+                val iconScale = (((state.zoom - POI_ICON_MIN_ZOOM) / 7.0).coerceIn(0.8, 1.2) * POI_ICON_SHRINK).toFloat()
                 var seen = 0
                 for (waypoint in waypoints) {
                     val center = onScreen(waypoint) ?: continue
@@ -1037,7 +1038,7 @@ actual fun PlatformMap(
 
             // Names under the markers. Without them a street-level map of a cache or a spring
             // is a wall of identical glyphs; the cap keeps dense POI areas readable.
-            if (showPois && state.zoom >= 14.0) {
+            if (showPois && state.zoom >= POI_LABEL_MIN_ZOOM) {
                 if (poiLabelCache.size > 600) poiLabelCache.clear()
                 var labelled = 0
                 val taken = mutableListOf<androidx.compose.ui.geometry.Rect>()
@@ -2147,6 +2148,12 @@ private fun parseHexColor(hex: String): Color {
     return Color(0xFF000000.toInt() or rgb)
 }
 
+// Desktop POI markers: 30% smaller than before and hidden until the map is zoomed in enough,
+// because dense marker rows hid the terrain the user is actually reading.
+private const val POI_ICON_SHRINK = 0.7f
+private const val POI_ICON_MIN_ZOOM = 12.0
+private const val POI_LABEL_MIN_ZOOM = 15.0
+
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPoiIcon(
     center: Offset,
     type: String,
@@ -2174,6 +2181,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPoiIcon(
         }
     }
     // Shadow, then a white rim, then the coloured glyph — no circular badge.
+    // Stroke widths shrink with the icon, otherwise the glyph turns into a blob.
     paint(Color(0x50000000), 10.dp.toPx() * scale)
     paint(Color.White, 6.dp.toPx() * scale)
     paint(color, 1.8.dp.toPx() * scale)
