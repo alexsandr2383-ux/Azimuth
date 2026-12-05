@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -86,7 +86,7 @@ internal fun TrackPickerSheet(
                 Text(tr("В журнале пока нет треков", "No tracks in the journal yet"), modifier = Modifier.padding(8.dp))
             }
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                items(tracks, key = { it.id }) { track ->
+                itemsIndexed(tracks, key = { _, t -> t.id }) { index, track ->
                     val shown = track.id in shownIds
                     Row(
                         Modifier.fillMaxWidth().clickable { onToggle(track.id, !shown) }.padding(vertical = 2.dp),
@@ -102,12 +102,16 @@ internal fun TrackPickerSheet(
                             )
                         }
                         Checkbox(checked = shown, onCheckedChange = { onToggle(track.id, it) })
-                        val hex = colors[track.id]
+                        // A hidden track still shows the colour it will be drawn with: the
+                        // user pick first, otherwise the default palette entry for its position.
+                        val hex =
+                            colors[track.id]
+                                ?: BG_TRACK_HEX_COLORS[index % BG_TRACK_HEX_COLORS.size]
                         Box(
                             Modifier
                                 .size(28.dp)
                                 .clip(CircleShape)
-                                .background(hex?.let { parseTrackColor(it) } ?: MaterialTheme.colorScheme.primary)
+                                .background(parseTrackColor(hex))
                                 .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)
                                 .clickable { colorFor = track },
                         )
