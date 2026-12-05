@@ -23,6 +23,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.filled.Search
@@ -136,6 +138,8 @@ fun MapScreen(
     /** Track picker sheet: show/hide a saved track by id, and set its line colour. */
     onToggleTrackId: (String, Boolean) -> Unit = { _, _ -> },
     onSetTrackColor: (String, String) -> Unit = { _, _ -> },
+    /** Turns every drawn track off (sheet button «Погасить все»). */
+    onClearShownTracks: () -> Unit = {},
     onRenameTrack: (Track, String) -> Unit = { _, _ -> },
     onDeleteTrack: (String) -> Unit = {},
     /** Journal contents for the route window's «Tracks & plans» tab. */
@@ -249,6 +253,8 @@ fun MapScreen(
     var trailWarning by remember { mutableStateOf<RouteResult?>(null) }
     var pickTarget by remember { mutableStateOf<RouteTarget?>(null) }
     var showTrackPicker by remember { mutableStateOf(false) }
+    var areaDataDialog by remember { mutableStateOf(false) }
+    var poiFetchTick by remember { mutableStateOf(0) }
     var secondaryMenu by remember { mutableStateOf<SecondaryMenu?>(null) }
 
     // Fuel ramps: recomputed when the route result or the fuel settings change (off = tank/consumption 0).
@@ -1105,6 +1111,9 @@ fun MapScreen(
         LaunchedEffect(areaDownload) {
             if (areaDownload > 0 && latestSettings.poiAutoLoad) downloadPoiHere()
         }
+        LaunchedEffect(poiFetchTick) {
+            if (poiFetchTick > 0) downloadPoiHere()
+        }
         LaunchedEffect(camera) {
             val c = camera ?: return@LaunchedEffect
             if (PlatformInfo.isDesktop) return@LaunchedEffect
@@ -1157,6 +1166,7 @@ fun MapScreen(
             recenterKey = recenter,
             // Split each saved track at its recording gaps so a pause is not drawn as one line.
             backgroundTracks = backgroundDraws.map { it.second },
+            demOpacity = settings.demOpacity,
             backgroundTrackColors =
                 backgroundDraws.mapIndexed { index, draw ->
                     settings.trackColors[draw.first]
@@ -1498,22 +1508,7 @@ fun MapScreen(
                 onOpenTools = onOpenTools,
                 onDownloadPoi = { downloadPoiHere() },
                 onDownloadArea = { areaDownload++ },
-                onFetchAreaData = {
-                    val center =
-                        currentGeo ?: camera?.let { GeoPoint(it.lat, it.lon) }
-                    if (center == null) {
-                        message = noFixMessage
-                    } else {
-                        val missing =
-                            ru.azimut.app.core.dem.DataNeeds
-                                .missing(demStore, center.lat, center.lon, zoneFilesLoaded)
-                        if (missing.isEmpty()) {
-                            message = areaDataUpToDateMessage
-                        } else {
-                            dataOfferNeeds = missing
-                        }
-                    }
-                },
+                onFetchAreaData = { areaDataDialog = true },
                 onSaveBase = {
                     val fix = recorder.lastFix
                     if (fix == null) {
@@ -1823,6 +1818,59 @@ fun MapScreen(
         )
     }
 
+    if (areaDataDialog) {
+        val center =
+            currentGeo
+                ?: settings.mapCenterLat?.let { lat -> GeoPoint(lat, settings.mapCenterLon ?: lat) }
+
+        fun requestAreaData() {
+            if (center == null) {
+                message = noFixMessage
+                return
+            }
+            val missing =
+                ru.azimut.app.core.dem.DataNeeds
+                    .missing(demStore, center.lat, center.lon, zoneFilesLoaded)
+            if (missing.isEmpty()) {
+                message = areaDataUpToDateMessage
+            } else {
+                dataOfferNeeds = missing
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { areaDataDialog = false },
+            title = { Text(tr("Данные района", "District data")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TextButton(onClick = { requestAreaData() }) {
+                        Text(tr("Загрузить рельеф (DEM) и зоны запретов", "Download terrain (DEM) and restriction zones"))
+                    }
+                    TextButton(onClick = { poiFetchTick++ }) {
+                        Text(tr("POI этой области (OpenStreetMap)", "POI of this area (OpenStreetMap)"))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr("Уклоны рельефа", "Terrain steepness"), modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = settings.slopeOverlay,
+                            onCheckedChange = { onSettingsChange(settings.copy(slopeOverlay = it)) },
+                        )
+                    }
+                    Text(
+                        tr("Видимость рельефа: ", "Terrain visibility: ") +
+                            "${(settings.demOpacity * 100).roundToInt()}%",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Slider(
+                        value = settings.demOpacity,
+                        onValueChange = { onSettingsChange(settings.copy(demOpacity = it)) },
+                        valueRange = 0.1f..1f,
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { areaDataDialog = false }) { Text(tr("Закрыть", "Close")) } },
+        )
+    }
+
     if (showTrackPicker) {
         TrackPickerSheet(
             tracks = trackSummaries,
@@ -1834,6 +1882,7 @@ fun MapScreen(
             colors = settings.trackColors,
             onToggle = onToggleTrackId,
             onColor = onSetTrackColor,
+            onClearAll = onClearShownTracks,
             onDismiss = { showTrackPicker = false },
         )
     }

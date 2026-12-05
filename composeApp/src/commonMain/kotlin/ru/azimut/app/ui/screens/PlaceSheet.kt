@@ -108,12 +108,12 @@ internal fun PlaceSheet(
             // Route actions as a 2×2 tile grid: the same four choices, half the height.
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RouteTile(Icons.Filled.Route, Color(0xFF0F766E), tr("Сюда", "To here"), Modifier.weight(1f)) {
-                        onRouteHere(point)
-                        onDismiss()
-                    }
                     RouteTile(Icons.Filled.Flag, Color(0xFF65A30D), tr("Отсюда", "From here"), Modifier.weight(1f)) {
                         onRouteFrom(point)
+                        onDismiss()
+                    }
+                    RouteTile(Icons.Filled.Route, Color(0xFF0F766E), tr("Сюда", "To here"), Modifier.weight(1f)) {
+                        onRouteHere(point)
                         onDismiss()
                     }
                 }

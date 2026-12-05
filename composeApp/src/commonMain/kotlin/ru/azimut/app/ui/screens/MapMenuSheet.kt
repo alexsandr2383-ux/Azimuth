@@ -23,10 +23,8 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -99,45 +97,6 @@ internal fun MapMenuSheet(
                 .padding(bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            MenuSectionLabel(tr("На карте", "On the map"))
-            MenuGroup {
-                MenuRow(
-                    Icons.Filled.Place,
-                    Color(0xFF0E7490),
-                    tr("Точки POI", "POI points"),
-                    onTogglePois,
-                    subtitle = if (poisShown) tr("показаны", "shown") else tr("скрыты", "hidden"),
-                    checked = poisShown,
-                )
-                MenuDivider()
-                MenuRow(
-                    Icons.Filled.Route,
-                    Color(0xFF7C3AED),
-                    tr("Треки", "Tracks"),
-                    onToggleTracks,
-                    subtitle =
-                        if (tracksShown) {
-                            tr("показаны все включённые", "shown: all enabled")
-                        } else {
-                            tr("скрыты — включите журнал", "hidden — enable in the journal")
-                        },
-                    checked = tracksShown,
-                )
-                MenuDivider()
-                MenuRow(
-                    Icons.Filled.Terrain,
-                    Color(0xFF16A34A),
-                    tr("Уклоны рельефа", "Terrain steepness"),
-                    onToggleSlope,
-                    subtitle =
-                        if (slopeOn) {
-                            tr("10–15° · 15–22° · круче 22°", "10–15° · 15–22° · steeper")
-                        } else {
-                            tr("раскраска склонов по DEM", "colour slopes from the DEM")
-                        },
-                    checked = slopeOn,
-                )
-            }
             MenuSectionLabel(tr("Мои данные", "My data"))
             MenuGroup {
                 // Tracks, routes and waypoints are one screen with a tab strip, so one row is enough.
@@ -225,14 +184,6 @@ internal fun MapMenuSheet(
                     )
                     MenuDivider()
                 }
-                MenuRow(
-                    Icons.Filled.Place,
-                    Color(0xFF0E7490),
-                    tr("POI этой области", "POI of this area"),
-                    onDownloadPoi,
-                    subtitle = tr("точки из OpenStreetMap", "points from OpenStreetMap"),
-                    showChevron = false,
-                )
             }
             MenuSectionLabel(tr("Приложение", "Application"))
             MenuGroup {

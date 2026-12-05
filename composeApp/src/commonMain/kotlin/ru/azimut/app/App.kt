@@ -883,6 +883,11 @@ fun App() {
                                                 showTracks(backgroundTracks.filterNot { it.id == id })
                                             }
                                         },
+                                        onClearShownTracks = {
+                                            shownTrack = null
+                                            following = false
+                                            showTracks(emptyList())
+                                        },
                                         onSetTrackColor = { id, hex ->
                                             updateSettings(
                                                 settings.copy(

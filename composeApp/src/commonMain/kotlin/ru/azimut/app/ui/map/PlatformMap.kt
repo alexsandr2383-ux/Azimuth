@@ -62,6 +62,8 @@ expect fun PlatformMap(
     backgroundTracks: List<List<List<GeoPoint>>> = emptyList(),
     /** Colour per background track (hex, aligned with [backgroundTracks]); empty = default palette. */
     backgroundTrackColors: List<String> = emptyList(),
+    /** Hillshade/slope raster opacity, 0..1. */
+    demOpacity: Float = 0.55f,
     /** Protected area (OOPT) polygons drawn as translucent fill + outline. */
     protectedAreas: List<ru.azimut.app.core.protected.ProtectedPolygon> = emptyList(),
     /** Per-segment track grade in percent (same count as trackPoints-1); null = plain color. */

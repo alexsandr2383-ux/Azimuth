@@ -100,6 +100,7 @@ actual fun PlatformMap(
     /** Saved tracks drawn as thin background lines (journal eye toggle). */
     backgroundTracks: List<List<List<GeoPoint>>>,
     backgroundTrackColors: List<String>,
+    demOpacity: Float,
     protectedAreas: List<ru.azimut.app.core.protected.ProtectedPolygon>,
     trackGrades: List<Float>?,
     sunsetAzimuthDeg: Double?,
@@ -417,6 +418,17 @@ actual fun PlatformMap(
             ),
         )
     }
+    // DEM shading transparency from the district-data dialog: one place for all raster tiles.
+    LaunchedEffect(demOpacity, styleVersion) {
+        val style = map?.style ?: return@LaunchedEffect
+        val alpha = demOpacity.coerceIn(0f, 1f)
+        style.layers.forEach { layer ->
+            if (layer.id.startsWith("shade-layer-") || layer.id.startsWith("slope-layer-")) {
+                layer.setProperties(PropertyFactory.rasterOpacity(alpha))
+            }
+        }
+    }
+
     // Protected areas (OOPT): translucent fill + solid outline under the route lines.
     LaunchedEffect(protectedAreas, styleVersion) {
         val source = map?.style?.getSourceAs<GeoJsonSource>("protected-src") ?: return@LaunchedEffect

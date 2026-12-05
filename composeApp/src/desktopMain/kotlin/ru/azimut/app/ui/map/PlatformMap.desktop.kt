@@ -155,6 +155,7 @@ actual fun PlatformMap(
     /** Saved tracks drawn as thin background lines (journal eye toggle). */
     backgroundTracks: List<List<List<GeoPoint>>>,
     backgroundTrackColors: List<String>,
+    demOpacity: Float,
     protectedAreas: List<ru.azimut.app.core.protected.ProtectedPolygon>,
     trackGrades: List<Float>?,
     sunsetAzimuthDeg: Double?,
@@ -835,7 +836,7 @@ actual fun PlatformMap(
                             (bottomRight.x - topLeft.x).roundToInt().coerceAtLeast(1),
                             (bottomRight.y - topLeft.y).roundToInt().coerceAtLeast(1),
                         ),
-                    alpha = 1f,
+                    alpha = demOpacity.coerceIn(0f, 1f),
                     filterQuality = FilterQuality.Medium,
                 )
             }
@@ -855,7 +856,7 @@ actual fun PlatformMap(
                             (bottomRight.x - topLeft.x).roundToInt().coerceAtLeast(1),
                             (bottomRight.y - topLeft.y).roundToInt().coerceAtLeast(1),
                         ),
-                    alpha = 1f,
+                    alpha = demOpacity.coerceIn(0f, 1f),
                     filterQuality = FilterQuality.Medium,
                 )
             }

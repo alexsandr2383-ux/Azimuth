@@ -60,6 +60,7 @@ internal fun TrackPickerSheet(
     colors: Map<String, String>,
     onToggle: (id: String, show: Boolean) -> Unit,
     onColor: (id: String, hex: String) -> Unit,
+    onClearAll: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var colorFor by remember { mutableStateOf<TrackSummary?>(null) }
@@ -69,11 +70,16 @@ internal fun TrackPickerSheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(Modifier.padding(horizontal = 12.dp)) {
-            Text(
-                tr("Треки на карте", "Tracks on the map"),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(vertical = 8.dp),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    tr("Треки на карте", "Tracks on the map"),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+                )
+                TextButton(onClick = onClearAll) {
+                    Text(tr("Погасить все", "Hide all"))
+                }
+            }
             Text(
                 tr(
                     "Кружок — цвет линии, галочка — показывать на карте.",
