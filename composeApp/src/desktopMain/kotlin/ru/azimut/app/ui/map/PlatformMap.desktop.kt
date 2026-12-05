@@ -818,6 +818,48 @@ actual fun PlatformMap(
                 return center + state.toScreen(x - size.width / 2.0, y - size.height / 2.0)
             }
 
+            // Shading and slopes go UNDER the vector layers, otherwise a semi-transparent
+            // slope raster washes the track colours out until they look pale.
+            // Hillshade tiles from the DEM, drawn under the vector layers.
+            for (tile in hillshadeTiles) {
+                val topLeft = project(tile.latTop, tile.lonLeft)
+                val bottomRight = project(tile.latBottom, tile.lonRight)
+                val bitmap = shadeBitmaps[tile.name] ?: continue
+                drawImage(
+                    image = bitmap,
+                    srcOffset = IntOffset.Zero,
+                    srcSize = IntSize(tile.width, tile.height),
+                    dstOffset = IntOffset(topLeft.x.roundToInt(), topLeft.y.roundToInt()),
+                    dstSize =
+                        IntSize(
+                            (bottomRight.x - topLeft.x).roundToInt().coerceAtLeast(1),
+                            (bottomRight.y - topLeft.y).roundToInt().coerceAtLeast(1),
+                        ),
+                    alpha = 1f,
+                    filterQuality = FilterQuality.Medium,
+                )
+            }
+
+            // Steepness overlay (settings.slopeOverlay), above the hillshade.
+            for (tile in slopeTiles) {
+                val topLeft = project(tile.latTop, tile.lonLeft)
+                val bottomRight = project(tile.latBottom, tile.lonRight)
+                val bitmap = slopeBitmaps[tile.name] ?: continue
+                drawImage(
+                    image = bitmap,
+                    srcOffset = IntOffset.Zero,
+                    srcSize = IntSize(tile.width, tile.height),
+                    dstOffset = IntOffset(topLeft.x.roundToInt(), topLeft.y.roundToInt()),
+                    dstSize =
+                        IntSize(
+                            (bottomRight.x - topLeft.x).roundToInt().coerceAtLeast(1),
+                            (bottomRight.y - topLeft.y).roundToInt().coerceAtLeast(1),
+                        ),
+                    alpha = 1f,
+                    filterQuality = FilterQuality.Medium,
+                )
+            }
+
             // Saved tracks from the journal: one vivid color per track (cycled), under the route.
             // A recording gap is a separate piece; the hop between pieces is a faint dashed bridge.
             for ((trackIndex, pieces) in simplifiedBackgroundTracks.withIndex()) {
@@ -1072,45 +1114,6 @@ actual fun PlatformMap(
                 )
             }
 
-            // Steepness overlay (settings.slopeOverlay), above the hillshade.
-            for (tile in slopeTiles) {
-                val topLeft = project(tile.latTop, tile.lonLeft)
-                val bottomRight = project(tile.latBottom, tile.lonRight)
-                val bitmap = slopeBitmaps[tile.name] ?: continue
-                drawImage(
-                    image = bitmap,
-                    srcOffset = IntOffset.Zero,
-                    srcSize = IntSize(tile.width, tile.height),
-                    dstOffset = IntOffset(topLeft.x.roundToInt(), topLeft.y.roundToInt()),
-                    dstSize =
-                        IntSize(
-                            (bottomRight.x - topLeft.x).roundToInt().coerceAtLeast(1),
-                            (bottomRight.y - topLeft.y).roundToInt().coerceAtLeast(1),
-                        ),
-                    alpha = 1f,
-                    filterQuality = FilterQuality.Medium,
-                )
-            }
-
-            // Hillshade tiles from the DEM, drawn under the vector layers.
-            for (tile in hillshadeTiles) {
-                val topLeft = project(tile.latTop, tile.lonLeft)
-                val bottomRight = project(tile.latBottom, tile.lonRight)
-                val bitmap = shadeBitmaps[tile.name] ?: continue
-                drawImage(
-                    image = bitmap,
-                    srcOffset = IntOffset.Zero,
-                    srcSize = IntSize(tile.width, tile.height),
-                    dstOffset = IntOffset(topLeft.x.roundToInt(), topLeft.y.roundToInt()),
-                    dstSize =
-                        IntSize(
-                            (bottomRight.x - topLeft.x).roundToInt().coerceAtLeast(1),
-                            (bottomRight.y - topLeft.y).roundToInt().coerceAtLeast(1),
-                        ),
-                    alpha = 1f,
-                    filterQuality = FilterQuality.Medium,
-                )
-            }
 
             // Points are big on a desktop screen and hide the map: show them only when zoomed in.
             if (showPois && state.zoom >= POI_ICON_MIN_ZOOM) {
