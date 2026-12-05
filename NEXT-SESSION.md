@@ -1,4 +1,4 @@
-# Азимут — памятка для новой сессии
+﻿# Азимут — памятка для новой сессии
 
 Состояние на 2026-12-05 (0.8.0). Хроника — `PROGRESS.md`, свежий аудит — `AUDIT-2026-12-05.md`, исторические — `AUDIT-2026-12-04.md`, `AUDIT.md`.
 
@@ -10,7 +10,7 @@
 - Готовые файлы релиза — в `dist/` (gitignore): `Azimuth-0.8.0.apk` (R8, 24,3 МБ), `Azimuth-0.8.0.aab`,
   `Azimuth-0.8.0.msi`, `Azimuth-0.8.0.exe`, `Azimuth-0.8.0-windows-portable.zip`.
 - Подпись APK неизменна: SHA-256 `b372bcde…ffa7`.
-- Тесты: **191** (desktop), 0 падений; `ktlintCheck`, `detekt` зелёные.
+- Тесты: **193** (desktop), 0 падений; `ktlintCheck`, `detekt` зелёные.
 
 ## Сборка
 

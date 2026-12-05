@@ -1,4 +1,4 @@
-# Азимут 2 — состояние работы
+﻿# Азимут 2 — состояние работы
 
 Рабочая папка: `D:\1_My_Project\Azimut_2` (копия `D:\Azimut-Dev`, старая папка не тронута).
 
@@ -546,6 +546,6 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
   Gradle 9.9.3, AGP 9.5.3, Kotlin 2.3.21.
 - `androidUnitTest` растворён в `desktopTest` (перенесённый `SharedFormattingTest`), ktlint/detekt
   подключены и к app-модулю; CI переведён на задачи `:androidApp`.
-- Проверки: desktopTest **191**, ktlint, detekt, debug и release собираются, release подписан тем же
+- Проверки: desktopTest **193**, ktlint, detekt, debug и release собираются, release подписан тем же
   ключом, ставится на телефон. Экранный прогон release не сделан: телефон был занят звонком,
   экран не отдавал кадры. Релиз 0.9.0 пока не публиковался.
