@@ -1077,14 +1077,42 @@ actual fun PlatformMap(
 
             currentLocation?.let { location ->
                 val center = project(location.lat, location.lon)
-                drawCircle(Color.White, radius = 9.dp.toPx(), center = center)
-                drawCircle(Color(0xFF2196F3), radius = 7.dp.toPx(), center = center)
-                drawCircle(
-                    color = Color(0xFF0D47A1),
-                    radius = 3.dp.toPx(),
-                    center = center,
-                    style = Stroke(width = 1.dp.toPx()),
+                // Arrow, not a dot: it shows where the receiver is heading (GPS course, or the
+                // compass on a phone). Rotated by the map bearing so it points on screen.
+                val arrowDeg = ((headingDegrees ?: 0f) - mapBearing) % 360f
+                drawCircle(Color.White, radius = 16.dp.toPx(), center = center)
+                withTransform({ rotate(degrees = arrowDeg, pivot = center) }) {
+                    val s = 15.dp.toPx()
+                    val arrow =
+                        Path().apply {
+                            moveTo(center.x, center.y - s)
+                            lineTo(center.x + s * 0.62f, center.y + s * 0.58f)
+                            lineTo(center.x, center.y + s * 0.2f)
+                            lineTo(center.x - s * 0.62f, center.y + s * 0.58f)
+                            close()
+                        }
+                    drawPath(arrow, Color(0xFF2196F3))
+                    drawPath(arrow, Color(0xFF0D47A1), style = Stroke(width = 1.5.dp.toPx()))
+                }
+                // Heading in degrees under the arrow: "where is north" without guessing.
+                val headingText = ((headingDegrees ?: 0f).roundToInt() % 360).toString() + "°"
+                val headingLayout =
+                    textMeasurer.measure(
+                        headingText,
+                        TextStyle(color = Color.White, fontSize = 10.sp),
+                    )
+                val headingTopLeft =
+                    Offset(center.x - headingLayout.size.width / 2f, center.y + 18.dp.toPx())
+                drawRect(
+                    Color.Black.copy(alpha = 0.55f),
+                    topLeft = headingTopLeft - Offset(3.dp.toPx(), 1.dp.toPx()),
+                    size =
+                        androidx.compose.ui.geometry.Size(
+                            headingLayout.size.width + 6.dp.toPx(),
+                            headingLayout.size.height + 2.dp.toPx(),
+                        ),
                 )
+                drawText(headingLayout, topLeft = headingTopLeft)
             }
         }
 
