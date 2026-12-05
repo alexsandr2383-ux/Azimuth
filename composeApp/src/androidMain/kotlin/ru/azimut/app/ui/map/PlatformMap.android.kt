@@ -124,6 +124,7 @@ actual fun PlatformMap(
     val currentLocationState by rememberUpdatedState(currentLocation)
     val layerState by rememberUpdatedState(mapLayer)
     val styleState by rememberUpdatedState(mapStyle)
+    val satelliteState by rememberUpdatedState(overlayLayer)
     // Cache-only: force MapLibre off the network. A forced value is sticky —
     // connectivity broadcasts do not reset it until it is cleared with null.
     LaunchedEffect(cacheOnly) {
@@ -211,8 +212,8 @@ actual fun PlatformMap(
                             )
                             true
                         }
-                        appliedStyleKey = styleKey(layerState, styleState)
-                        applyMapStyle(mapLibreMap, layerState, styleState) { styleVersion++ }
+                        appliedStyleKey = styleKey(layerState, styleState) + ":" + satelliteState
+                        applyMapStyle(mapLibreMap, layerState, styleState, satelliteState) { styleVersion++ }
                     }
                 }
             },
@@ -706,7 +707,7 @@ actual fun PlatformMap(
         val bounds = corridorBoundsState ?: return@LaunchedEffect
         val style = MapStyles.byId(styleState)
         val styleUrl =
-            offlineStyleUrl(context, style, layerState == "satellite")
+            offlineStyleUrl(context, style, layerState == "satellite", satelliteState)
                 ?: return@LaunchedEffect
         val definition =
             OfflineTilePyramidRegionDefinition(
@@ -765,7 +766,7 @@ actual fun PlatformMap(
         if (offlineRegion != null) return@LaunchedEffect // one region at a time
         val style = MapStyles.byId(styleState)
         val styleUrl =
-            offlineStyleUrl(context, style, layerState == "satellite")
+            offlineStyleUrl(context, style, layerState == "satellite", satelliteState)
                 ?: return@LaunchedEffect
         val zoom = target.cameraPosition.zoom
         val definition =
@@ -1512,25 +1513,24 @@ private fun offlineStyleUrl(
     context: android.content.Context,
     style: MapStyle,
     satellite: Boolean,
+    satelliteLayer: String = "",
 ): String? {
     if (style.localPath != null) return null // local .mbtiles: nothing to fetch
+    val satStyle = satelliteStyle(satelliteLayer)
     val file =
         if (satellite) {
-            File(context.cacheDir, "offline-style-sat.json")
+            File(context.cacheDir, "offline-style-sat-${satStyle.cacheLayer}.json")
         } else {
             File(context.cacheDir, "offline-style-${style.id}.json")
         }
     if (!file.exists()) {
-        file.writeText(
-            if (satellite) {
-                context.assets.open("map_style_sat.json").use { inp -> inp.readBytes().decodeToString() }
-            } else {
-                baseStyleJson(style)
-            },
-        )
+        file.writeText(if (satellite) baseStyleJson(satStyle) else baseStyleJson(style))
     }
     return "file://${file.absolutePath}"
 }
+
+/** Satellite imagery selected in the layers sheet; Esri imagery is the fallback. */
+private fun satelliteStyle(layer: String): MapStyle = MapStyles.satelliteByLayer(layer) ?: MapStyles.satelliteStyles.first()
 
 private fun styleKey(
     mapLayer: String,
@@ -1541,14 +1541,11 @@ private fun applyMapStyle(
     map: MapLibreMap,
     mapLayer: String,
     mapStyle: String,
+    satelliteLayer: String = "",
     onLoaded: () -> Unit,
 ) {
-    if (mapLayer == "satellite") {
-        map.setStyle(STYLE_SAT) { onLoaded() }
-    } else {
-        val style = MapStyles.byId(mapStyle)
-        map.setStyle(Style.Builder().fromJson(baseStyleJson(style))) { onLoaded() }
-    }
+    val style = if (mapLayer == "satellite") satelliteStyle(satelliteLayer) else MapStyles.byId(mapStyle)
+    map.setStyle(Style.Builder().fromJson(baseStyleJson(style))) { onLoaded() }
 }
 
 private fun baseStyleJson(style: MapStyle): String {

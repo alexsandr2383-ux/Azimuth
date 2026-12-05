@@ -22,11 +22,62 @@ data class MapStyle(
 object MapStyles {
     const val DEFAULT_ID = "esri_street"
 
-    val satelliteOptions =
+    /**
+     * Satellite imagery that may be shown as a base layer or an overlay. All of them are
+     * openly accessible without a key; the list is the single source of truth for the layers
+     * sheet, the desktop tile fetcher and the Android style builder.
+     */
+    val satelliteStyles: List<MapStyle> =
         listOf(
-            "satellite_hd" to Pair("Esri World Imagery", "Esri World Imagery"),
-            "satellite_esri" to Pair("Esri Satellite", "Esri Satellite"),
+            MapStyle(
+                id = "satellite_hd",
+                titleRu = "Спутник Esri (World Imagery)",
+                titleEn = "Esri World Imagery",
+                tileUrl = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+                cacheLayer = "satellite_hd",
+                maxZoom = 19,
+                androidMaxZoom = 18,
+                attribution = "Imagery © Esri, Maxar, Earthstar Geographics",
+                minTileBytes = 2000,
+                bulkDownload = true,
+            ),
+            MapStyle(
+                id = "satellite_s2",
+                titleRu = "Sentinel-2 cloudless 2024",
+                titleEn = "Sentinel-2 cloudless 2024",
+                tileUrl = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg",
+                cacheLayer = "satellite_s2",
+                maxZoom = 14,
+                androidMaxZoom = 13,
+                attribution = "Sentinel-2 cloudless © EOX IT Services (CC BY-NC-SA 4.0)",
+                minTileBytes = 900,
+                bulkDownload = true,
+            ),
+            MapStyle(
+                id = "satellite_s2_2023",
+                titleRu = "Sentinel-2 cloudless 2023",
+                titleEn = "Sentinel-2 cloudless 2023",
+                tileUrl = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2023_3857/default/g/{z}/{y}/{x}.jpg",
+                cacheLayer = "satellite_s2_2023",
+                maxZoom = 14,
+                androidMaxZoom = 13,
+                attribution = "Sentinel-2 cloudless © EOX IT Services (CC BY-NC-SA 4.0)",
+                minTileBytes = 900,
+                bulkDownload = true,
+            ),
         )
+
+    val satelliteOptions: List<Pair<String, Pair<String, String>>> =
+        satelliteStyles.map { it.cacheLayer to (it.titleRu to it.titleEn) }
+
+    /** Satellite imagery definition for a cache-layer id; legacy ids fall back to Esri imagery. */
+    fun satelliteByLayer(layer: String?): MapStyle? {
+        if (layer == null) return null
+        satelliteStyles.firstOrNull { it.cacheLayer == layer }?.let { return it }
+        // "satellite_esri" and "satellite_google" are ids saved by older builds.
+        if (layer == "satellite_esri" || layer == "satellite_google") return satelliteStyles.first()
+        return null
+    }
 
     val all: List<MapStyle> get() = builtIn + UserXyz.asStyles() + UserMaps.styles
 

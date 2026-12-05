@@ -185,7 +185,8 @@ actual fun PlatformMap(
         }
     val displayLayers =
         remember(mapLayer, mapStyle, overlayEnabled, overlayLayer) {
-            val base = if (mapLayer == "satellite") listOf("satellite_hd", "places") else listOf(baseLayer)
+            val satLayerId = MapStyles.satelliteByLayer(overlayLayer)?.cacheLayer ?: "satellite_hd"
+            val base = if (mapLayer == "satellite") listOf(satLayerId, "places") else listOf(baseLayer)
             if (overlayEnabled && mapLayer != "satellite") listOf(overlayLayer) + base else base
         }
     val effectiveBaseOpacity = if (overlayEnabled && mapLayer != "satellite") baseOpacity else 1f
@@ -550,8 +551,8 @@ actual fun PlatformMap(
                         repository.request(scope, layer, tile.z, tile.x, tile.y)
                     }
                 }
-            } else if (layer == "satellite_hd" && z > 18) {
-                tilesForViewportAtZoom(state, coverW, coverH, 18).forEach { tile ->
+            } else if (satMaxZoom(layer)?.let { z > it } == true) {
+                tilesForViewportAtZoom(state, coverW, coverH, satMaxZoom(layer) ?: z).forEach { tile ->
                     repository.request(scope, layer, tile.z, tile.x, tile.y)
                 }
             }
@@ -786,9 +787,7 @@ actual fun PlatformMap(
                     val ovLayer = overlayLayer
                     val ovZ = tileZoom(state.zoom, ovLayer)
                     val ovAlpha = effectiveOverlayOpacity.coerceIn(0f, 1f)
-                    if (ovLayer == "satellite_hd" && ovZ > 18) {
-                        drawLevel(ovLayer, 18, ovAlpha)
-                    }
+                    satMaxZoom(ovLayer)?.let { maxZ -> if (ovZ > maxZ) drawLevel(ovLayer, maxZ, ovAlpha) }
                     drawLevel(ovLayer, ovZ, ovAlpha)
                 }
                 for (layerName in displayLayers) {
@@ -797,8 +796,8 @@ actual fun PlatformMap(
                     val alpha = if (overlayEnabled && mapLayer != "satellite") effectiveBaseOpacity.coerceIn(0f, 1f) else 1f
                     if (layerName == baseLayer && baseUnderlayFrom != null && z > baseUnderlayFrom) {
                         for (underlayZ in baseUnderlayFrom until z) drawLevel(layerName, underlayZ, alpha)
-                    } else if (layerName == "satellite_hd" && z > 18) {
-                        drawLevel(layerName, 18, alpha)
+                    } else if (satMaxZoom(layerName)?.let { z > it } == true) {
+                        drawLevel(layerName, satMaxZoom(layerName) ?: z, alpha)
                     }
                     drawLevel(layerName, z, alpha)
                 }
@@ -1243,7 +1242,7 @@ actual fun PlatformMap(
                                 scope.launch {
                                     val satMax =
                                         repository.probeMaxZoom(
-                                            "satellite_hd",
+                                            MapStyles.satelliteByLayer(overlayLayer)?.cacheLayer ?: "satellite_hd",
                                             state.centerLat,
                                             state.centerLon,
                                         )
@@ -1823,16 +1822,18 @@ private fun planAreaDownload(
     baseMax: Int,
     baseLayer: String,
     baseStart: Int,
+    /** Imagery cache-layer id: Esri or one of the Sentinel-2 sources chosen in the layers sheet. */
+    satLayer: String = "satellite_hd",
 ): AreaDownloadPlan {
     if (width <= 0 || height <= 0) return AreaDownloadPlan(0, 0, satMax, baseMax, emptyList())
     // A few coarser levels too, so the offline map can still be zoomed out a bit.
     val fromZoom = (floor(state.zoom).toInt() - 2).coerceAtLeast(0)
     val specs = ArrayList<Pair<String, Int>>()
-    for ((layer, maxZ) in listOf("places" to 16, "satellite_hd" to satMax, baseLayer to baseMax)) {
+    for ((layer, maxZ) in listOf("places" to 16, satLayer to satMax, baseLayer to baseMax)) {
         val start =
-            when (layer) {
-                "places" -> fromZoom.coerceAtMost(maxZ)
-                "satellite_hd" -> fromZoom.coerceAtMost(18).coerceAtMost(maxZ)
+            when {
+                layer == "places" -> fromZoom.coerceAtMost(maxZ)
+                layer == satLayer -> fromZoom.coerceAtMost(18).coerceAtMost(maxZ)
                 else -> fromZoom.coerceAtMost(baseStart).coerceAtMost(maxZ)
             }
         for (z in maxZ downTo start) specs.add(layer to z)
@@ -2191,12 +2192,15 @@ private class TileRepository(
     private fun isUsableTileSize(
         layer: String,
         size: Long,
-    ): Boolean =
-        when (layer) {
-            "satellite_hd", "satellite_esri", "satellite_google" -> size >= 2000
+    ): Boolean {
+        // Satellite imagery (Esri, Sentinel-2) has its own minimal payload per source.
+        val satellite = MapStyles.satelliteByLayer(layer)
+        if (satellite != null) return size >= satellite.minTileBytes
+        return when (layer) {
             "places" -> size > 0
             else -> size >= (MapStyles.byCacheLayer(layer)?.minTileBytes ?: 1)
         }
+    }
 
     private fun urlFor(
         layer: String,
@@ -2205,18 +2209,13 @@ private class TileRepository(
         y: Int,
     ): String =
         when (layer) {
-            "satellite_hd" ->
-                "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$y/$x"
-            "satellite_esri" ->
-                "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$y/$x"
-            // "satellite_google" existed once; Google tile access from third-party apps
-            // violates their ToS, so saved settings fall back to Esri imagery.
-            "satellite_google" ->
-                "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$y/$x"
             "places" ->
                 "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/$z/$y/$x"
             else ->
-                MapStyles.byCacheLayer(layer)?.let { MapStyles.url(it, z, x, y) }
+                // Satellite sources come from MapStyles (Esri, Sentinel-2 cloudless), including
+                // the ids older builds saved; everything else is a base/overlay style.
+                MapStyles.satelliteByLayer(layer)?.let { MapStyles.url(it, z, x, y) }
+                    ?: MapStyles.byCacheLayer(layer)?.let { MapStyles.url(it, z, x, y) }
                     ?: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/$z/$y/$x"
         }
 
@@ -2224,6 +2223,9 @@ private class TileRepository(
         private const val USER_AGENT = "Azimuth/0.1 (alexsandr23.83@mail.ru)"
     }
 }
+
+/** Highest zoom a satellite source really serves; null for non-satellite layers. */
+private fun satMaxZoom(layer: String): Int? = MapStyles.satelliteByLayer(layer)?.maxZoom
 
 private fun lonToWorldX(
     lon: Double,

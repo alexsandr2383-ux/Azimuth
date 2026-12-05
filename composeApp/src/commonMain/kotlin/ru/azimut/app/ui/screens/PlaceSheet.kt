@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import ru.azimut.app.core.model.GeoPoint
 import ru.azimut.app.core.model.Track
 import ru.azimut.app.core.model.Waypoint
+import ru.azimut.app.core.model.coord6
 import ru.azimut.app.core.model.waypointShareText
 import ru.azimut.app.ui.components.Share
 import ru.azimut.app.ui.tr
@@ -133,10 +134,19 @@ internal fun PlaceSheet(
             }
             MenuGroup {
                 MenuRow(Icons.Filled.AddLocationAlt, Color(0xFF0891B2), tr("Добавить точку/POI", "Add waypoint/POI"), act { onAddPoint(point) })
+                MenuDivider()
+                // One share entry for any tap: a saved point shares its name, description and
+                // photos, a bare map spot shares just the coordinates.
+                val shareText =
+                    hitPoint?.let { waypointShareText(it, tr("Точка", "Point")) }
+                        ?: (coord6(point.lat) + ", " + coord6(point.lon))
+                MenuRow(
+                    Icons.Filled.Share,
+                    Color(0xFF3B82F6),
+                    tr("Поделиться", "Share"),
+                    act { Share.sharePoint(shareText, hitPoint?.photos.orEmpty()) },
+                )
                 if (hitPoint != null) {
-                    val shareText = waypointShareText(hitPoint, tr("Точка", "Point"))
-                    MenuDivider()
-                    MenuRow(Icons.Filled.Share, Color(0xFF3B82F6), tr("Поделиться", "Share"), act { Share.sharePoint(shareText, hitPoint.photos) })
                     MenuDivider()
                     MenuRow(Icons.Filled.Explore, Color(0xFF0F766E), tr("Компас: к этой точке", "Compass: navigate to it"), act { onNavigateTo(hitPoint) })
                     MenuDivider()
