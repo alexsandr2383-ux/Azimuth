@@ -374,157 +374,49 @@ actual fun PlatformMap(
         }
     }
 
-    // Track opened from the journal: grade-colored when grades are available, else plain orange.
-    LaunchedEffect(shownTrackPoints, shownTrackGrades, styleVersion) {
-        val srcReady = map?.style?.getSourceAs<GeoJsonSource>("shown-src") != null
+    // Track opened from the journal: one feature per segment, so the layer filters can colour
+    // each segment by grade and draw recording gaps as separate pieces.
+    LaunchedEffect(shownTrackPoints, shownTrackGrades, shownTrackGaps, styleVersion) {
         val source = map?.style?.getSourceAs<GeoJsonSource>("shown-src") ?: return@LaunchedEffect
         val grades = shownTrackGrades
-        if (grades != null && grades.size == shownTrackPoints.size - 1 && shownTrackPoints.size >= 2) {
-            val collections =
-                runCatching {
-                    withContext(Dispatchers.Default) {
-                        gradeBucketCollections(shownTrackPoints.map { it.lat to it.lon }, grades)
-                    }
-                }
-            val buckets = collections.getOrNull() ?: return@LaunchedEffect
-            buckets.forEachIndexed { index, collection ->
-                val gradeSource = map?.style?.getSourceAs<GeoJsonSource>("shown-grade-src-$index")
-                gradeSource?.setGeoJson(collection)
-            }
-            // The plain line is drawn for the whole track and the grade colours go on top of it:
-            // a missing grade bucket or a failed source update must not make the track vanish.
-            val plain =
-                withContext(Dispatchers.Default) {
-                    splitAtGaps(shownTrackPoints, shownTrackGaps).mapNotNull { run ->
-                        val pts =
-                            ru.azimut.app.core.model
-                                .simplifyGeoLine(run)
-                                .map { Point.fromLngLat(it.lon, it.lat) }
-                        if (pts.size >= 2) Feature.fromGeometry(LineString.fromLngLats(pts)) else null
-                    }
-                }
-            source.setGeoJson(FeatureCollection.fromFeatures(plain.toTypedArray()))
-        } else {
-            // Split at recording gaps: one LineString per continuous run, so a pause is not
-            // bridged by a solid line. The hop itself is drawn dashed from shown-gap-src.
-            val runs = splitAtGaps(shownTrackPoints, shownTrackGaps)
-            val features =
-                withContext(Dispatchers.Default) {
-                    runs.mapNotNull { run ->
-                        val pts =
-                            ru.azimut.app.core.model
-                                .simplifyGeoLine(run)
-                                .map { Point.fromLngLat(it.lon, it.lat) }
-                        if (pts.size >= 2) Feature.fromGeometry(LineString.fromLngLats(pts)) else null
-                    }
-                }
-            source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
-            for (index in 0 until 4) {
-                map
-                    ?.style
-                    ?.getSourceAs<GeoJsonSource>("shown-grade-src-$index")
-                    ?.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
-            }
-            map?.style?.getSourceAs<GeoJsonSource>("shown-gap-src")?.setGeoJson(
-                FeatureCollection.fromFeatures(
-                    shownTrackGaps
-                        .map { (a, b) ->
-                            Feature.fromGeometry(
+        val gapStarts = shownTrackGaps.map { it.first }.toHashSet()
+        val collection =
+            withContext(Dispatchers.Default) {
+                val features = ArrayList<Feature>(shownTrackPoints.size)
+                for (i in 1 until shownTrackPoints.size) {
+                    val a = shownTrackPoints[i - 1]
+                    val b = shownTrackPoints[i]
+                    if (a in gapStarts) continue
+                    val bucket =
+                        if (grades != null && grades.size == shownTrackPoints.size - 1) {
+                            gradeBucket(grades[i - 1])
+                        } else {
+                            0
+                        }
+                    features +=
+                        Feature
+                            .fromGeometry(
                                 LineString.fromLngLats(
                                     listOf(Point.fromLngLat(a.lon, a.lat), Point.fromLngLat(b.lon, b.lat)),
                                 ),
-                            )
-                        }.toTypedArray(),
-                ),
-            )
-        }
-    }
-
-    LaunchedEffect(waypoints, styleVersion) {
-        val source = map?.style?.getSourceAs<GeoJsonSource>("waypoints-src") ?: return@LaunchedEffect
-        // Building 10k GeoJSON features on the UI thread blocks the map for a moment.
-        val features =
-            withContext(Dispatchers.Default) {
-                waypoints.map { waypoint ->
-                    Feature.fromGeometry(Point.fromLngLat(waypoint.lon, waypoint.lat)).apply {
-                        addStringProperty("id", waypoint.id)
-                        addStringProperty("name", waypoint.name)
-                        addStringProperty("type", waypoint.poiType)
-                        addStringProperty("icon", "poi-" + waypoint.poiType)
-                    }
+                            ).apply { addNumberProperty("g", bucket) }
                 }
+                FeatureCollection.fromFeatures(features.toTypedArray())
             }
-        source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
+        source.setGeoJson(collection)
+        map?.style?.getSourceAs<GeoJsonSource>("shown-gap-src")?.setGeoJson(
+            FeatureCollection.fromFeatures(
+                shownTrackGaps
+                    .map { (a, b) ->
+                        Feature.fromGeometry(
+                            LineString.fromLngLats(
+                                listOf(Point.fromLngLat(a.lon, a.lat), Point.fromLngLat(b.lon, b.lat)),
+                            ),
+                        )
+                    }.toTypedArray(),
+            ),
+        )
     }
-
-    LaunchedEffect(currentLocation, headingDegrees, styleVersion) {
-        val source = map?.style?.getSourceAs<GeoJsonSource>("location-src") ?: return@LaunchedEffect
-        if (currentLocation == null) {
-            source.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
-        } else {
-            val props = com.google.gson.JsonObject()
-            props.addProperty("heading", headingDegrees ?: 0f)
-            source.setGeoJson(
-                FeatureCollection.fromFeature(
-                    Feature.fromGeometry(
-                        Point.fromLngLat(currentLocation.lon, currentLocation.lat),
-                        props,
-                    ),
-                ),
-            )
-        }
-    }
-
-    // Saved tracks from the journal: thin background lines under everything else.
-    LaunchedEffect(backgroundTracks, styleVersion) {
-        val source = map?.style?.getSourceAs<GeoJsonSource>("saved-tracks-src") ?: return@LaunchedEffect
-        val features =
-            withContext(Dispatchers.Default) {
-                // "c" is the track index (colour); pieces of one track share it, so a recording
-                // gap is simply a missing line instead of a long straight hop.
-                val paletteSize = (backgroundTrackColors.size.takeIf { it > 0 } ?: BG_TRACK_COLORS.size)
-                backgroundTracks.flatMapIndexed { trackIndex, pieces ->
-                    val index = trackIndex % paletteSize
-                    pieces.mapNotNull { line ->
-                        if (line.size < 2) return@mapNotNull null
-                        Feature
-                            .fromGeometry(
-                                // Douglas-Peucker 1.5 m: fewer LatLngs for MapLibre to tessellate.
-                                LineString.fromLngLats(
-                                    ru.azimut.app.core.model
-                                        .simplifyGeoLine(line)
-                                        .map { Point.fromLngLat(it.lon, it.lat) },
-                                ),
-                            ).apply { addNumberProperty("c", index) }
-                    }
-                }
-            }
-        source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
-    }
-
-    // Custom track colours from the tracks sheet: recolour the per-colour layers and add
-    // extra ones when more tracks are shown than the six default palette entries.
-    LaunchedEffect(backgroundTrackColors, styleVersion) {
-        val style = map?.style ?: return@LaunchedEffect
-        val palette = backgroundTrackColors.ifEmpty { BG_TRACK_COLORS }
-        palette.forEachIndexed { index, hex ->
-            val id = "saved-tracks-line-$index"
-            val existing = style.getLayer(id) as? LineLayer
-            if (existing != null) {
-                existing.setProperties(PropertyFactory.lineColor(hex))
-            } else {
-                style.addLayer(
-                    LineLayer(id, "saved-tracks-src")
-                        .withProperties(
-                            PropertyFactory.lineColor(hex),
-                            PropertyFactory.lineWidth(4f),
-                            PropertyFactory.lineOpacity(0.9f),
-                        ).withFilter(Expression.eq(Expression.get("c"), index)),
-                )
-            }
-        }
-    }
-
     // Protected areas (OOPT): translucent fill + solid outline under the route lines.
     LaunchedEffect(protectedAreas, styleVersion) {
         val source = map?.style?.getSourceAs<GeoJsonSource>("protected-src") ?: return@LaunchedEffect
@@ -1009,19 +901,17 @@ private fun ensureSources(style: Style) {
                 .withProperties(
                     PropertyFactory.lineColor(SHOWN_TRACK_HEX),
                     PropertyFactory.lineWidth(6f),
-                ),
+                ).withFilter(Expression.eq(Expression.get("g"), 0)),
         )
-        // One source+layer per grade bucket: property-based filters did not match on device and
-        // silently left the line flat orange.
+        // Same pattern as the saved background tracks (which colour correctly on device):
+        // one source, one layer per grade bucket with a numeric property filter.
         gradeColors.forEachIndexed { index, color ->
-            val sourceId = "shown-grade-src-$index"
-            style.addSource(GeoJsonSource(sourceId, FeatureCollection.fromFeatures(emptyArray())))
             style.addLayer(
-                LineLayer("shown-grade-$index", sourceId)
+                LineLayer("shown-grade-$index", "shown-src")
                     .withProperties(
                         PropertyFactory.lineColor(color),
-                        PropertyFactory.lineWidth(5f),
-                    ),
+                        PropertyFactory.lineWidth(6f),
+                    ).withFilter(Expression.eq(Expression.get("g"), index + 1)),
             )
         }
     }
