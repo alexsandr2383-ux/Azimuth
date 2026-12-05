@@ -1,14 +1,14 @@
-﻿# Азимут — памятка для новой сессии
+# Азимут — памятка для новой сессии
 
-Состояние на 2026-12-05 (0.8.0). Хроника — `PROGRESS.md`, свежий аудит — `AUDIT-2026-12-05.md`, исторические — `AUDIT-2026-12-04.md`, `AUDIT.md`.
+Состояние на 2026-12-05 (0.9.0). Хроника — `PROGRESS.md`, свежий аудит — `AUDIT-2026-12-05.md`, исторические — `AUDIT-2026-12-04.md`, `AUDIT.md`.
 
 ## Версия и артефакты
 
-- Версия: **0.8.0**, versionCode 24, единый источник — `AppInfo.kt`.
+- Версия: **0.9.0**, versionCode 25, единый источник — `AppInfo.kt`.
 - Репозиторий: https://github.com/alexsandr2383-ux/Azimuth, ветка `main`.
 - Релизы 0.5.4 … **0.7.1**; AAB собирается начиная с 0.6.0, в `dist/` лежат APK+AAB+MSI+EXE+ZIP.
-- Готовые файлы релиза — в `dist/` (gitignore): `Azimuth-0.8.0.apk` (R8, 24,3 МБ), `Azimuth-0.8.0.aab`,
-  `Azimuth-0.8.0.msi`, `Azimuth-0.8.0.exe`, `Azimuth-0.8.0-windows-portable.zip`.
+- Готовые файлы релиза — в `dist/` (gitignore): `Azimuth-0.9.0.apk` (R8, 24,3 МБ), `Azimuth-0.9.0.aab`,
+  `Azimuth-0.9.0.msi`, `Azimuth-0.9.0.exe`, `Azimuth-0.9.0-windows-portable.zip`.
 - Подпись APK неизменна: SHA-256 `b372bcde…ffa7`.
 - Тесты: **193** (desktop), 0 падений; `ktlintCheck`, `detekt` зелёные.
 

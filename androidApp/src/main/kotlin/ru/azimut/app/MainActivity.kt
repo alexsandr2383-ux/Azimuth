@@ -10,11 +10,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import org.maplibre.android.MapLibre
+import ru.azimut.app.core.location.TrackingService
 import ru.azimut.app.core.platform.AndroidApp
 import ru.azimut.app.core.platform.AppCommands
 import ru.azimut.app.core.platform.PlatformFiles
 import ru.azimut.app.core.platform.PlatformLocation
 import ru.azimut.app.core.platform.ScanFolderPicker
+import ru.azimut.app.core.platform.ServiceHost
 import ru.azimut.app.core.platform.SystemBars
 import ru.azimut.app.core.platform.applyBarIcons
 import ru.azimut.app.core.platform.applySystemBars
@@ -71,6 +73,13 @@ class MainActivity : ComponentActivity() {
         SystemBars.activity = this
         AndroidApp.context = applicationContext
         ScanFolderPicker.request = { runCatching { scanFolderLauncher.launch(null) } }
+        // The recording foreground service lives in this module; the shared code starts it here.
+        ServiceHost.startRecordingService = { ctx ->
+            ContextCompat.startForegroundService(ctx, Intent(ctx, TrackingService::class.java))
+        }
+        ServiceHost.stopRecordingService = { ctx ->
+            ctx.stopService(Intent(ctx, TrackingService::class.java))
+        }
         MapLibre.getInstance(this)
         requestPermissions()
         handleIntent(intent)
