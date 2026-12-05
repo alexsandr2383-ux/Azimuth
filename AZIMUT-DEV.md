@@ -12,7 +12,7 @@
 .\gradlew.bat bundleRelease                                     # AAB: composeApp\build\outputs\bundle\release\
 .\gradlew.bat createDistributable                               # Desktop: composeApp\build\compose\binaries\main\app\Azimuth\Azimuth.exe
 .\gradlew.bat packageExe packageMsi                             # установщики (WiX Gradle скачивает сам)
-.\gradlew.bat desktopTest                                       # unit-тесты (183, включая Compose UI-тесты диалогов)
+.\gradlew.bat desktopTest                                       # unit-тесты (189)
 .\gradlew.bat testDebugUnitTest                                  # Android-юнит-тесты (JVM)
 .\gradlew.bat ktlintCheck detekt                                 # стиль и статический анализ
 .\gradlew.bat bundleRelease                                      # AAB (R8 + shrink, keep-rules в composeApp/proguard-rules.pro)
