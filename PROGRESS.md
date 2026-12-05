@@ -505,3 +505,16 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
 - Проверки: ktlint, detekt (0 замечаний, 220 файлов), desktopTest 185, androidUnitTest 2 — зелёные;
   все 616 строк интерфейса сохранены (сверка мультимножеств), порядок элементов совпадает.
 - Следующий шаг по плану — вынос app-модуля под AGP 9, см. `AGP9-PLAN.md`.
+
+### 0.8.0 (2026-12-05): AGP 9, Gradle 9.9, Compose 1.13, SDK 37.1
+
+- Обновление стека: AGP 8.13.2 → **9.5.3**, Gradle 8.14.3 → **9.9.3**, Compose MP 1.10.3 → **1.13.0**,
+  compileSdk 36 → **37 + minor 1** (android-37.1), targetSdk 37; Kotlin 2.3.21 и MapLibre 13.8.0 без изменений.
+- AGP 9 не принимает `com.android.application` вместе с KMP-плагином; включён официальный временный
+  обход `android.builtInKotlin=false` + `android.newDsl=false`. Полный вынос app-модуля —
+  `AGP9-PLAN.md`, следующий крупный шаг.
+- Отключён шаблон иерархии KMP (`kotlin.mpp.applyDefaultHierarchyTemplate=false`): связи
+  commonMain → jvmMain → androidMain/desktopMain заданы вручную.
+- Проверено: компиляция и 187 тестов, ktlint, detekt; R8-релиз (24,3 МБ, AAB 14,4 МБ, подпись прежняя)
+  установлен и запущен на телефоне — карта, маркеры, подписи, данные на месте; десктоп собирается.
+- `SettingsScreen` разобран на три секции (см. предыдущий раздел), версия 0.8.0/24.

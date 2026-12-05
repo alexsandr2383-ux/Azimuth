@@ -1,4 +1,4 @@
-# Азимут / Azimuth — документация разработчика (v0.7.0)
+# Азимут / Azimuth — документация разработчика (v0.8.0)
 
 Всё, что нужно для продолжения работы. Пользовательская инструкция — `INSTRUKCIYA.md` (обновляется вместе с кодом).
 
@@ -41,9 +41,9 @@ powershell: Word COM → SaveAs(..., 17)   # xelatex/pandoc-pdf на машин�
 
 ## Стек (обновлено 2026-12-04)
 
-Kotlin **2.3.21**, Compose Multiplatform **1.10.3**, AGP **8.13.2**, Gradle **8.14.3**, MapLibre **13.8.0**,
+Kotlin **2.3.21**, Compose Multiplatform **1.13.0**, AGP **9.5.3**, Gradle **9.9.3**, MapLibre **13.8.0**,
 coroutines 1.10.2, serialization 1.9.0, kotlinx-datetime 0.7.1 (`Instant`/`Clock` — из `kotlin.time`),
-compileSdk/targetSdk **36**, minSdk 26. JDK 21. Более новый Compose (1.12+) требует AGP 9 и SDK 37 —
+compileSdk **37.1** / targetSdk 37, minSdk 26. JDK 21. Более новый Compose (1.12+) требует AGP 9 и SDK 37 —
 отложено; MapLibre 13 работает без изменений в коде.
 
 ## Стиль и статический анализ
