@@ -285,9 +285,9 @@ actual fun PlatformMap(
         }
     }
 
-    LaunchedEffect(styleVersion) {
+    LaunchedEffect(styleVersion, demOpacity, zoneOpacity) {
         val style = map?.style ?: return@LaunchedEffect
-        ensureSources(style)
+        ensureSources(style, demOpacity, zoneOpacity)
     }
 
     LaunchedEffect(routePoints, routeSections, styleVersion) {
@@ -514,7 +514,8 @@ actual fun PlatformMap(
                 addBelowLines(
                     style,
                     org.maplibre.android.style.layers
-                        .RasterLayer("shade-layer-" + tile.name, id),
+                        .RasterLayer("shade-layer-" + tile.name, id)
+                        .withProperties(PropertyFactory.rasterOpacity(demOpacity.coerceIn(0f, 1f))),
                 )
             } else {
                 // ImageSource has no in-place bitmap swap in this version: replace the source.
@@ -527,7 +528,8 @@ actual fun PlatformMap(
                 addBelowLines(
                     style,
                     org.maplibre.android.style.layers
-                        .RasterLayer("shade-layer-" + tile.name, id),
+                        .RasterLayer("shade-layer-" + tile.name, id)
+                        .withProperties(PropertyFactory.rasterOpacity(demOpacity.coerceIn(0f, 1f))),
                 )
             }
         }
@@ -545,7 +547,7 @@ actual fun PlatformMap(
 
     // Steepness overlay (settings.slopeOverlay): same tiles, painted above the hillshade and
     // below the track lines so tracks stay readable.
-    LaunchedEffect(slopeTiles, styleVersion) {
+    LaunchedEffect(slopeTiles, styleVersion, demOpacity) {
         val style = map?.style ?: return@LaunchedEffect
         val wanted = slopeTiles.associateBy { it.name }
         for (tile in wanted.values) {
@@ -577,7 +579,8 @@ actual fun PlatformMap(
             addBelowLines(
                 style,
                 org.maplibre.android.style.layers
-                    .RasterLayer("slope-layer-" + tile.name, id),
+                    .RasterLayer("slope-layer-" + tile.name, id)
+                    .withProperties(PropertyFactory.rasterOpacity(demOpacity.coerceIn(0f, 1f))),
             )
         }
         val stale =
@@ -797,7 +800,11 @@ actual fun PlatformMap(
     }
 }
 
-private fun ensureSources(style: Style) {
+private fun ensureSources(
+    style: Style,
+    demOpacity: Float,
+    zoneOpacity: Float,
+) {
     val gradeColors = GRADE_COLORS.map { gradeHex(it) }
     if (style.getSource("saved-tracks-src") == null) {
         // Registered first so journal tracks stay under the recorded/route lines.
@@ -819,14 +826,14 @@ private fun ensureSources(style: Style) {
         style.addLayer(
             org.maplibre.android.style.layers.FillLayer("protected-fill", "protected-src").withProperties(
                 PropertyFactory.fillColor("#C62828"),
-                PropertyFactory.fillOpacity(0.18f),
+                PropertyFactory.fillOpacity(zoneOpacity.coerceIn(0f, 1f)),
             ),
         )
         style.addLayer(
             org.maplibre.android.style.layers.LineLayer("protected-line", "protected-src").withProperties(
                 PropertyFactory.lineColor("#EF5350"),
                 PropertyFactory.lineWidth(2.5f),
-                PropertyFactory.lineOpacity(0.9f),
+                PropertyFactory.lineOpacity(zoneOpacity.coerceIn(0f, 1f)),
             ),
         )
     }

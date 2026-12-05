@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.CloudDownload
@@ -97,6 +98,17 @@ internal fun MapMenuSheet(
                 .padding(bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            MenuSectionLabel(tr("На карте", "On the map"))
+            MenuGroup {
+                MenuRow(
+                    Icons.Filled.Place,
+                    Color(0xFF0E7490),
+                    tr("Точки POI", "POI points"),
+                    onTogglePois,
+                    subtitle = if (poisShown) tr("показаны", "shown") else tr("скрыты", "hidden"),
+                    checked = poisShown,
+                )
+            }
             MenuSectionLabel(tr("Мои данные", "My data"))
             MenuGroup {
                 // Tracks, routes and waypoints are one screen with a tab strip, so one row is enough.
