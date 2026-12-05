@@ -1080,9 +1080,8 @@ actual fun PlatformMap(
                 // Arrow, not a dot: it shows where the receiver is heading (GPS course, or the
                 // compass on a phone). Rotated by the map bearing so it points on screen.
                 val arrowDeg = ((headingDegrees ?: 0f) - mapBearing) % 360f
-                drawCircle(Color.White, radius = 16.dp.toPx(), center = center)
                 withTransform({ rotate(degrees = arrowDeg, pivot = center) }) {
-                    val s = 15.dp.toPx()
+                    val s = 26.dp.toPx()
                     val arrow =
                         Path().apply {
                             moveTo(center.x, center.y - s)
@@ -1091,8 +1090,13 @@ actual fun PlatformMap(
                             lineTo(center.x - s * 0.62f, center.y + s * 0.58f)
                             close()
                         }
+                    // Solid blue arrow with just a thin white rim: no white disc behind it.
                     drawPath(arrow, Color(0xFF2196F3))
-                    drawPath(arrow, Color(0xFF0D47A1), style = Stroke(width = 1.5.dp.toPx()))
+                    drawPath(
+                        arrow,
+                        Color.White,
+                        style = Stroke(width = 1.5.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round),
+                    )
                 }
                 // Heading in degrees under the arrow: "where is north" without guessing.
                 val headingText = ((headingDegrees ?: 0f).roundToInt() % 360).toString() + "°"
