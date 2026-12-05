@@ -15,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.PhotoCamera
@@ -70,7 +69,6 @@ internal fun PlaceSheet(
     onRenameTrack: (Track) -> Unit,
     onDeleteTrack: (Track) -> Unit,
     onExportTrack: (Track) -> Unit,
-    onNavigateTo: (Waypoint) -> Unit,
     onDeletePoint: (Waypoint) -> Unit,
     onAddPoint: (GeoPoint) -> Unit,
     /** Loads Wikimedia Commons photos of the point and stores them locally. */
@@ -150,8 +148,6 @@ internal fun PlaceSheet(
                     act { Share.sharePoint(shareText, hitPoint?.photos.orEmpty()) },
                 )
                 if (hitPoint != null) {
-                    MenuDivider()
-                    MenuRow(Icons.Filled.Explore, Color(0xFF0F766E), tr("Компас: к этой точке", "Compass: navigate to it"), act { onNavigateTo(hitPoint) })
                     MenuDivider()
                     MenuRow(
                         Icons.Filled.PhotoCamera,

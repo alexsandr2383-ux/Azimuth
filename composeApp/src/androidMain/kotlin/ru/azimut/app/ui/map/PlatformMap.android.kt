@@ -133,6 +133,7 @@ actual fun PlatformMap(
 
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var styleVersion by remember { mutableIntStateOf(0) }
+    var appliedFitKey by remember { mutableIntStateOf(-1) }
     var appliedStyleKey by remember { mutableStateOf(styleKey(mapLayer, mapStyle)) }
     var centered by remember { mutableStateOf(false) }
     // Bumped when the camera settles: the Compose label overlay re-projects on that change.
@@ -369,20 +370,34 @@ actual fun PlatformMap(
 
     // Track opened from the journal: grade-colored when grades are available, else plain orange.
     LaunchedEffect(shownTrackPoints, shownTrackGrades, styleVersion) {
+        val srcReady = map?.style?.getSourceAs<GeoJsonSource>("shown-src") != null
         val source = map?.style?.getSourceAs<GeoJsonSource>("shown-src") ?: return@LaunchedEffect
         val grades = shownTrackGrades
         if (grades != null && grades.size == shownTrackPoints.size - 1 && shownTrackPoints.size >= 2) {
             val collections =
-                withContext(Dispatchers.Default) {
-                    gradeBucketCollections(shownTrackPoints.map { it.lat to it.lon }, grades)
+                runCatching {
+                    withContext(Dispatchers.Default) {
+                        gradeBucketCollections(shownTrackPoints.map { it.lat to it.lon }, grades)
+                    }
                 }
-            source.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
-            collections.forEachIndexed { index, collection ->
-                map
-                    ?.style
-                    ?.getSourceAs<GeoJsonSource>("shown-grade-src-$index")
-                    ?.setGeoJson(collection)
+            val buckets = collections.getOrNull() ?: return@LaunchedEffect
+            buckets.forEachIndexed { index, collection ->
+                val gradeSource = map?.style?.getSourceAs<GeoJsonSource>("shown-grade-src-$index")
+                gradeSource?.setGeoJson(collection)
             }
+            // The plain line is drawn for the whole track and the grade colours go on top of it:
+            // a missing grade bucket or a failed source update must not make the track vanish.
+            val plain =
+                withContext(Dispatchers.Default) {
+                    splitAtGaps(shownTrackPoints, shownTrackGaps).mapNotNull { run ->
+                        val pts =
+                            ru.azimut.app.core.model
+                                .simplifyGeoLine(run)
+                                .map { Point.fromLngLat(it.lon, it.lat) }
+                        if (pts.size >= 2) Feature.fromGeometry(LineString.fromLngLats(pts)) else null
+                    }
+                }
+            source.setGeoJson(FeatureCollection.fromFeatures(plain.toTypedArray()))
         } else {
             // Split at recording gaps: one LineString per continuous run, so a pause is not
             // bridged by a solid line. The hop itself is drawn dashed from shown-gap-src.
@@ -551,10 +566,10 @@ actual fun PlatformMap(
                     org.maplibre.android.style.sources
                         .ImageSource(id, quad, bitmap),
                 )
-                style.addLayerBelow(
+                addBelowLines(
+                    style,
                     org.maplibre.android.style.layers
                         .RasterLayer("shade-layer-" + tile.name, id),
-                    "saved-tracks-line-0",
                 )
             } else {
                 // ImageSource has no in-place bitmap swap in this version: replace the source.
@@ -564,10 +579,10 @@ actual fun PlatformMap(
                     org.maplibre.android.style.sources
                         .ImageSource(id, quad, bitmap),
                 )
-                style.addLayerBelow(
+                addBelowLines(
+                    style,
                     org.maplibre.android.style.layers
                         .RasterLayer("shade-layer-" + tile.name, id),
-                    "saved-tracks-line-0",
                 )
             }
         }
@@ -614,10 +629,10 @@ actual fun PlatformMap(
                 org.maplibre.android.style.sources
                     .ImageSource(id, quad, bitmap),
             )
-            style.addLayerBelow(
+            addBelowLines(
+                style,
                 org.maplibre.android.style.layers
                     .RasterLayer("slope-layer-" + tile.name, id),
-                "saved-tracks-line-0",
             )
         }
         val stale =
@@ -646,11 +661,13 @@ actual fun PlatformMap(
     }
 
     // A track opened from the journal: frame the whole track instead of leaving the camera put.
-    LaunchedEffect(map, fitKey) {
+    LaunchedEffect(fitKey, styleVersion) {
         val box = fitBounds ?: return@LaunchedEffect
-        if (fitKey == 0) return@LaunchedEffect
+        // A camera update issued before the style is ready is silently dropped, so wait for it
+        // (styleVersion) and keep the old key-based guard to fit only once per opened track.
+        if (fitKey == 0 || styleVersion == 0) return@LaunchedEffect
+        appliedFitKey = fitKey
         runCatching {
-            // LatLngBounds.from takes north, east, south, west — not the SW/NE order of [box].
             map?.easeCamera(
                 CameraUpdateFactory.newLatLngBounds(
                     org.maplibre.android.geometry.LatLngBounds.from(
@@ -1531,6 +1548,20 @@ private fun offlineStyleUrl(
 
 /** Satellite imagery selected in the layers sheet; Esri imagery is the fallback. */
 private fun satelliteStyle(layer: String): MapStyle = MapStyles.satelliteByLayer(layer) ?: MapStyles.satelliteStyles.first()
+
+/**
+ * Raster shading must sit below every line layer, not just below the saved-tracks one: the
+ * slope overlay used to land above the journal track and hid it completely.
+ */
+private fun addBelowLines(
+    style: org.maplibre.android.maps.Style,
+    layer: org.maplibre.android.style.layers.Layer,
+) {
+    val anchor =
+        listOf("protected-line", "route-line", "track-line", "shown-line")
+            .firstOrNull { style.getLayer(it) != null }
+    if (anchor != null) style.addLayerBelow(layer, anchor) else style.addLayer(layer)
+}
 
 private fun styleKey(
     mapLayer: String,

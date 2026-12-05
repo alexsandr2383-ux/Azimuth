@@ -1314,7 +1314,6 @@ fun MapScreen(
                         saveGpx(gpxFileName(hit.name), content)
                     }
                 },
-                onNavigateTo = { navTarget.value = it },
                 onDeletePoint = { onDeletePoint(it) },
                 onAddPoint = { picked = it },
                 onFetchPhotos = onFetchPointPhotos,
