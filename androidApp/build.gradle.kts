@@ -87,6 +87,13 @@ android {
         }
     }
 
+    testOptions {
+        unitTests {
+            // Robolectric needs the merged resources/manifest of this module.
+            isIncludeAndroidResources = true
+        }
+    }
+
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
@@ -103,9 +110,14 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.maplibre.android.sdk)
+    // Robolectric covers the Android-only paths: widget guard, foreground service.
+    testImplementation(kotlin("test"))
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("androidx.test:core:1.7.0")
 }
 detekt {
     config.setFrom(rootProject.file("config/detekt.yml"))
-    source.setFrom("src/main/kotlin")
+    source.setFrom("src/main/kotlin", "src/test/kotlin")
     parallel = true
 }

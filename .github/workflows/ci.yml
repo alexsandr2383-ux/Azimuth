@@ -34,6 +34,8 @@ jobs:
           for f in composeApp/build/test-results/desktopTest/TEST-*.xml; do
             grep -oE '<failure message="[^"]*"' "$f" | head -3 >> "$GITHUB_STEP_SUMMARY" || true
           done
+      - name: Android unit tests
+        run: ./gradlew :androidApp:testDebugUnitTest --console=plain
       - name: Android debug build
         run: ./gradlew :androidApp:assembleDebug --console=plain
       - name: Android lint

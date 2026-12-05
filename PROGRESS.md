@@ -562,3 +562,13 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
   `org.jetbrains.compose.material:material-icons-extended:1.7.3`.
 - Тестов фактически **191** (прежняя цифра 193 включала устаревшие Android-результаты в
   `build/test-results`); ktlint/detekt зелёные, debug на телефоне.
+
+### Android-тесты на Robolectric (2026-12-05)
+
+- В `:androidApp` подключены Robolectric 4.18.1 и androidx.test:core; тесты — `androidApp/src/test`.
+- `RecordingWidgetProviderTest`: при FINE виджет открывает приложение с `EXTRA_START_RECORDING`, при
+  COARSE-only — открывает без него (запись не стартует «вхолостую»).
+- `TrackingServiceTest`: без FINE служба **не** публикует foreground-уведомление, с FINE — публикует
+  и остаётся живой. Это те два места, где раньше ломалось тихо.
+- CI снова запускает Android-юнит-тесты (`:androidApp:testDebugUnitTest`), detekt сканирует и тесты.
+- Итог: **191 desktop + 4 Android = 195 тестов**, 0 падений; ktlint/detekt зелёные.
