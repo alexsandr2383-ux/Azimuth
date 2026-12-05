@@ -78,7 +78,12 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Image
 import ru.azimut.app.core.map.MapStyles
 import ru.azimut.app.core.map.MbTiles
+import ru.azimut.app.core.dem.DemImport
+import ru.azimut.app.core.dem.DemSources
 import ru.azimut.app.core.model.GeoPoint
+import ru.azimut.app.core.poi.PoiCache
+import ru.azimut.app.core.protected.OverpassZones
+import ru.azimut.app.core.storage.SettingsStore
 import ru.azimut.app.core.model.TrackPoint
 import ru.azimut.app.core.model.Waypoint
 import ru.azimut.app.core.routing.RouteSection
@@ -266,14 +271,31 @@ actual fun PlatformMap(
             "Внимание: архив неполный — не скачано тайлов: ",
             "Warning: the archive is incomplete — tiles not downloaded: ",
         )
+    // Labels for the terrain/OSM stages run inside a coroutine, where tr() is not available.
+    val osmStageLabel = tr("Точки и зоны OSM…", "OSM points and zones…")
+    val osmPoisPrefix = tr("Точки OSM: ", "OSM POIs: ")
+    val osmPoisEmpty = tr("Точки OSM: в районе нет названных", "OSM POIs: none named here")
+    val osmPoisFailed = tr("Точки OSM: сервис недоступен", "OSM POIs: service unavailable")
+    val osmZonesPrefix = tr("Зоны OSM: ", "OSM zones: ")
+    val osmZonesEmpty = tr("Зоны OSM: в районе нет", "OSM zones: none here")
+    val osmZonesFailed = tr("Зоны OSM: сервис недоступен", "OSM zones: service unavailable")
+    val demStagePrefix = tr("Рельеф: ", "Terrain: ")
+    val demTilesWord = tr(" тайл(ов)", " tile(s)")
+    val demOfflineLabel = tr("Рельеф: нет сети", "Terrain: offline")
+    val demFailedLabel = tr("Рельеф: не удалось", "Terrain: failed")
+    val demFailedPrefix = tr("Рельеф не скачан: ", "Terrain failed: ")
+    val demPresentLabel = tr("Рельеф: тайлы уже есть", "Terrain: already present")
 
     fun startAreaDownload(
         jobs: List<Pair<String, TileKey>>,
         segments: List<String> = emptyList(),
         exportAfter: Boolean = false,
         exportPrefix: String? = null,
+        dem: Boolean = false,
+        osm: Boolean = false,
+        shape: DownloadShape? = null,
     ) {
-        if (jobs.isEmpty() && segments.isEmpty()) return
+        if (jobs.isEmpty() && segments.isEmpty() && !dem && !osm) return
         downloadCancelled = false
         downloadState = AreaDownloadState(jobs.size, 0, 0, 0, 0, true)
         scope.launch {
@@ -350,6 +372,70 @@ actual fun PlatformMap(
                     }.joinToString("\n")
             } else if (!exportAfter && downloaded > 0) {
                 exportOffer = jobs
+            }
+            // Terrain and OSM layers belong to "offline for this area", not to a separate chore.
+            val notes = mutableListOf<String>()
+            val region = shape
+            if (region != null && !downloadCancelled && (dem || osm)) {
+                val latMin = region.outline.minOf { it.lat }
+                val latMax = region.outline.maxOf { it.lat }
+                val lonMin = region.outline.minOf { it.lon }
+                val lonMax = region.outline.maxOf { it.lon }
+                if (osm) {
+                    segmentStatus = osmStageLabel
+                    val centerLat = (latMin + latMax) / 2
+                    val centerLon = (lonMin + lonMax) / 2
+                    val span = maxOf((latMax - latMin) / 2, (lonMax - lonMin) / 2).coerceIn(0.02, 1.0)
+                    val zones = withContext(Dispatchers.IO) { OverpassZones.fetchAround(centerLat, centerLon, span) }
+                    val pois = withContext(Dispatchers.IO) { PoiCache.fetchRegion(latMin, lonMin, latMax, lonMax) }
+                    notes +=
+                        when (pois.outcome) {
+                            PoiCache.Outcome.OK -> osmPoisPrefix + pois.count
+                            PoiCache.Outcome.EMPTY -> osmPoisEmpty
+                            else -> osmPoisFailed
+                        }
+                    notes +=
+                        when (zones.outcome) {
+                            OverpassZones.Outcome.OK -> osmZonesPrefix + zones.zones
+                            OverpassZones.Outcome.EMPTY -> osmZonesEmpty
+                            else -> osmZonesFailed
+                        }
+                }
+                if (dem) {
+                    val settings = withContext(Dispatchers.IO) { SettingsStore().load() }
+                    val source = DemSources.byId(settings.demSource) ?: DemSources.builtIn.first()
+                    val plans =
+                        DemImport.tilesForPoints(
+                            listOf(latMin to lonMin, latMax to lonMax),
+                            source,
+                            settings.demUrlTemplate,
+                        )
+                    segmentStatus = demStagePrefix + "${plans.size}" + demTilesWord
+                    val result =
+                        withContext(Dispatchers.IO) {
+                            DemImport.downloadTiles(
+                                plans,
+                                onProgress = { done, total ->
+                                    scope.launch { segmentStatus = demStagePrefix + "$done/$total" }
+                                },
+                                isCancelled = { downloadCancelled },
+                            )
+                        }
+                    notes +=
+                        when {
+                            result.imported > 0 -> demStagePrefix + "${result.imported}" + demTilesWord
+                            result.offline -> demOfflineLabel
+                            plans.isEmpty() -> demPresentLabel
+                            else -> demFailedLabel
+                        }
+                    if (result.failed.isNotEmpty()) {
+                        notes += demFailedPrefix + result.failed.joinToString(", ")
+                    }
+                }
+                segmentStatus = null
+                if (notes.isNotEmpty()) {
+                    exportMessage = (listOfNotNull(exportMessage) + notes).joinToString("\n")
+                }
             }
         }
     }
@@ -1441,7 +1527,14 @@ actual fun PlatformMap(
             onStart = { plan, options, _ ->
                 selectedArea = null
                 downloadArea = area
-                startAreaDownload(plan.jobs, plan.segments, exportAfter = options.exportMbtiles)
+                startAreaDownload(
+                    plan.jobs,
+                    plan.segments,
+                    exportAfter = options.exportMbtiles,
+                    dem = options.dem,
+                    osm = options.osm,
+                    shape = DownloadShape.Polygon(area),
+                )
             },
         )
     }
@@ -1469,6 +1562,9 @@ actual fun PlatformMap(
                         plan.segments,
                         exportAfter = options.exportMbtiles,
                         exportPrefix = "route-" + name.replace(Regex("[\\\\/:*?\"<>|\\s]+"), "_"),
+                        dem = options.dem,
+                        osm = options.osm,
+                        shape = DownloadShape.Corridor(line, 1000.0, name),
                     )
                 },
             )

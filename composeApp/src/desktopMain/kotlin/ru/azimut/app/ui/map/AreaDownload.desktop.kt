@@ -87,6 +87,10 @@ internal data class AreaOptions(
     val satelliteMaxZoom: Int,
     val segments: Boolean,
     val exportMbtiles: Boolean,
+    /** Terrain tiles (DEM) for the same area: heights, hillshade, slope colours offline. */
+    val dem: Boolean = true,
+    /** OSM-derived layers: POI names and protected-area zones. */
+    val osm: Boolean = true,
 )
 
 internal data class AreaPlan(
@@ -353,7 +357,9 @@ internal fun AreaDownloadDialog(
     var satMax by remember { mutableStateOf(if (corridor) 18 else 17) }
     var segments by remember { mutableStateOf(true) }
     var export by remember { mutableStateOf(true) }
-    val options = AreaOptions(map && mapAllowed, mapMax, satellite, satMax, segments, export)
+    var dem by remember { mutableStateOf(true) }
+    var osm by remember { mutableStateOf(true) }
+    val options = AreaOptions(map && mapAllowed, mapMax, satellite, satMax, segments, export, dem, osm)
     val plan by produceState<AreaPlan?>(null, options, shape) {
         value = null
         value = withContext(Dispatchers.Default) { planArea(shape, options, baseStyle.cacheLayer) }
@@ -428,6 +434,28 @@ internal fun AreaDownloadDialog(
                             name + if (segmentFile(name).isFile) presentMark else ""
                         } + tr(" · обычно 10–200 МБ каждый", " · usually 10–200 MB each"),
                         style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                CheckRow(dem, true, tr("Рельеф (DEM) — высоты, уклоны, тени", "Terrain (DEM) — heights, slopes, shading")) { dem = it }
+                if (dem) {
+                    Text(
+                        tr(
+                            "≈ 30 МБ на тайл 1°×1°, качается с зеркал Copernicus.",
+                            "≈ 30 MB per 1°×1° tile, fetched from Copernicus mirrors.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                CheckRow(osm, true, tr("Точки и зоны из OSM (Overpass)", "POIs and zones from OSM (Overpass)")) { osm = it }
+                if (osm) {
+                    Text(
+                        tr(
+                            "Названия точек и границы заповедников для офлайна; зависит от доступности Overpass.",
+                            "POI names and reserve boundaries for offline use; depends on Overpass availability.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 CheckRow(export, true, tr("Сохранить .mbtiles для телефона", "Save .mbtiles for the phone")) { export = it }

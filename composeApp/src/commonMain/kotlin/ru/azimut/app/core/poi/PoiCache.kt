@@ -22,12 +22,12 @@ import ru.azimut.app.core.platform.PlatformHttp
 object PoiCache {
     private const val DIR = "poi"
 
-    /** Mirrors tried in order; public Overpass instances go down often. */
+    /** Mirrors tried in order; the mail.ru one answers most reliably from Russia, the rest go down often. */
     private val ENDPOINTS =
         listOf(
+            "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
             "https://overpass-api.de/api/interpreter",
             "https://overpass.kumi.systems/api/interpreter",
-            "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
             "https://overpass.private.coffee/api/interpreter",
             "https://overpass.osm.ch/api/interpreter",
         )
@@ -147,6 +147,8 @@ object PoiCache {
         // Public Overpass instances are frequently overloaded: try the mirrors in turn,
         // twice around, before telling the user the service is unavailable.
         var sawNetwork = false
+        var sawEmpty = false
+        var sawBroken = false
         var lastBusy = false
         for (attempt in 0 until 2) {
             if (attempt > 0) {
@@ -170,13 +172,22 @@ object PoiCache {
                     }
                     resp.status !in 200..299 -> continue
                 }
+                val text = resp.body.toString(Charsets.UTF_8)
+                // Mirrors sometimes answer 200 with an HTML error page: never count that as "no POIs".
+                if (!text.trimStart().startsWith("{")) {
+                    sawBroken = true
+                    continue
+                }
                 val entries =
                     runCatching {
-                        parseOverpass(resp.body.toString(Charsets.UTF_8))
+                        parseOverpass(text)
                     }.getOrDefault(emptyList())
-                // A valid empty answer means the area has no POIs — retrying mirrors
-                // would just keep the user waiting for nothing.
-                if (entries.isEmpty()) return Result(Outcome.EMPTY, 0)
+                // One mirror answering "nothing here" proves little: several serve a reduced
+                // or rate-limited dataset. Keep asking the rest before reporting EMPTY.
+                if (entries.isEmpty()) {
+                    sawEmpty = true
+                    continue
+                }
                 val region = Region(lMin, gMin, lMax, gMax, System.currentTimeMillis(), entries)
                 PlatformFiles.ensureDirs()
                 PlatformFiles.writeText(
@@ -190,6 +201,7 @@ object PoiCache {
         return when {
             !sawNetwork -> Result(Outcome.NO_NET, 0)
             lastBusy -> Result(Outcome.SERVER_BUSY, 0)
+            sawEmpty && !sawBroken -> Result(Outcome.EMPTY, 0)
             else -> Result(Outcome.FAILED, 0)
         }
     }
