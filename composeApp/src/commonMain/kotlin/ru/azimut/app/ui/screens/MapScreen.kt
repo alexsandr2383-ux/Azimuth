@@ -104,6 +104,9 @@ fun MapScreen(
     onAddPoint: (Waypoint) -> Unit,
     onDeletePoint: (Waypoint) -> Unit = {},
     onOpenJournal: () -> Unit,
+    onOpenPlanner: () -> Unit = {},
+    /** Route planner asked for a point: every map tap goes there instead of opening the place card. */
+    onExternalPick: ((GeoPoint) -> Unit)? = null,
     /** Show/hide every saved track at once from the map menu. */
     onShowAllTracks: () -> Unit = {},
     onHideAllTracks: () -> Unit = {},
@@ -1187,8 +1190,11 @@ fun MapScreen(
             onDownloadCorridorDone = { corridorRequest = null },
             onWaypointTap = { wp -> selectedWaypoint = wp },
             onTap = { point ->
+                val external = onExternalPick
                 val target = pickTarget
-                if (target == null) {
+                if (external != null) {
+                    external(point)
+                } else if (target == null) {
                     selectedWaypoint = null
                     // A plain tap opens the place card instead of instantly creating a
                     // point: with thousands of imported points a tap next to a marker
@@ -1463,6 +1469,7 @@ fun MapScreen(
                 onRecenter = { recenter++ },
                 onShowMenuChange = { showMenu = it },
                 onOpenJournal = onOpenJournal,
+                onOpenPlanner = onOpenPlanner,
                 onOpenSettings = onOpenSettings,
                 onOpenHelp = onOpenHelp,
                 onOpenTools = onOpenTools,

@@ -73,6 +73,7 @@ internal fun BoxScope.MapControlStack(
     onRecenter: () -> Unit,
     onShowMenuChange: (Boolean) -> Unit,
     onOpenJournal: () -> Unit,
+    onOpenPlanner: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenHelp: () -> Unit,
     onOpenTools: (() -> Unit)?,
@@ -197,6 +198,10 @@ internal fun BoxScope.MapControlStack(
                 onJournal = {
                     onShowMenuChange(false)
                     onOpenJournal()
+                },
+                onPlanRoute = {
+                    onShowMenuChange(false)
+                    onOpenPlanner()
                 },
                 onSettings = {
                     onShowMenuChange(false)

@@ -1,14 +1,18 @@
 package ru.azimut.app.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddLocationAlt
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Explore
@@ -20,13 +24,18 @@ import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ru.azimut.app.core.model.GeoPoint
@@ -94,17 +103,32 @@ internal fun PlaceSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            MenuGroup {
-                MenuRow(Icons.Filled.Route, Color(0xFF0F766E), tr("Маршрут сюда", "Build route here"), act { onRouteHere(point) })
-                MenuDivider()
-                MenuRow(Icons.Filled.Flag, Color(0xFF65A30D), tr("Откуда — эта точка", "Route from here"), act { onRouteFrom(point) })
-                MenuDivider()
-                MenuRow(Icons.Filled.Navigation, Color(0xFFD97706), tr("Куда — эта точка", "Route to here"), act { onRouteTo(point) })
-                MenuDivider()
-                MenuRow(Icons.Filled.Place, Color(0xFF7C5C3B), tr("Через эту точку", "Via this point"), act { onVia(point) })
+            // Route actions as a 2×2 tile grid: the same four choices, half the height.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RouteTile(Icons.Filled.Route, Color(0xFF0F766E), tr("Сюда", "To here"), Modifier.weight(1f)) {
+                        onRouteHere(point)
+                        onDismiss()
+                    }
+                    RouteTile(Icons.Filled.Flag, Color(0xFF65A30D), tr("Отсюда", "From here"), Modifier.weight(1f)) {
+                        onRouteFrom(point)
+                        onDismiss()
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RouteTile(Icons.Filled.Navigation, Color(0xFFD97706), tr("Куда", "Destination"), Modifier.weight(1f)) {
+                        onRouteTo(point)
+                        onDismiss()
+                    }
+                    RouteTile(Icons.Filled.Place, Color(0xFF7C5C3B), tr("Через", "Via"), Modifier.weight(1f)) {
+                        onVia(point)
+                        onDismiss()
+                    }
+                }
                 if (hasRoute) {
-                    MenuDivider()
-                    MenuRow(Icons.Filled.Clear, Color(0xFF8E8E93), tr("Очистить маршрут", "Clear route"), act { onClearRoute() })
+                    TextButton(onClick = act { onClearRoute() }) {
+                        Text(tr("Очистить маршрут", "Clear route"), style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
             MenuGroup {
@@ -112,12 +136,7 @@ internal fun PlaceSheet(
                 if (hitPoint != null) {
                     val shareText = waypointShareText(hitPoint, tr("Точка", "Point"))
                     MenuDivider()
-                    MenuRow(
-                        Icons.Filled.Share,
-                        Color(0xFF3B82F6),
-                        tr("Поделиться", "Share"),
-                        act { Share.shareText(shareText) },
-                    )
+                    MenuRow(Icons.Filled.Share, Color(0xFF3B82F6), tr("Поделиться", "Share"), act { Share.shareText(shareText) })
                     MenuDivider()
                     MenuRow(Icons.Filled.Explore, Color(0xFF0F766E), tr("Компас: к этой точке", "Compass: navigate to it"), act { onNavigateTo(hitPoint) })
                     MenuDivider()
@@ -141,6 +160,32 @@ internal fun PlaceSheet(
                     MenuRow(Icons.Filled.Delete, Color(0xFFFF3B30), tr("Удалить трек", "Delete track"), act { onDeleteTrack(hitTrack) })
                 }
             }
+        }
+    }
+}
+
+/** Compact route tile: coloured icon and label in one line, used by the 2×2 route grid. */
+@Composable
+private fun RouteTile(
+    icon: ImageVector,
+    color: Color,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = modifier.clickable { onClick() },
+        shape = RoundedCornerShape(14.dp),
+        color = color.copy(alpha = 0.12f),
+        contentColor = color,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         }
     }
 }

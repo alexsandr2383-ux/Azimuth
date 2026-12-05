@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.AltRoute
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
@@ -58,6 +59,7 @@ import ru.azimut.app.ui.tr
 internal fun MapMenuSheet(
     onDismiss: () -> Unit,
     onJournal: () -> Unit,
+    onPlanRoute: () -> Unit,
     onSettings: () -> Unit,
     onHelp: () -> Unit,
     onDownloadPoi: () -> Unit,
@@ -155,6 +157,14 @@ internal fun MapMenuSheet(
             }
             MenuSectionLabel(tr("Навигация", "Navigation"))
             MenuGroup {
+                MenuRow(
+                    Icons.AutoMirrored.Filled.AltRoute,
+                    Color(0xFF2563EB),
+                    tr("Планирование маршрута", "Route planning"),
+                    onPlanRoute,
+                    subtitle = tr("старт, финиш, через точки", "start, finish, via points"),
+                )
+                MenuDivider()
                 MenuRow(
                     Icons.Filled.Home,
                     Color(0xFF2E7D32),
