@@ -15,11 +15,12 @@ object ZoneStyle {
         return raw.coerceIn(0f, 1f)
     }
 
-    /** 0 at the minimum, up to [MAX_FILL] at 100%. */
+    /** Exactly 0 at the minimum, up to [MAX_FILL] (a light tint) at 100%. */
     fun fillAlpha(value: Float): Float = norm(value) * MAX_FILL
 
-    /** Always visible: 0.6 at the minimum, 1.0 at 100%. */
-    fun lineAlpha(value: Float): Float = 0.6f + 0.4f * norm(value)
+    /** Always visible: 0.5 at the minimum, 0.85 at 100% — enough for a border, no solid look. */
+    fun lineAlpha(value: Float): Float = 0.5f + 0.35f * norm(value)
 
-    private const val MAX_FILL = 0.55f
+    /** 0.11 ≈ 20% of the 0.55 that used to be the maximum: a hint of tint, never a cover. */
+    private const val MAX_FILL = 0.11f
 }
