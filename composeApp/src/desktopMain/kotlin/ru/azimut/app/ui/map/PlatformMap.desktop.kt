@@ -156,6 +156,7 @@ actual fun PlatformMap(
     backgroundTracks: List<List<List<GeoPoint>>>,
     backgroundTrackColors: List<String>,
     demOpacity: Float,
+    zoneOpacity: Float,
     protectedAreas: List<ru.azimut.app.core.protected.ProtectedPolygon>,
     trackGrades: List<Float>?,
     sunsetAzimuthDeg: Double?,
@@ -947,8 +948,8 @@ actual fun PlatformMap(
 
             // Protected areas (OOPT): translucent red fill + outline, under route lines.
             if (protectedAreas.isNotEmpty()) {
-                val zoneFill = Color(0xFFC62828).copy(alpha = 0.16f)
-                val zoneStroke = Color(0xFFEF5350).copy(alpha = 0.9f)
+                val zoneFill = Color(0xFFC62828).copy(alpha = (zoneOpacity.coerceIn(0f, 1f) * 0.5f))
+                val zoneStroke = Color(0xFFEF5350).copy(alpha = (zoneOpacity * 2f).coerceIn(0.15f, 1f))
                 for (polygon in protectedAreas) {
                     if (polygon.rings.isEmpty()) continue
                     for (ring in polygon.rings) {

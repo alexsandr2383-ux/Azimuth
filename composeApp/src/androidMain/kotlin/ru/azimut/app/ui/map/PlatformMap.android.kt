@@ -101,6 +101,7 @@ actual fun PlatformMap(
     backgroundTracks: List<List<List<GeoPoint>>>,
     backgroundTrackColors: List<String>,
     demOpacity: Float,
+    zoneOpacity: Float,
     protectedAreas: List<ru.azimut.app.core.protected.ProtectedPolygon>,
     trackGrades: List<Float>?,
     sunsetAzimuthDeg: Double?,
@@ -427,6 +428,15 @@ actual fun PlatformMap(
                 layer.setProperties(PropertyFactory.rasterOpacity(alpha))
             }
         }
+    }
+
+    // Protected-area transparency from the district-data dialog.
+    LaunchedEffect(zoneOpacity, styleVersion) {
+        val style = map?.style ?: return@LaunchedEffect
+        val alpha = zoneOpacity.coerceIn(0f, 1f)
+        (style.getLayer("protected-fill") as? org.maplibre.android.style.layers.FillLayer)?.setProperties(PropertyFactory.fillOpacity(alpha))
+        (style.getLayer("protected-line") as? LineLayer)
+            ?.setProperties(PropertyFactory.lineOpacity((alpha * 2f).coerceIn(0.15f, 1f)))
     }
 
     // Protected areas (OOPT): translucent fill + solid outline under the route lines.

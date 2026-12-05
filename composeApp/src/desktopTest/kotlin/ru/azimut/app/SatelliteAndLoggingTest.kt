@@ -27,6 +27,8 @@ class SatelliteAndLoggingTest {
 
     @Test
     fun `desktop log lines land in NavData logs`() {
+        // The Gradle test task redirects logs to build/test-logs; this test checks the default.
+        System.clearProperty("azimut.logDir")
         withTempHome {
             AppLog.warn("TEST", "plain warning")
             AppLog.error("TEST", "with throwable", IllegalStateException("boom"))

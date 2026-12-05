@@ -1167,6 +1167,7 @@ fun MapScreen(
             // Split each saved track at its recording gaps so a pause is not drawn as one line.
             backgroundTracks = backgroundDraws.map { it.second },
             demOpacity = settings.demOpacity,
+            zoneOpacity = settings.zoneOpacity,
             backgroundTrackColors =
                 backgroundDraws.mapIndexed { index, draw ->
                     settings.trackColors[draw.first]
@@ -1849,10 +1850,12 @@ fun MapScreen(
                         Text(tr("POI этой области (OpenStreetMap)", "POI of this area (OpenStreetMap)"))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr("Уклоны рельефа", "Terrain steepness"), modifier = Modifier.weight(1f))
+                        Text(tr("Рельеф (тени и уклоны)", "Terrain (hillshade and slopes)"), modifier = Modifier.weight(1f))
                         Switch(
-                            checked = settings.slopeOverlay,
-                            onCheckedChange = { onSettingsChange(settings.copy(slopeOverlay = it)) },
+                            checked = settings.hillshade || settings.slopeOverlay,
+                            onCheckedChange = { on ->
+                                onSettingsChange(settings.copy(hillshade = on, slopeOverlay = on))
+                            },
                         )
                     }
                     Text(
@@ -1862,7 +1865,27 @@ fun MapScreen(
                     )
                     Slider(
                         value = settings.demOpacity,
-                        onValueChange = { onSettingsChange(settings.copy(demOpacity = it)) },
+                        // Moving the slider implies "show me the relief" — otherwise it looks broken.
+                        onValueChange = {
+                            onSettingsChange(settings.copy(demOpacity = it, hillshade = true, slopeOverlay = true))
+                        },
+                        valueRange = 0.1f..1f,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr("Особые зоны (ООПТ)", "Special zones (protected)"), modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = settings.showProtected,
+                            onCheckedChange = { onSettingsChange(settings.copy(showProtected = it)) },
+                        )
+                    }
+                    Text(
+                        tr("Видимость зон: ", "Zone visibility: ") +
+                            "${(settings.zoneOpacity * 100).roundToInt()}%",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Slider(
+                        value = settings.zoneOpacity,
+                        onValueChange = { onSettingsChange(settings.copy(zoneOpacity = it, showProtected = true)) },
                         valueRange = 0.1f..1f,
                     )
                 }
