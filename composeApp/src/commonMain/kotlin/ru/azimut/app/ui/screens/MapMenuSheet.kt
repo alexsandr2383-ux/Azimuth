@@ -57,9 +57,7 @@ import ru.azimut.app.ui.tr
 @Composable
 internal fun MapMenuSheet(
     onDismiss: () -> Unit,
-    onPoints: () -> Unit,
     onJournal: () -> Unit,
-    onRoutes: () -> Unit,
     onSettings: () -> Unit,
     onHelp: () -> Unit,
     onDownloadPoi: () -> Unit,
@@ -140,34 +138,19 @@ internal fun MapMenuSheet(
             }
             MenuSectionLabel(tr("Мои данные", "My data"))
             MenuGroup {
+                // Tracks, routes and waypoints are one screen with a tab strip, so one row is enough.
                 MenuRow(
                     Icons.Filled.Timeline,
                     Color(0xFFEA580C),
-                    tr("Треки", "Tracks"),
+                    tr("Журнал", "Journal"),
                     onJournal,
                     subtitle =
                         if (recording) {
                             tr("идёт запись · $pointCount точ.", "recording · $pointCount pts")
                         } else {
-                            tr("журнал и анализ", "journal and analysis")
+                            tr("треки · маршруты · точки", "tracks · routes · waypoints")
                         },
                     badge = if (recording) "REC" else null,
-                )
-                MenuDivider()
-                MenuRow(
-                    Icons.Filled.Place,
-                    Color(0xFF65A30D),
-                    tr("Точки", "Waypoints"),
-                    onPoints,
-                    subtitle = tr("свои точки, фото, голос", "own points, photos, voice"),
-                )
-                MenuDivider()
-                MenuRow(
-                    Icons.Filled.Route,
-                    Color(0xFF2563EB),
-                    tr("Маршруты", "Routes"),
-                    onRoutes,
-                    subtitle = tr("сохранённые планы", "saved plans"),
                 )
             }
             MenuSectionLabel(tr("Навигация", "Navigation"))

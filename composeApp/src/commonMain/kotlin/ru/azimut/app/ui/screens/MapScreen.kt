@@ -106,7 +106,6 @@ fun MapScreen(
     points: List<Waypoint>,
     onAddPoint: (Waypoint) -> Unit,
     onDeletePoint: (Waypoint) -> Unit = {},
-    onOpenPoints: () -> Unit,
     onOpenJournal: () -> Unit,
     /** Show/hide every saved track at once from the map menu. */
     onShowAllTracks: () -> Unit = {},
@@ -116,7 +115,6 @@ fun MapScreen(
     onOpenAbout: () -> Unit,
     /** Desktop-only «Инструменты» entry; null keeps the row out of the menu (Android). */
     onOpenTools: (() -> Unit)? = null,
-    onOpenRoutes: () -> Unit = {},
     /** Bumped by the app when NavData content changes; reloads DEM cache and OOPT layer. */
     dataVersion: Int = 0,
     /** Saved track/plan shown on the map (from the journal or a built route). */
@@ -1477,9 +1475,7 @@ fun MapScreen(
                 onOrientationReset = { orientationReset++ },
                 onRecenter = { recenter++ },
                 onShowMenuChange = { showMenu = it },
-                onOpenPoints = onOpenPoints,
                 onOpenJournal = onOpenJournal,
-                onOpenRoutes = onOpenRoutes,
                 onOpenSettings = onOpenSettings,
                 onOpenHelp = onOpenHelp,
                 onOpenTools = onOpenTools,

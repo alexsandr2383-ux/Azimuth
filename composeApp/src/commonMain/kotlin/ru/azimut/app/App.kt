@@ -745,7 +745,6 @@ fun App() {
                                         points = points,
                                         onAddPoint = addPoint,
                                         onDeletePoint = deletePoint,
-                                        onOpenPoints = { navigate(Screen.Points) },
                                         onOpenJournal = { navigate(Screen.Journal) },
                                         onShowAllTracks = {
                                             scope.launch {
@@ -766,7 +765,6 @@ fun App() {
                                             following = false
                                             showTracks(emptyList())
                                         },
-                                        onOpenRoutes = { navigate(Screen.Routes) },
                                         trackSummaries = summaries,
                                         onShowSaved = { summary, follow ->
                                             scope.launch {
