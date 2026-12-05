@@ -211,6 +211,11 @@ internal fun BoxScope.MapControlStack(
                     onShowMenuChange(false)
                     onOpenHelp()
                 },
+                menuOffsetX = settings.menuOffsetX,
+                menuOffsetY = settings.menuOffsetY,
+                onMenuOffsetChange = { x, y ->
+                    onSettingsChange(settings.copy(menuOffsetX = x, menuOffsetY = y))
+                },
                 onTools =
                     onOpenTools?.let { open ->
                         (

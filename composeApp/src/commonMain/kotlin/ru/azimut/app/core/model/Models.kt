@@ -234,6 +234,9 @@ data class AppSettings(
     val demOpacity: Float = 0.55f,
     /** Opacity of the protected-areas (OOPT) layer, 0..1. */
     val zoneOpacity: Float = 0.4f,
+    /** Desktop: where the user dragged the map menu, in pixels from its default place. */
+    val menuOffsetX: Float = 0f,
+    val menuOffsetY: Float = 0f,
     /** Warn when approaching a saved waypoint (off by default: it beeps). */
     val proximityAlerts: Boolean = false,
     /** Map menu shows every item; compact shows only the frequent ones. */

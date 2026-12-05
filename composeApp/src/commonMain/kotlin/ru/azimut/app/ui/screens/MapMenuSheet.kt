@@ -35,7 +35,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.offset
+import ru.azimut.app.core.platform.PlatformInfo
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,6 +92,10 @@ internal fun MapMenuSheet(
     onFetchAreaData: (() -> Unit)? = null,
     /** Desktop-only «Инструменты»; null hides the row, so Android keeps the old menu. */
     onTools: (() -> Unit)? = null,
+    /** Desktop: the sheet can be dragged away from the bottom edge; position is persisted. */
+    menuOffsetX: Float = 0f,
+    menuOffsetY: Float = 0f,
+    onMenuOffsetChange: (Float, Float) -> Unit = { _, _ -> },
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -90,14 +105,56 @@ internal fun MapMenuSheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
+        var dragX by remember { mutableStateOf(0f) }
+        var dragY by remember { mutableStateOf(0f) }
         Column(
             Modifier
+                .offset { IntOffset((menuOffsetX + dragX).roundToInt(), (menuOffsetY + dragY).roundToInt()) }
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp)
                 .padding(bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            if (PlatformInfo.isDesktop) {
+                // Drag handle: the phone-style bottom sheet is anchored to the bottom edge,
+                // which on a desktop often covers the very thing the menu is for.
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(26.dp)
+                        .pointerInput(menuOffsetX, menuOffsetY) {
+                            detectDragGestures(
+                                onDragEnd = {
+                                    onMenuOffsetChange(
+                                        (menuOffsetX + dragX).coerceIn(-900f, 900f),
+                                        (menuOffsetY + dragY).coerceIn(-900f, 400f),
+                                    )
+                                    dragX = 0f
+                                    dragY = 0f
+                                },
+                            ) { change, delta ->
+                                change.consume()
+                                dragX += delta.x
+                                dragY += delta.y
+                            }
+                        }.pointerInput(menuOffsetX, menuOffsetY) {
+                            // Double click snaps the menu back to its default place.
+                            detectTapGestures(onDoubleTap = {
+                                onMenuOffsetChange(0f, 0f)
+                                dragX = 0f
+                                dragY = 0f
+                            })
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        tr("⠿ перетащите · двойной клик — сброс", "⠿ drag · double click to reset"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             MenuSectionLabel(tr("На карте", "On the map"))
             MenuGroup {
                 MenuRow(
