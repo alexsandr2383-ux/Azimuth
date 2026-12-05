@@ -79,6 +79,26 @@ object MapStyles {
         return null
     }
 
+    /**
+     * Transparent overlays drawn on top of any base map. Both are openly licensed and need no
+     * key; bulk download stays off (their fair-use policies, unlike Esri/Sentinel imagery).
+     */
+    val overlayStyles: List<MapStyle> =
+        listOf(
+            MapStyle(
+                id = "seamarks",
+                titleRu = "Морские знаки (OpenSeaMap)",
+                titleEn = "Sea marks (OpenSeaMap)",
+                tileUrl = "https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png",
+                cacheLayer = "seamarks",
+                maxZoom = 18,
+                androidMaxZoom = 18,
+                attribution = "© OpenSeaMap contributors (CC BY-SA)",
+                minTileBytes = 100,
+                bulkDownload = false,
+            ),
+        )
+
     val all: List<MapStyle> get() = builtIn + UserXyz.asStyles() + UserMaps.styles
 
     private val builtIn =
@@ -158,6 +178,20 @@ object MapStyles {
                 minTileBytes = 500,
                 bulkDownload = true,
                 hasContours = true,
+            ),
+            // Dark base map for night use. CARTO allows non-commercial use with attribution;
+            // bulk download is off because their fair-use policy forbids mass scraping.
+            MapStyle(
+                id = "osm_dark",
+                titleRu = "Ночная (CARTO)",
+                titleEn = "Dark (CARTO)",
+                tileUrl = "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+                cacheLayer = "base_osm_dark",
+                maxZoom = 19,
+                androidMaxZoom = 19,
+                attribution = "© OpenStreetMap contributors, © CARTO",
+                minTileBytes = 300,
+                bulkDownload = false,
             ),
         )
 

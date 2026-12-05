@@ -1410,6 +1410,9 @@ fun MapScreen(
                                             .asStyles(),
                                 overlayOptions =
                                     MapStyles.satelliteOptions +
+                                        MapStyles.overlayStyles.map {
+                                            it.cacheLayer to Pair(it.titleRu, it.titleEn)
+                                        } +
                                         ru.azimut.app.core.map.UserXyz.asStyles().map {
                                             it.cacheLayer to Pair(it.titleRu, it.titleEn)
                                         } +
