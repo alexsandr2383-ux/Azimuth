@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import ru.azimut.app.core.location.LocationFix
 import ru.azimut.app.core.location.TrackRecorder
-import ru.azimut.app.core.location.TrackingService
 
 actual object PlatformLocation {
     actual val isSimulated: Boolean = false
@@ -40,8 +39,13 @@ actual object PlatformLocation {
         ) {
             return
         }
-        val intent = Intent(context, TrackingService::class.java)
-        ContextCompat.startForegroundService(context, intent)
+        val launch = ServiceHost.startRecordingService
+        if (launch == null) {
+            ru.azimut.app.core.log.AppLog
+                .warn("LOCATION", "recording service host is not installed yet")
+            return
+        }
+        launch(context)
         requestBatteryExemptionOnce(context)
     }
 
@@ -63,7 +67,7 @@ actual object PlatformLocation {
     }
 
     actual fun stop() {
-        AndroidApp.context.stopService(Intent(AndroidApp.context, TrackingService::class.java))
+        ServiceHost.stopRecordingService?.invoke(AndroidApp.context)
     }
 
     /** Position for the visible map; while recording, TrackingService is the one that stores fixes. */
@@ -123,9 +127,9 @@ actual object PlatformLocation {
         baud: Int,
     ) = Unit
 
-    @Volatile internal var recordingIntervalMs: Long = 1_000L
+    @Volatile var recordingIntervalMs: Long = 1_000L
 
-    @Volatile internal var backgroundRecording: Boolean = true
+    @Volatile var backgroundRecording: Boolean = true
     private var previewIntervalMs: Long = 1_000L
 
     actual fun applySettings(

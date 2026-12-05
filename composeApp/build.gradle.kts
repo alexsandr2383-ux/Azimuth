@@ -7,7 +7,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.android.application)
+    alias(libs.plugins.android.kmp.library)
     alias(libs.plugins.compose)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ktlint)
@@ -42,11 +42,6 @@ kotlin {
     // expect/actual classes are still marked Beta by Kotlin; the project relies on them on purpose.
     compilerOptions {
         freeCompilerArgs.add("-Xexpect-actual-classes")
-    }
-    androidTarget {
-        compilerOptions {
-            jvmTarget.set(JvmTarget.JVM_17)
-        }
     }
     jvm("desktop") {
         compilerOptions {
@@ -94,13 +89,6 @@ kotlin {
                 implementation(files(brouterJar))
             }
         }
-        // JVM unit tests for Android-specific code paths; the shared logic is tested on desktop.
-        val androidUnitTest by getting {
-            dependencies {
-                implementation(kotlin("test"))
-                implementation("junit:junit:4.13.2")
-            }
-        }
         val desktopTest by getting {
             @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
             dependencies {
@@ -111,76 +99,14 @@ kotlin {
             }
         }
     }
-}
-
-android {
-    namespace = "ru.azimut.app"
-    compileSdk = 37
-    compileSdkMinor = 1
-
-    sourceSets["main"].assets.srcDirs(file("src/sharedAssets"))
-    defaultConfig {
-        // Phones only: x86/x86_64 MapLibre natives are ~27 MB of the APK. Emulators are not a
-        // target for this app; keep the AAB split if they ever matter.
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
-        }
-        applicationId = "ru.azimut.app"
+    // KMP Android library target (AGP 9): the application shell lives in :androidApp.
+    androidLibrary {
+        namespace = "ru.azimut.app.shared"
+        compileSdk = 37
         minSdk = 26
-        targetSdk = 37
-        versionCode = appInfo("VERSION_CODE").toInt()
-        versionName = appInfo("VERSION")
-    }
-
-    sourceSets["main"].manifest.srcFile("src/androidMain/AndroidManifest.xml")
-    sourceSets["main"].res.srcDirs("src/androidMain/res")
-    sourceSets["main"].assets.srcDirs("src/androidMain/assets")
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    // Release signing: keystore.properties (local, git-ignored) or env vars (CI secrets).
-    //   storeFile=..\azimut-release.jks  storePassword=...  keyAlias=azimut  keyPassword=...
-    val signingProps = Properties().apply {
-        val f = rootProject.file("keystore.properties")
-        if (f.exists()) f.inputStream().use { load(it) }
-    }
-    fun signing(key: String, env: String): String? =
-        signingProps.getProperty(key) ?: System.getenv(env)
-    val releaseStore = signing("storeFile", "KEYSTORE_FILE")
-    signingConfigs {
-        if (releaseStore != null) {
-            create("release") {
-                storeFile = rootProject.file(releaseStore)
-                storePassword = signing("storePassword", "KEYSTORE_PASSWORD")
-                keyAlias = signing("keyAlias", "KEY_ALIAS")
-                keyPassword = signing("keyPassword", "KEY_PASSWORD")
-            }
-        }
-    }
-
-    buildTypes {
-        getByName("release") {
-            // R8 + resource shrinking with keep rules in proguard-rules.pro. Verified by
-            // installing the signed release on the phone and opening the map/route screens.
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (releaseStore != null) signingConfig = signingConfigs.getByName("release")
-        }
-        // Debug uses the same key as release, so a test build installs over the release one and
-        // vice versa: R8/shrinking can be checked without wiping the phone.
-        getByName("debug") {
-            if (releaseStore != null) signingConfig = signingConfigs.getByName("release")
-        }
-    }
-
-    packaging {
-        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
 }
+
 
 compose.desktop {
     application {
