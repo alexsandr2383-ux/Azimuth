@@ -1349,6 +1349,19 @@ actual fun PlatformMap(
             color = Color.White.copy(alpha = 0.85f),
             fontSize = 9.sp,
         )
+
+        // Current zoom in the corner: the only numeric orientation cue on desktop.
+        Text(
+            text = "зум " + ((state.zoom * 10).roundToInt() / 10.0),
+            modifier =
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 10.dp, bottom = 10.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+            color = Color.White.copy(alpha = 0.9f),
+            fontSize = 11.sp,
+        )
     }
 
     pendingDownload?.let { plan ->

@@ -371,11 +371,17 @@ actual fun PlatformMap(
         val source = map?.style?.getSourceAs<GeoJsonSource>("shown-src") ?: return@LaunchedEffect
         val grades = shownTrackGrades
         if (grades != null && grades.size == shownTrackPoints.size - 1 && shownTrackPoints.size >= 2) {
-            val features =
+            val collections =
                 withContext(Dispatchers.Default) {
-                    gradeFeatures(shownTrackPoints.map { it.lat to it.lon }, grades)
+                    gradeBucketCollections(shownTrackPoints.map { it.lat to it.lon }, grades)
                 }
-            source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
+            source.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
+            collections.forEachIndexed { index, collection ->
+                map
+                    ?.style
+                    ?.getSourceAs<GeoJsonSource>("shown-grade-src-$index")
+                    ?.setGeoJson(collection)
+            }
         } else {
             // Split at recording gaps: one LineString per continuous run, so a pause is not
             // bridged by a solid line. The hop itself is drawn dashed from shown-gap-src.
@@ -391,6 +397,12 @@ actual fun PlatformMap(
                     }
                 }
             source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
+            for (index in 0 until 4) {
+                map
+                    ?.style
+                    ?.getSourceAs<GeoJsonSource>("shown-grade-src-$index")
+                    ?.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
+            }
             map?.style?.getSourceAs<GeoJsonSource>("shown-gap-src")?.setGeoJson(
                 FeatureCollection.fromFeatures(
                     shownTrackGaps
@@ -936,7 +948,8 @@ private fun ensureSources(style: Style) {
                     .withProperties(
                         PropertyFactory.lineColor(color),
                         PropertyFactory.lineWidth(5f),
-                    ).withFilter(Expression.eq(Expression.get("grade"), index + 1)),
+                        // String compare: a numeric property did not match the literal filter on device.
+                    ).withFilter(Expression.eq(Expression.get("grade"), Expression.literal((index + 1).toString()))),
             )
         }
     }
@@ -947,17 +960,19 @@ private fun ensureSources(style: Style) {
                 .withProperties(
                     PropertyFactory.lineColor("#FF6D00"),
                     PropertyFactory.lineWidth(5f),
-                ).withFilter(
-                    Expression.eq(Expression.has(Expression.get("grade")), Expression.literal(false)),
                 ),
         )
+        // One source+layer per grade bucket: property-based filters did not match on device and
+        // silently left the line flat orange.
         gradeColors.forEachIndexed { index, color ->
+            val sourceId = "shown-grade-src-$index"
+            style.addSource(GeoJsonSource(sourceId, FeatureCollection.fromFeatures(emptyArray())))
             style.addLayer(
-                LineLayer("shown-grade-" + index, "shown-src")
+                LineLayer("shown-grade-$index", sourceId)
                     .withProperties(
                         PropertyFactory.lineColor(color),
                         PropertyFactory.lineWidth(5f),
-                    ).withFilter(Expression.eq(Expression.get("grade"), index + 1)),
+                    ),
             )
         }
     }
@@ -1451,12 +1466,40 @@ internal fun gradeFeatures(
         .mapIndexed { index, pts ->
             if (pts.size >= 2) {
                 Feature.fromGeometry(LineString.fromLngLats(pts)).apply {
-                    addNumberProperty("grade", index + 1)
+                    addStringProperty("grade", (index + 1).toString())
                 }
             } else {
                 null
             }
         }.filterNotNull()
+}
+
+/** Same bucketing as [gradeFeatures], but one GeoJSON collection per grade bucket (4 sources). */
+internal fun gradeBucketCollections(
+    points: List<Pair<Double, Double>>,
+    grades: List<Float>,
+): List<FeatureCollection> {
+    val tails = arrayOfNulls<Point>(4)
+    val buckets = Array(4) { mutableListOf<Point>() }
+    for (i in 1 until points.size) {
+        if (grades[i - 1] < 0f) continue
+        val b = gradeBucket(grades[i - 1]) - 1
+        val prev = Point.fromLngLat(points[i - 1].second, points[i - 1].first)
+        val cur = Point.fromLngLat(points[i].second, points[i].first)
+        if (tails[b] != prev) {
+            if (tails[b] != null && buckets[b].isNotEmpty()) buckets[b].clear()
+            buckets[b].add(prev)
+        }
+        buckets[b].add(cur)
+        tails[b] = cur
+    }
+    return buckets.map { pts ->
+        if (pts.size >= 2) {
+            FeatureCollection.fromFeatures(arrayOf(Feature.fromGeometry(LineString.fromLngLats(pts))))
+        } else {
+            FeatureCollection.fromFeatures(emptyArray())
+        }
+    }
 }
 
 private const val STYLE_SAT = "asset://map_style_sat.json"
