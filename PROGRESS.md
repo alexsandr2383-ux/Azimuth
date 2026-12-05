@@ -590,3 +590,10 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
   `plainTextClipEntry` — expect/actual (Android: `ClipData`, desktop: строка AWT). Места:
   диалог точки, контекст-меню карты.
 - Тесты: **195 desktop + 4 Android = 199**, ktlint/detekt зелёные.
+
+### Нижние карточки MapScreen (2026-12-05)
+
+- `MapScreen.kt`: 1941 → **1739 строк**. Нижний `Column` (спидометр, бейдж Сусанина, карточка
+  маршрута и карточка показанного трека) вынесен в `MapBottomCards.kt` (295 строк) как
+  `BoxScope.MapBottomInfoColumn(...)`; состояние и `onSizeChanged` остались в экране.
+- Проверено на телефоне: карта и нижние панели рисуются, FATAL нет. Тесты: 195 desktop + 4 Android.

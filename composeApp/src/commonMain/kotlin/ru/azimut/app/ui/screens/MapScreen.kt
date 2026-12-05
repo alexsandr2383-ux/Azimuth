@@ -1,28 +1,17 @@
 package ru.azimut.app.ui.screens
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.List
@@ -51,11 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -1477,228 +1463,41 @@ fun MapScreen(
             )
 
             // Bottom info
-            Column(
-                modifier =
-                    (
-                        if (wide) {
-                            Modifier.align(Alignment.BottomStart).widthIn(max = 480.dp)
-                        } else {
-                            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                        }
-                    ).onSizeChanged { bottomPanelHeightPx = it.height }
-                        .heightIn(max = panelMaxHeight)
-                        .navigationBarsPadding()
-                        .padding(start = 10.dp, top = 10.dp, end = 70.dp, bottom = 10.dp)
-                        .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (settings.bigSpeed) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = MapPanelColor,
-                        contentColor = MapPanelContent,
-                        tonalElevation = 2.dp,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                current?.speed?.let { ((it * 3.6).roundToInt()).toString() } ?: "—",
-                                style = MaterialTheme.typography.displayMedium,
-                            )
-                            Text(
-                                " " + tr("км/ч", "km/h"),
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.padding(start = 6.dp),
-                            )
-                            Spacer(Modifier.weight(1f))
-                            Text(
-                                formatDistance(recorder.distanceMeters),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
-                    }
-                }
-                if (settings.susaninEnabled) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.96f),
-                        contentColor = MaterialTheme.colorScheme.onSecondary,
-                    ) {
-                        Text(
-                            tr("Режим Сусанина", "Explorer Mode"),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                routeResult?.takeIf { it.ok }?.let { result ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF1565C0).copy(alpha = 0.94f),
-                        contentColor = Color.White,
-                    ) {
-                        Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(
-                                    onClick = { routeCollapsed = !routeCollapsed },
-                                    modifier = Modifier.size(32.dp),
-                                ) {
-                                    Icon(
-                                        imageVector =
-                                            if (routeCollapsed) {
-                                                Icons.Filled.ExpandMore
-                                            } else {
-                                                Icons.Filled.ExpandLess
-                                            },
-                                        contentDescription =
-                                            if (routeCollapsed) {
-                                                tr("Развернуть", "Expand")
-                                            } else {
-                                                tr("Свернуть", "Collapse")
-                                            },
-                                        tint = Color.White,
-                                    )
-                                }
-                                Text(
-                                    if (routeCollapsed) {
-                                        routeLabel + " · " + routeSummary(result)
-                                    } else {
-                                        routeLabel
-                                    },
-                                    style = MaterialTheme.typography.titleSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                if (!routeCollapsed) {
-                                    TextButton(
-                                        onClick = { clearRoute() },
-                                        contentPadding = PaddingValues(horizontal = 8.dp),
-                                    ) {
-                                        Text(
-                                            tr("Очистить", "Clear"),
-                                            color = Color.White,
-                                            style = MaterialTheme.typography.labelLarge,
-                                        )
-                                    }
-                                }
-                                TextButton(
-                                    onClick = { routeCollapsed = true },
-                                    contentPadding = PaddingValues(horizontal = 8.dp),
-                                ) {
-                                    Text(
-                                        tr("Скрыть", "Hide"),
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.labelLarge,
-                                    )
-                                }
-                            }
-                            if (!routeCollapsed) {
-                                Text(
-                                    routeSummary(result),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                fuelText?.let { ft ->
-                                    Text(
-                                        ft,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = Color(0xFFFFCC80),
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                routeWarnings(result).forEach { warning ->
-                                    Text(
-                                        "⚠ $warning",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = Color(0xFFFFCC80),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    TextButton(
-                                        onClick = { planNameFor = result },
-                                        contentPadding = PaddingValues(horizontal = 8.dp),
-                                    ) {
-                                        Text(
-                                            tr("Сохранить / GPX", "Save / GPX"),
-                                            color = Color.White,
-                                            style = MaterialTheme.typography.labelLarge,
-                                        )
-                                    }
-                                    TextButton(
-                                        onClick = {
-                                            onShowTrack(
-                                                planOf(result, defaultPlanName()),
-                                                true,
-                                                ru.azimut.app.core.routing
-                                                    .FollowSetup(),
-                                            )
-                                            routeResult = null
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 8.dp),
-                                    ) {
-                                        Text(
-                                            tr("Вести по маршруту", "Navigate"),
-                                            color = Color.White,
-                                            style = MaterialTheme.typography.labelLarge,
-                                        )
-                                    }
-                                    if (PlatformInfo.isDesktop) {
-                                        TextButton(
-                                            onClick = { corridorRequest = defaultPlanName() to result.points },
-                                            contentPadding = PaddingValues(horizontal = 8.dp),
-                                        ) {
-                                            Text(
-                                                tr("Карты вдоль маршрута", "Maps along route"),
-                                                color = Color.White,
-                                                style = MaterialTheme.typography.labelLarge,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                if (routeResult?.ok != true) {
-                    shownTrack?.let { track ->
-                        ShownTrackCard(
-                            track = track,
-                            following = following,
-                            progress = followProgress,
-                            offRoute = offRoute,
-                            onFollow = { onShowTrack(track, it, followSetup) },
-                            onHide = {
-                                onShowTrack(
-                                    null,
-                                    false,
-                                    ru.azimut.app.core.routing
-                                        .FollowSetup(),
-                                )
-                            },
-                            onDownloadMaps =
-                                if (PlatformInfo.isDesktop) {
-                                    { corridorRequest = track.name to track.points.map { GeoPoint(it.lat, it.lon) } }
-                                } else {
-                                    { requestCorridor(track) }
-                                },
-                        )
-                    }
-                }
-            }
+            MapBottomInfoColumn(
+                settings = settings,
+                current = current,
+                traveledMeters = recorder.distanceMeters,
+                wide = wide,
+                panelMaxHeight = panelMaxHeight,
+                routeLabel = routeLabel,
+                routeResult = routeResult,
+                routeCollapsed = routeCollapsed,
+                onRouteCollapsedChange = { routeCollapsed = it },
+                fuelText = fuelText,
+                onClearRoute = { clearRoute() },
+                onSaveRoute = { planNameFor = it },
+                onFollowRoute = { result ->
+                    onShowTrack(
+                        planOf(result, defaultPlanName()),
+                        true,
+                        ru.azimut.app.core.routing
+                            .FollowSetup(),
+                    )
+                    routeResult = null
+                },
+                onDownloadRouteMaps = { corridorRequest = defaultPlanName() to it.points },
+                shownTrack = shownTrack,
+                following = following,
+                followProgress = followProgress,
+                offRoute = offRoute,
+                followSetup = followSetup,
+                onShowTrack = onShowTrack,
+                onDownloadTrackMaps = { track ->
+                    corridorRequest = track.name to track.points.map { GeoPoint(it.lat, it.lon) }
+                },
+                onRequestTrackMaps = { track -> requestCorridor(track) },
+                onHeightChange = { bottomPanelHeightPx = it },
+            )
         }
     }
 
