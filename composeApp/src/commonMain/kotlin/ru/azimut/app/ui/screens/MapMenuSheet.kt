@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -75,6 +76,10 @@ internal fun MapMenuSheet(
     onTogglePois: () -> Unit = {},
     tracksShown: Boolean = false,
     onToggleTracks: () -> Unit = {},
+    slopeOn: Boolean = false,
+    onToggleSlope: () -> Unit = {},
+    /** Fetch DEM + OSM restriction zones for the current district; null hides the row. */
+    onFetchAreaData: (() -> Unit)? = null,
     /** Desktop-only «Инструменты»; null hides the row, so Android keeps the old menu. */
     onTools: (() -> Unit)? = null,
 ) {
@@ -117,6 +122,20 @@ internal fun MapMenuSheet(
                             tr("скрыты — включите журнал", "hidden — enable in the journal")
                         },
                     checked = tracksShown,
+                )
+                MenuDivider()
+                MenuRow(
+                    Icons.Filled.Terrain,
+                    Color(0xFF16A34A),
+                    tr("Уклоны рельефа", "Terrain steepness"),
+                    onToggleSlope,
+                    subtitle =
+                        if (slopeOn) {
+                            tr("5–10° · 10–15° · 15–22° · круче 22°", "5–10° · 10–15° · 15–22° · steeper")
+                        } else {
+                            tr("раскраска склонов по DEM", "colour slopes from the DEM")
+                        },
+                    checked = slopeOn,
                 )
             }
             MenuSectionLabel(tr("Мои данные", "My data"))
@@ -193,6 +212,15 @@ internal fun MapMenuSheet(
             }
             MenuSectionLabel(tr("Офлайн", "Offline"))
             MenuGroup {
+                if (onFetchAreaData != null) {
+                    MenuRow(
+                        Icons.Filled.Terrain,
+                        Color(0xFF16A34A),
+                        tr("Данные района", "District data"),
+                        onFetchAreaData,
+                        subtitle = tr("DEM-рельеф и зоны запретов", "DEM terrain and restriction zones"),
+                    )
+                }
                 if (onDownloadArea != null) {
                     MenuRow(
                         Icons.Filled.CloudDownload,

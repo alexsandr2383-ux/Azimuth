@@ -592,6 +592,23 @@ fun MapScreen(
             }
     }
 
+    val noDemForGradesMessage =
+        tr(
+            "Нет DEM для района этого трека — уклоны не раскрашены. Скачайте данные района.",
+            "No DEM for this track area — grade colours are unavailable. Download the area data.",
+        )
+    val avoidTrailsMessage = tr("Строю вариант без троп…", "Building a no-trail option…")
+    val areaDataUpToDateMessage =
+        tr("DEM и зоны запретов для этого района уже загружены.", "DEM and restriction zones for this district are already downloaded.")
+    // A track outside the imported DEM cannot be grade-coloured; say so instead of showing a
+    // plain line that looks like the feature is broken.
+    LaunchedEffect(shownTrack?.id) {
+        val track = shownTrack ?: return@LaunchedEffect
+        val first = track.points.firstOrNull() ?: return@LaunchedEffect
+        if (track.points.size >= 2 && !demStore.hasTileFor(first.lat, first.lon)) {
+            message = noDemForGradesMessage
+        }
+    }
     LaunchedEffect(current, settings.susaninEnabled, settings.protectedWarnings) {
         val fixNow = current
         if (fixNow == null) return@LaunchedEffect
@@ -980,6 +997,30 @@ fun MapScreen(
                     }.getOrDefault(emptyList())
                 }
         }
+        // Steepness overlay: same 1° tiles as the hillshade, rendered by SlopeShade and drawn
+        // above it. Cached inside SlopeShade, so panning back is instant.
+        var slopeTiles by remember { mutableStateOf(emptyList<HillshadeTile>()) }
+        LaunchedEffect(hillshadeKey, settings.slopeOverlay) {
+            if (!settings.slopeOverlay || hillshadeKey == null) {
+                slopeTiles = emptyList()
+                return@LaunchedEffect
+            }
+            slopeTiles =
+                withContext(Dispatchers.Default) {
+                    runCatching {
+                        buildList {
+                            for (part in hillshadeKey.split(",")) {
+                                val bounds =
+                                    ru.azimut.app.core.dem.DemIndex
+                                        .tileBounds(part.trim()) ?: continue
+                                ru.azimut.app.core.dem.SlopeShade
+                                    .tileFor(demStore, bounds.first + 0.5, bounds.second + 0.5)
+                                    ?.let { add(it) }
+                            }
+                        }
+                    }.getOrDefault(emptyList())
+                }
+        }
         val areaDownloadProgressPrefix = tr("Загрузка карт: ", "Downloading maps: ")
         val areaDownloadDoneMessage = tr("Область сохранена для офлайн-просмотра.", "Area saved for offline viewing.")
         val areaDownloadFailedMessage = tr("Не удалось загрузить область.", "Could not download the area.")
@@ -1118,6 +1159,7 @@ fun MapScreen(
             fitBounds = fitBounds,
             fitKey = fitKey,
             hillshadeTiles = hillshadeTiles,
+            slopeTiles = slopeTiles,
             // Compass for the arrow; GPS course takes over when the compass is absent (or
             // the device lies flat) and the fix is definitely moving.
             headingDegrees =
@@ -1443,6 +1485,22 @@ fun MapScreen(
                 onOpenTools = onOpenTools,
                 onDownloadPoi = { downloadPoiHere() },
                 onDownloadArea = { areaDownload++ },
+                onFetchAreaData = {
+                    val center =
+                        currentGeo ?: camera?.let { GeoPoint(it.lat, it.lon) }
+                    if (center == null) {
+                        message = noFixMessage
+                    } else {
+                        val missing =
+                            ru.azimut.app.core.dem.DataNeeds
+                                .missing(demStore, center.lat, center.lon, zoneFilesLoaded)
+                        if (missing.isEmpty()) {
+                            message = areaDataUpToDateMessage
+                        } else {
+                            dataOfferNeeds = missing
+                        }
+                    }
+                },
                 onSaveBase = {
                     val fix = recorder.lastFix
                     if (fix == null) {
@@ -1703,7 +1761,22 @@ fun MapScreen(
     }
 
     trailWarning?.let { result ->
-        TrailWarningDialog(result = result, onDismiss = { trailWarning = null })
+        TrailWarningDialog(
+            result = result,
+            onDismiss = { trailWarning = null },
+            onAvoidTrails = {
+                trailWarning = null
+                val from = routeFrom
+                val to = routeTo
+                if (from != null && to != null) {
+                    // Same endpoints, but the router is told to stay on roads: an instant
+                    // alternative for a track that looks impassable.
+                    message = avoidTrailsMessage
+                    routeAvoidTrails = true
+                    buildRoute(from, to)
+                }
+            },
+        )
     }
 
     if (showExit) {

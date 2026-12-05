@@ -77,6 +77,8 @@ expect fun PlatformMap(
     fitKey: Int = 0,
     /** Pre-rendered hillshade tiles from the DEM (settings.hillshade). */
     hillshadeTiles: List<ru.azimut.app.core.dem.HillshadeTile> = emptyList(),
+    /** Pre-rendered steepness tiles (settings.slopeOverlay), painted above the hillshade. */
+    slopeTiles: List<ru.azimut.app.core.dem.HillshadeTile> = emptyList(),
     /** Phone compass heading in degrees true - rotates the location arrow; null = unknown. */
     headingDegrees: Float? = null,
     /** Mobile: "maps along the route" download - key increments per request, bounds are SW/NE corners. */

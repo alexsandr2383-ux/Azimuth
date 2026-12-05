@@ -102,6 +102,7 @@ actual fun PlatformMap(
     fitBounds: Pair<GeoPoint, GeoPoint>?,
     fitKey: Int,
     hillshadeTiles: List<ru.azimut.app.core.dem.HillshadeTile>,
+    slopeTiles: List<ru.azimut.app.core.dem.HillshadeTile>,
     headingDegrees: Float?,
     corridorKey: Int,
     corridorBounds: Pair<GeoPoint, GeoPoint>?,
@@ -565,6 +566,54 @@ actual fun PlatformMap(
                 .filter { it.startsWith("shade-") && it.removePrefix("shade-") !in wanted.keys }
         for (name in stale) {
             style.removeLayer("shade-layer-" + name.removePrefix("shade-"))
+            style.removeSource(name)
+        }
+    }
+
+    // Steepness overlay (settings.slopeOverlay): same tiles, painted above the hillshade and
+    // below the track lines so tracks stay readable.
+    LaunchedEffect(slopeTiles, styleVersion) {
+        val style = map?.style ?: return@LaunchedEffect
+        val wanted = slopeTiles.associateBy { it.name }
+        for (tile in wanted.values) {
+            val id = "slope-" + tile.name
+            val quad =
+                org.maplibre.android.geometry.LatLngQuad(
+                    org.maplibre.android.geometry
+                        .LatLng(tile.latTop, tile.lonLeft),
+                    org.maplibre.android.geometry
+                        .LatLng(tile.latTop, tile.lonRight),
+                    org.maplibre.android.geometry
+                        .LatLng(tile.latBottom, tile.lonRight),
+                    org.maplibre.android.geometry
+                        .LatLng(tile.latBottom, tile.lonLeft),
+                )
+            val bitmap =
+                android.graphics.Bitmap
+                    .createBitmap(
+                        tile.width,
+                        tile.height,
+                        android.graphics.Bitmap.Config.ARGB_8888,
+                    ).apply { setPixels(tile.pixels, 0, tile.width, 0, 0, tile.width, tile.height) }
+            style.removeLayer("slope-layer-" + tile.name)
+            style.removeSource(id)
+            style.addSource(
+                org.maplibre.android.style.sources
+                    .ImageSource(id, quad, bitmap),
+            )
+            style.addLayerBelow(
+                org.maplibre.android.style.layers
+                    .RasterLayer("slope-layer-" + tile.name, id),
+                "saved-tracks-line-0",
+            )
+        }
+        val stale =
+            style.sources
+                .filterIsInstance<org.maplibre.android.style.sources.ImageSource>()
+                .map { it.id }
+                .filter { it.startsWith("slope-") && it.removePrefix("slope-") !in wanted.keys }
+        for (name in stale) {
+            style.removeLayer("slope-layer-" + name.removePrefix("slope-"))
             style.removeSource(name)
         }
     }

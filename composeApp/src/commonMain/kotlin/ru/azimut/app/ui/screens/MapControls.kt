@@ -82,6 +82,7 @@ internal fun BoxScope.MapControlStack(
     onDownloadArea: () -> Unit,
     onSaveBase: () -> Unit,
     onToggleTracks: () -> Unit,
+    onFetchAreaData: (() -> Unit)? = null,
     onExitHere: () -> Unit,
 ) {
     val startRecordingTooltip = tr("Начать запись трека (Ctrl+R)", "Start track recording (Ctrl+R)")
@@ -273,6 +274,9 @@ internal fun BoxScope.MapControlStack(
                 // without it the menu claimed "hidden" and the tap turned everything on.
                 tracksShown = tracksShown,
                 onToggleTracks = onToggleTracks,
+                slopeOn = settings.slopeOverlay,
+                onToggleSlope = { onSettingsChange(settings.copy(slopeOverlay = !settings.slopeOverlay)) },
+                onFetchAreaData = onFetchAreaData,
             )
         }
     }

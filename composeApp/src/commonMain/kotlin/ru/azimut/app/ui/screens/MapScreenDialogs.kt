@@ -126,6 +126,7 @@ internal fun PoiTypesDialog(
 internal fun TrailWarningDialog(
     result: RouteResult,
     onDismiss: () -> Unit,
+    onAvoidTrails: (() -> Unit)? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -147,7 +148,16 @@ internal fun TrailWarningDialog(
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Понятно", "Got it")) } },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (onAvoidTrails != null) {
+                    TextButton(onClick = onAvoidTrails) {
+                        Text(tr("Без троп", "Avoid trails"))
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text(tr("Понятно", "Got it")) }
+            }
+        },
     )
 }
 

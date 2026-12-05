@@ -152,6 +152,7 @@ actual fun PlatformMap(
     fitBounds: Pair<GeoPoint, GeoPoint>?,
     fitKey: Int,
     hillshadeTiles: List<ru.azimut.app.core.dem.HillshadeTile>,
+    slopeTiles: List<ru.azimut.app.core.dem.HillshadeTile>,
     headingDegrees: Float?,
     corridorKey: Int,
     corridorBounds: Pair<ru.azimut.app.core.model.GeoPoint, ru.azimut.app.core.model.GeoPoint>?,
@@ -217,6 +218,12 @@ actual fun PlatformMap(
     val shadeBitmaps =
         remember(hillshadeTiles) {
             hillshadeTiles.associate { tile ->
+                tile.name to bufferedShadeBitmap(tile)
+            }
+        }
+    val slopeBitmaps =
+        remember(slopeTiles) {
+            slopeTiles.associate { tile ->
                 tile.name to bufferedShadeBitmap(tile)
             }
         }
@@ -953,6 +960,26 @@ actual fun PlatformMap(
                             ),
                     strokeWidth = 3.dp.toPx(),
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)),
+                )
+            }
+
+            // Steepness overlay (settings.slopeOverlay), above the hillshade.
+            for (tile in slopeTiles) {
+                val topLeft = project(tile.latTop, tile.lonLeft)
+                val bottomRight = project(tile.latBottom, tile.lonRight)
+                val bitmap = slopeBitmaps[tile.name] ?: continue
+                drawImage(
+                    image = bitmap,
+                    srcOffset = IntOffset.Zero,
+                    srcSize = IntSize(tile.width, tile.height),
+                    dstOffset = IntOffset(topLeft.x.roundToInt(), topLeft.y.roundToInt()),
+                    dstSize =
+                        IntSize(
+                            (bottomRight.x - topLeft.x).roundToInt().coerceAtLeast(1),
+                            (bottomRight.y - topLeft.y).roundToInt().coerceAtLeast(1),
+                        ),
+                    alpha = 1f,
+                    filterQuality = FilterQuality.Medium,
                 )
             }
 
