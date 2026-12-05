@@ -547,7 +547,13 @@ actual fun PlatformMap(
                         onTap = { offset ->
                             val primaryTap = System.currentTimeMillis() - secondaryTapAt >= 350
                             if (primaryTap && viewport.width > 0 && viewport.height > 0) {
-                                val hit = findWaypointAtScreen(waypointsState, state, offset.x, offset.y, viewport.width, viewport.height)
+                                // Invisible markers must not steal taps from the map.
+                                val hit =
+                                    if (showPois && state.zoom >= POI_ICON_MIN_ZOOM) {
+                                        findWaypointAtScreen(waypointsState, state, offset.x, offset.y, viewport.width, viewport.height)
+                                    } else {
+                                        null
+                                    }
                                 if (hit != null) {
                                     onWaypointTapState(hit)
                                 } else {
@@ -566,14 +572,18 @@ actual fun PlatformMap(
                                 if (pos != null && viewport.width > 0 && viewport.height > 0) {
                                     hoverPos = pos
                                     hoveredWaypoint =
-                                        findWaypointAtScreen(
-                                            waypointsState,
-                                            state,
-                                            pos.x,
-                                            pos.y,
-                                            viewport.width,
-                                            viewport.height,
-                                        )
+                                        if (showPois && state.zoom >= POI_ICON_MIN_ZOOM) {
+                                            findWaypointAtScreen(
+                                                waypointsState,
+                                                state,
+                                                pos.x,
+                                                pos.y,
+                                                viewport.width,
+                                                viewport.height,
+                                            )
+                                        } else {
+                                            null
+                                        }
                                 }
                             }
                             if (event.type == PointerEventType.Exit) hoveredWaypoint = null
@@ -1081,7 +1091,7 @@ actual fun PlatformMap(
                 // compass on a phone). Rotated by the map bearing so it points on screen.
                 val arrowDeg = ((headingDegrees ?: 0f) - mapBearing) % 360f
                 withTransform({ rotate(degrees = arrowDeg, pivot = center) }) {
-                    val s = 26.dp.toPx()
+                    val s = 18.dp.toPx()
                     val arrow =
                         Path().apply {
                             moveTo(center.x, center.y - s)
@@ -1098,25 +1108,6 @@ actual fun PlatformMap(
                         style = Stroke(width = 1.5.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round),
                     )
                 }
-                // Heading in degrees under the arrow: "where is north" without guessing.
-                val headingText = ((headingDegrees ?: 0f).roundToInt() % 360).toString() + "°"
-                val headingLayout =
-                    textMeasurer.measure(
-                        headingText,
-                        TextStyle(color = Color.White, fontSize = 10.sp),
-                    )
-                val headingTopLeft =
-                    Offset(center.x - headingLayout.size.width / 2f, center.y + 18.dp.toPx())
-                drawRect(
-                    Color.Black.copy(alpha = 0.55f),
-                    topLeft = headingTopLeft - Offset(3.dp.toPx(), 1.dp.toPx()),
-                    size =
-                        androidx.compose.ui.geometry.Size(
-                            headingLayout.size.width + 6.dp.toPx(),
-                            headingLayout.size.height + 2.dp.toPx(),
-                        ),
-                )
-                drawText(headingLayout, topLeft = headingTopLeft)
             }
         }
 
