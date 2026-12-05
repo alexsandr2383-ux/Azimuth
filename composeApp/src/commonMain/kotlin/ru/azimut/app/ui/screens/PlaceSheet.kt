@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.SaveAlt
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import ru.azimut.app.core.model.GeoPoint
 import ru.azimut.app.core.model.Track
 import ru.azimut.app.core.model.Waypoint
+import ru.azimut.app.core.model.waypointShareText
+import ru.azimut.app.ui.components.Share
 import ru.azimut.app.ui.tr
 import kotlin.math.round
 
@@ -109,6 +112,14 @@ internal fun PlaceSheet(
             MenuGroup {
                 MenuRow(Icons.Filled.AddLocationAlt, Color(0xFF0891B2), tr("Добавить точку/POI", "Add waypoint/POI"), act { onAddPoint(point) })
                 if (hitPoint != null) {
+                    val shareText = waypointShareText(hitPoint, tr("Точка", "Point"))
+                    MenuDivider()
+                    MenuRow(
+                        Icons.Filled.Share,
+                        Color(0xFF3B82F6),
+                        tr("Поделиться", "Share"),
+                        act { Share.shareText(shareText) },
+                    )
                     MenuDivider()
                     MenuRow(Icons.Filled.ContentCopy, Color(0xFF8E8E93), tr("Копировать координаты", "Copy coordinates"), act { onCopyCoords(hitPoint) })
                     MenuDivider()

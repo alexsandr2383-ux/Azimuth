@@ -54,6 +54,32 @@ data class Waypoint(
             }
 }
 
+/**
+ * Text for the system share sheet: the name, the description and the coordinates, one per line.
+ * Kept out of the composables so the exact wording can be unit-tested.
+ */
+fun waypointShareText(
+    point: Waypoint,
+    fallbackName: String,
+): String =
+    buildString {
+        append(point.name.ifBlank { fallbackName })
+        if (point.description.isNotBlank()) {
+            append('\n')
+            append(point.description.trim())
+        }
+        append('\n')
+        append(coord6(point.lat))
+        append(", ")
+        append(coord6(point.lon))
+    }
+
+/** Plain decimal degrees with 6 digits after the point, no group separators. */
+fun coord6(value: Double): String {
+    val rounded = kotlin.math.round(value * 1e6) / 1e6
+    return rounded.toString()
+}
+
 @Serializable
 data class Track(
     val id: String,

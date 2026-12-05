@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.IosShare
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoCamera
@@ -60,6 +61,7 @@ import kotlin.time.Clock
 import ru.azimut.app.core.import.PointsIO
 import ru.azimut.app.core.model.PoiTypes
 import ru.azimut.app.core.model.Waypoint
+import ru.azimut.app.core.model.waypointShareText
 import ru.azimut.app.core.model.formatCoord
 import ru.azimut.app.ui.components.BackHeader
 import ru.azimut.app.ui.components.EmptyState
@@ -69,6 +71,7 @@ import ru.azimut.app.ui.components.PlatformBackHandler
 import ru.azimut.app.ui.components.PoiTypePicker
 import ru.azimut.app.ui.components.VoiceEditor
 import ru.azimut.app.ui.components.VoiceNoteStrip
+import ru.azimut.app.ui.components.Share
 import ru.azimut.app.ui.components.deletePhoto
 import ru.azimut.app.ui.components.deleteVoice
 import ru.azimut.app.ui.components.poiTypeLabel
@@ -392,6 +395,7 @@ fun PointsScreen(
                                 // One ⋮ menu instead of five icons: they squeezed the title
                                 // into a column one word wide for imported geocache names.
                                 var actionsOpen by remember(point.id) { mutableStateOf(false) }
+                                val pointShareText = waypointShareText(point, tr("Точка", "Point"))
                                 Box {
                                     IconButton(onClick = { actionsOpen = true }) {
                                         Icon(Icons.Filled.MoreVert, contentDescription = tr("Действия", "Actions"))
@@ -447,6 +451,14 @@ fun PointsScreen(
                                                 },
                                             )
                                         }
+                                        DropdownMenuItem(
+                                            text = { Text(tr("Поделиться", "Share")) },
+                                            onClick = {
+                                                actionsOpen = false
+                                                Share.shareText(pointShareText)
+                                            },
+                                            leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
+                                        )
                                         DropdownMenuItem(
                                             text = { Text(tr("Удалить", "Delete")) },
                                             onClick = {
