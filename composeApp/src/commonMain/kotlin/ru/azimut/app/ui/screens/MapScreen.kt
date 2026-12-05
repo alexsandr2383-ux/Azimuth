@@ -430,7 +430,9 @@ fun MapScreen(
         val needs =
             ru.azimut.app.core.dem.DataNeeds
                 .missing(demStore, lat, lon, zoneFilesLoaded)
-        if (needs.isNotEmpty()) dataOfferNeeds = needs
+        // Only nag about terrain: missing restriction zones alone are not worth a dialog on
+        // every launch (they can be fetched from "Данные района" when the user wants them).
+        if (ru.azimut.app.core.dem.DataNeed.DEM in needs) dataOfferNeeds = needs
     }
     LaunchedEffect(currentGeo, recorder.recording) {
         val fixNow = currentGeo ?: return@LaunchedEffect

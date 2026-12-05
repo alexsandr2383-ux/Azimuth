@@ -169,7 +169,15 @@ fun App() {
             if (TrackRecorder.state.value.recording) {
                 null
             } else {
-                withContext(Dispatchers.Default) { trackStore.loadAutosave() }
+                val recovered = withContext(Dispatchers.Default) { trackStore.loadAutosave() }
+                // A single-point autosave (GPS glitch, a test, an accidental REC tap) is junk:
+                // offering to recover it every launch was maddening, so drop it silently.
+                if (recovered != null && recovered.points.size < 2) {
+                    withContext(Dispatchers.Default) { trackStore.clearAutosave() }
+                    null
+                } else {
+                    recovered
+                }
             }
         mark("autosave")
         ready = true
@@ -1098,6 +1106,8 @@ fun App() {
                 },
                 onDeleteRecovery = {
                     trackStore.clearAutosave()
+                    // Also drop the recorder state: otherwise its pending flush re-creates the file.
+                    if (!TrackRecorder.state.value.recording) TrackRecorder.clear()
                     pendingRecovery = null
                 },
             )

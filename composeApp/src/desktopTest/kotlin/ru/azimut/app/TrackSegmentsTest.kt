@@ -30,16 +30,19 @@ class TrackSegmentsTest {
 
     @Test
     fun recorderSplitsOnGap() {
-        TrackRecorder.configure(1, false)
-        TrackRecorder.start("enduro", false)
-        val t0 = 1_000_000L
-        TrackRecorder.onFix(LocationFix(55.0, 37.0, timeMillis = t0))
-        TrackRecorder.onFix(LocationFix(55.0001, 37.0, timeMillis = t0 + 1_000))
-        TrackRecorder.onFix(LocationFix(56.0, 38.0, timeMillis = t0 + 120_000))
-        val s = TrackRecorder.state.value
-        assertEquals(listOf(false, false, true), s.points.map { it.segStart })
-        assertTrue(s.distanceMeters < 100)
-        TrackRecorder.clear()
-        assertFalse(TrackRecorder.state.value.recording)
+        // The recorder autosaves on every fix: keep that out of the real NavData folder.
+        withTempHome {
+            TrackRecorder.configure(1, false)
+            TrackRecorder.start("enduro", false)
+            val t0 = 1_000_000L
+            TrackRecorder.onFix(LocationFix(55.0, 37.0, timeMillis = t0))
+            TrackRecorder.onFix(LocationFix(55.0001, 37.0, timeMillis = t0 + 1_000))
+            TrackRecorder.onFix(LocationFix(56.0, 38.0, timeMillis = t0 + 120_000))
+            val s = TrackRecorder.state.value
+            assertEquals(listOf(false, false, true), s.points.map { it.segStart })
+            assertTrue(s.distanceMeters < 100)
+            TrackRecorder.clear()
+            assertFalse(TrackRecorder.state.value.recording)
+        }
     }
 }
