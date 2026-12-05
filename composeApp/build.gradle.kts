@@ -158,4 +158,6 @@ tasks.named<Jar>("desktopJar") {
 // directory on the test runtime classpath by itself.
 tasks.named<Test>("desktopTest") {
     classpath += files("src/sharedAssets")
+    // Keep test logging out of the real NavData/logs/azimut.log.
+    systemProperty("azimut.logDir", layout.buildDirectory.dir("test-logs").get().asFile.absolutePath)
 }

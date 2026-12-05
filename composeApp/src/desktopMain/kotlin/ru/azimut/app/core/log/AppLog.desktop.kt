@@ -17,7 +17,9 @@ actual object AppLog {
     private val lock = Any()
     private val timeFormat = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
 
-    private val dir: File get() = File(PlatformFiles.navDataRoot(), "logs")
+    /** Unit tests point this at the build dir, so they never pollute the user log. */
+    private val dir: File
+        get() = System.getProperty("azimut.logDir")?.let { File(it) } ?: File(PlatformFiles.navDataRoot(), "logs")
     private val logFile: File get() = File(dir, "azimut.log")
 
     private fun record(
