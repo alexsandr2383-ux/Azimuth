@@ -572,3 +572,10 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
   и остаётся живой. Это те два места, где раньше ломалось тихо.
 - CI снова запускает Android-юнит-тесты (`:androidApp:testDebugUnitTest`), detekt сканирует и тесты.
 - Итог: **191 desktop + 4 Android = 195 тестов**, 0 падений; ktlint/detekt зелёные.
+
+### 0.9.1 (2026-12-05): внутренняя уборка и Android-тесты
+
+- `MapScreen` 2227 → 1941 строка (`MapTopStatusCard.kt`, `MapControls.kt`), `SettingsScreen` 1683 → 914,
+  `UiLanguage` в `core.text`, deprecated accessor иконок заменён явной зависимостью.
+- Robolectric-тесты: виджет без FINE не стартует запись, служба без FINE не выходит в foreground.
+- Сборка: 195 тестов (191 desktop + 4 Android), ktlint, detekt; release проверен на телефоне.
