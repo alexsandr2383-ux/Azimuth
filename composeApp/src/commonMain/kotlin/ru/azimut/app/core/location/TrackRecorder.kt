@@ -344,7 +344,7 @@ private fun TrackState.toTrack(continueId: String?): Track {
     val now = Clock.System.now().toEpochMilliseconds()
     // The default "Трек 776000" carries no information; at save time it becomes
     // "Трек dd.MM · длина". A user-chosen name is kept as is.
-    val trackWord = if (ru.azimut.app.ui.UiLanguage.en) "Track" else "Трек"
+    val trackWord = if (ru.azimut.app.core.text.UiLanguage.en) "Track" else "Трек"
     val defaultName = Regex("^(Трек|Track) \\d{6}$").matches(name) || name.isBlank()
     val resolvedName =
         if (defaultName) {

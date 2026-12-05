@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import ru.azimut.app.core.model.formatDistance
-import ru.azimut.app.ui.UiLanguage
+import ru.azimut.app.core.text.UiLanguage
 import ru.azimut.app.ui.map.poiLabelText
 
 /**

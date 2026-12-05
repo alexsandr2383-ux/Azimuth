@@ -1,6 +1,5 @@
 package ru.azimut.app.ui.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,32 +23,21 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Navigation
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.Route
-import androidx.compose.material.icons.filled.SatelliteAlt
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.draw.shadow
-import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -90,7 +78,6 @@ import ru.azimut.app.core.model.bearingDegrees
 import ru.azimut.app.core.model.distanceMeters
 import ru.azimut.app.core.model.formatCoord
 import ru.azimut.app.core.model.formatDistance
-import ru.azimut.app.core.model.formatSpeed
 import ru.azimut.app.core.platform.PlatformInfo
 import ru.azimut.app.core.platform.PlatformLocation
 import ru.azimut.app.core.fuel.FuelRangeResult
@@ -117,7 +104,6 @@ import ru.azimut.app.core.routing.RouteError
 import ru.azimut.app.core.routing.RouteRequest
 import ru.azimut.app.core.routing.RouteResult
 import ru.azimut.app.core.routing.SegmentDownloader
-import ru.azimut.app.ui.components.HoverTooltip
 import ru.azimut.app.ui.components.PlatformBackHandler
 import ru.azimut.app.ui.map.MapCamera
 import ru.azimut.app.ui.map.PlatformMap
@@ -870,9 +856,6 @@ fun MapScreen(
         }
     }
 
-    val startRecordingTooltip = tr("Начать запись трека (Ctrl+R)", "Start track recording (Ctrl+R)")
-    val stopRecordingTooltip = tr("Остановить запись трека (Ctrl+R)", "Stop track recording (Ctrl+R)")
-
     val exitHint = tr("Нажмите «Назад» ещё раз для выхода", "Press Back again to exit")
     LaunchedEffect(exitArmed) {
         if (exitArmed) {
@@ -1325,146 +1308,25 @@ fun MapScreen(
                 )
             }
 
-            // Top status: satellites used in the fix.
-            val accuracy = current?.accuracy
-            val badgeColor =
-                if (accuracy == null || accuracy > 30f) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                }
-            Column(
-                modifier =
-                    Modifier
-                        .align(Alignment.TopStart)
-                        .padding(top = 10.dp, start = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Surface(
-                    modifier =
-                        Modifier
-                            .gestureBarrier()
-                            // Never reach the POI/Layers buttons in the top-right corner.
-                            .widthIn(max = screenWidth - controlSize * 2 - controlSpacing - 30.dp)
-                            .clickable { infoExpanded = !infoExpanded },
-                    shape = MapButtonShape,
-                    color = MapPanelColor,
-                    contentColor = MapPanelContent,
-                    shadowElevation = 4.dp,
-                ) {
-                    Column {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp).horizontalScroll(rememberScrollState()),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                formatSpeed(current?.speed),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                            )
-                            Text(
-                                current?.altitude?.let { "▲ ${it.roundToInt()} " + tr("м", "m") } ?: "▲ —",
-                                style = MaterialTheme.typography.titleSmall,
-                            )
-                            Text(
-                                current
-                                    ?.bearing
-                                    ?.takeIf { (current.speed ?: 0f) >= MIN_COURSE_SPEED_MPS }
-                                    ?.let { "⌖ ${it.roundToInt()}°" } ?: "⌖ —",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MapAccent,
-                            )
-                            Icon(
-                                Icons.Filled.SatelliteAlt,
-                                contentDescription = tr("Спутники", "Satellites"),
-                                tint = badgeColor,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                satellites?.toString() ?: "—",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = badgeColor,
-                            )
-                            if (PlatformLocation.isSimulated) {
-                                Text(
-                                    tr("СИМ", "SIM"),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.secondary,
-                                )
-                            }
-                        }
-                        if (infoExpanded) {
-                            Column(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp)) {
-                                Text(
-                                    (if (current != null) formatCoord(current.lat, current.lon) else "—") +
-                                        (if (accuracy != null) " · ±${accuracy.roundToInt()} " + tr("м", "m") else ""),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1,
-                                )
-                                val distanceLabel = tr("Пробег", "Distance")
-                                val pointsLabel = tr("Точек", "Points")
-                                val baseLabel = tr("До базы", "To base")
-                                val rallyLabel = tr("До сбора", "To rally")
-                                val details = mutableListOf<Pair<String, String>>()
-                                details.add(distanceLabel to formatDistance(recorder.distanceMeters))
-                                details.add(pointsLabel to recorder.points.size.toString())
-                                settings.basePoint?.let { base ->
-                                    currentGeo?.let { position ->
-                                        details.add(baseLabel to formatDistance(distanceMeters(position, base)))
-                                    }
-                                }
-                                settings.rallyPoint?.let { rally ->
-                                    currentGeo?.let { position ->
-                                        details.add(rallyLabel to formatDistance(distanceMeters(position, rally)))
-                                    }
-                                }
-                                Row(
-                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    details.forEach { (label, value) ->
-                                        Text(
-                                            "$label $value",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Idle needs no card: the REC button already says "not recording".
-                if (recorder.recording) {
-                    RecordingStatusCard(
-                        recording = true,
-                        elapsedSec = recElapsedSec,
-                        points = recorder.points.size,
-                        distanceMeters = recorder.distanceMeters,
-                        rejectedAccuracy = recorder.rejectedAccuracy,
-                        onRecPressed = { onRecPressed() },
-                    )
-                }
-
-                corridorProgress?.let { (d, ttl) ->
-                    Surface(
-                        modifier = Modifier.gestureBarrier(),
-                        shape = MapButtonShape,
-                        color = MapPanelColor,
-                        contentColor = MapPanelContent,
-                        shadowElevation = 4.dp,
-                    ) {
-                        Text(
-                            tr("Карты маршрута: ", "Route maps: ") + "$d/$ttl",
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        )
-                    }
-                }
-            }
+            MapTopStatusCard(
+                current = current,
+                currentGeo = currentGeo,
+                satellites = satellites,
+                basePoint = settings.basePoint,
+                rallyPoint = settings.rallyPoint,
+                expanded = infoExpanded,
+                onToggle = { infoExpanded = !infoExpanded },
+                recording = recorder.recording,
+                elapsedSec = recElapsedSec,
+                pointCount = recorder.points.size,
+                traveledMeters = recorder.distanceMeters,
+                rejectedAccuracy = recorder.rejectedAccuracy,
+                corridorProgress = corridorProgress,
+                screenWidth = screenWidth,
+                controlSize = controlSize,
+                controlSpacing = controlSpacing,
+                onRecPressed = { onRecPressed() },
+            )
 
             pickTarget?.let { target ->
                 Surface(
@@ -1558,210 +1420,62 @@ fun MapScreen(
                 }
             }
 
-            // Right side controls; the strip swallows taps so misses hit nothing.
-            // In landscape (~390 dp high) the centred strip used to run into «Поиск» above and
-            // the menu button below. Keep it between those corners and scroll when it does not
-            // fit, so the buttons never overlap whatever the screen height is.
-            val railReserve = controlSize * 2 + controlSpacing + 16.dp
-            val railMaxHeight = (screenHeight - railReserve * 2).coerceAtLeast(controlSize * 2 + controlSpacing)
-            Column(
-                modifier =
-                    Modifier
-                        .align(Alignment.CenterEnd)
-                        .heightIn(max = railMaxHeight)
-                        .padding(top = 10.dp, end = 10.dp, bottom = 10.dp)
-                        .verticalScroll(rememberScrollState())
-                        .gestureBarrier(),
-                verticalArrangement = Arrangement.spacedBy(controlSpacing),
-                horizontalAlignment = Alignment.End,
-            ) {
-                HoverTooltip(if (recorder.recording) stopRecordingTooltip else startRecordingTooltip) {
-                    FilledIconButton(
-                        onClick = { onRecPressed() },
-                        modifier = Modifier.size(recordSize).shadow(4.dp, MapButtonShape),
-                        shape = MapButtonShape,
-                        colors =
-                            IconButtonDefaults.filledIconButtonColors(
-                                containerColor = if (recorder.recording) MapRecordRed else MapPanelColor,
-                                contentColor = if (recorder.recording) Color.White else MapPanelContent,
-                            ),
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                imageVector = if (recorder.recording) Icons.Filled.Stop else Icons.Filled.FiberManualRecord,
-                                contentDescription = if (recorder.recording) tr("Остановить", "Stop") else tr("Записать", "Record"),
-                                tint = if (recorder.recording) Color.White else MapRecordRed,
-                                modifier = Modifier.size(if (compact) 20.dp else 24.dp),
-                            )
-                            Text(
-                                if (recorder.recording) "STOP" else "REC",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                            )
-                        }
-                    }
-                }
-
-                if (recorder.recording) {
-                    MapControl(
-                        Icons.Filled.Pause,
-                        if (recorder.paused) {
-                            tr("Продолжить запись", "Resume recording")
-                        } else {
-                            tr("Пауза записи", "Pause recording")
-                        },
-                        recorder.paused,
-                        size = controlSize,
-                    ) { TrackRecorder.setPaused(!recorder.paused) }
-                }
-
-                MapControl(
-                    Icons.Filled.Route,
-                    tr("Маршрут", "Route"),
-                    routeResult?.ok == true,
-                    size = controlSize,
-                ) {
+            // Shared caption: the «Маршрут» control and the route card below.
+            val routeLabel = tr("Маршрут", "Route")
+            MapControlStack(
+                settings = settings,
+                onSettingsChange = onSettingsChange,
+                recording = recorder.recording,
+                paused = recorder.paused,
+                pointCount = recorder.points.size,
+                routeActive = routeResult?.ok == true,
+                tracksShown = backgroundTracks.isNotEmpty() || shownTrack != null,
+                orientation = orientation,
+                mapBearing = mapBearing,
+                cameraBearing = cameraBearing,
+                currentGeo = currentGeo,
+                camera = camera,
+                showMenu = showMenu,
+                routeLabel = routeLabel,
+                controlSize = controlSize,
+                controlSpacing = controlSpacing,
+                recordSize = recordSize,
+                compact = compact,
+                screenHeight = screenHeight,
+                onRecPressed = { onRecPressed() },
+                onOpenRoute = {
                     routeDialogOpen = true
                     secondaryMenu = null
-                }
-
-                MapControl(
-                    Icons.Filled.Explore,
-                    orientationLabel(orientation),
-                    orientation == "course",
-                    iconRotation = -mapBearing,
-                    size = controlSize,
-                ) {
-                    // A manual rotation is corrected first; the next tap switches the mode.
-                    val actual = cameraBearing
-                    val manualRotation =
-                        actual != null &&
-                            ((actual - mapBearing + 540f) % 360f - 180f).let { it > 3f || it < -3f }
-                    if (manualRotation) {
-                        orientationReset++
+                },
+                onOrientationReset = { orientationReset++ },
+                onRecenter = { recenter++ },
+                onShowMenuChange = { showMenu = it },
+                onOpenPoints = onOpenPoints,
+                onOpenJournal = onOpenJournal,
+                onOpenRoutes = onOpenRoutes,
+                onOpenSettings = onOpenSettings,
+                onOpenHelp = onOpenHelp,
+                onOpenTools = onOpenTools,
+                onDownloadPoi = { downloadPoiHere() },
+                onDownloadArea = { areaDownload++ },
+                onSaveBase = {
+                    val fix = recorder.lastFix
+                    if (fix == null) {
+                        message = noFixMessage
                     } else {
-                        onSettingsChange(
-                            settings.copy(orientationMode = if (orientation == "course") "north" else "course"),
-                        )
+                        onSettingsChange(settings.copy(baseLat = fix.lat, baseLon = fix.lon))
+                        message = baseSavedMessage
                     }
-                }
-            }
-
-            // Bottom-right: back to my location, Menu right under it.
-            Column(
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .navigationBarsPadding()
-                        .padding(end = 10.dp, bottom = 10.dp)
-                        .gestureBarrier(),
-                verticalArrangement = Arrangement.spacedBy(controlSpacing),
-                horizontalAlignment = Alignment.End,
-            ) {
-                if (currentGeo != null && camera != null) {
-                    MapControl(
-                        Icons.Filled.MyLocation,
-                        tr("К текущему местоположению", "Back to location"),
-                        size = controlSize,
-                    ) { recenter++ }
-                }
-                MapControl(Icons.Filled.Menu, tr("Меню", "Menu"), size = controlSize) { showMenu = true }
-                if (showMenu) {
-                    MapMenuSheet(
-                        onDismiss = { showMenu = false },
-                        onPoints = {
-                            showMenu = false
-                            onOpenPoints()
-                        },
-                        onJournal = {
-                            showMenu = false
-                            onOpenJournal()
-                        },
-                        onRoutes = {
-                            showMenu = false
-                            onOpenRoutes()
-                        },
-                        onSettings = {
-                            showMenu = false
-                            onOpenSettings()
-                        },
-                        onHelp = {
-                            showMenu = false
-                            onOpenHelp()
-                        },
-                        onTools =
-                            onOpenTools?.let { open ->
-                                (
-                                    {
-                                        showMenu = false
-                                        open()
-                                    }
-                                )
-                            },
-                        onDownloadPoi = {
-                            showMenu = false
-                            downloadPoiHere()
-                        },
-                        onDownloadArea =
-                            if (PlatformInfo.isDesktop) {
-                                null
-                            } else {
-                                (
-                                    {
-                                        showMenu = false
-                                        areaDownload++
-                                    }
-                                )
-                            },
-                        baseSet = settings.basePoint != null,
-                        baseDistanceText =
-                            currentGeo?.let { here ->
-                                settings.basePoint?.let { base -> formatDistance(distanceMeters(here, base)) }
-                            },
-                        onSaveBase = {
-                            showMenu = false
-                            val fix = recorder.lastFix
-                            if (fix == null) {
-                                message = noFixMessage
-                            } else {
-                                onSettingsChange(settings.copy(baseLat = fix.lat, baseLon = fix.lon))
-                                message = baseSavedMessage
-                            }
-                        },
-                        susaninOn = settings.susaninEnabled,
-                        onToggleSusanin = {
-                            val next = !settings.susaninEnabled
-                            onSettingsChange(settings.copy(susaninEnabled = next))
-                            TrackRecorder.setSusanin(next)
-                        },
-                        onExitHere =
-                            if (settings.susaninEnabled) {
-                                (
-                                    {
-                                        showMenu = false
-                                        showExit = true
-                                    }
-                                )
-                            } else {
-                                null
-                            },
-                        recording = recorder.recording,
-                        pointCount = recorder.points.size,
-                        poisShown = settings.showPois,
-                        onTogglePois = { onSettingsChange(settings.copy(showPois = !settings.showPois)) },
-                        // A track followed from the journal also counts as "tracks shown":
-                        // without it the menu claimed "hidden" and the tap turned everything on.
-                        tracksShown = backgroundTracks.isNotEmpty() || shownTrack != null,
-                        onToggleTracks = {
-                            if (backgroundTracks.isEmpty() && shownTrack == null) {
-                                onShowAllTracks()
-                            } else {
-                                onHideAllTracks()
-                            }
-                        },
-                    )
-                }
-            }
+                },
+                onToggleTracks = {
+                    if (backgroundTracks.isEmpty() && shownTrack == null) {
+                        onShowAllTracks()
+                    } else {
+                        onHideAllTracks()
+                    }
+                },
+                onExitHere = { showExit = true },
+            )
 
             // Bottom info
             Column(
@@ -1854,9 +1568,9 @@ fun MapScreen(
                                 }
                                 Text(
                                     if (routeCollapsed) {
-                                        tr("Маршрут", "Route") + " · " + routeSummary(result)
+                                        routeLabel + " · " + routeSummary(result)
                                     } else {
-                                        tr("Маршрут", "Route")
+                                        routeLabel
                                     },
                                     style = MaterialTheme.typography.titleSmall,
                                     maxLines = 1,

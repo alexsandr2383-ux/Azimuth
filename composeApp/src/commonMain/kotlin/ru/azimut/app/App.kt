@@ -717,7 +717,7 @@ fun App() {
 
     // Core formatters (units, bearings, track names) read the language from UiLanguage; set it
     // here, not in the auto-scan effect which may return early.
-    ru.azimut.app.ui.UiLanguage.code = settings.language
+    ru.azimut.app.core.text.UiLanguage.code = settings.language
     CompositionLocalProvider(LocalLang provides settings.language) {
         AzimutTheme(darkTheme = settings.theme != "light") {
             PlatformBackHandler(enabled = screen != Screen.Map) { goBack() }

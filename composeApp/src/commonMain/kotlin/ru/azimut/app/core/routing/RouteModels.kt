@@ -128,7 +128,7 @@ fun RouteRequest.routingProfileFile(): String {
 }
 
 fun formatRouteDuration(seconds: Int): String {
-    val en = ru.azimut.app.ui.UiLanguage.en
+    val en = ru.azimut.app.core.text.UiLanguage.en
     if (seconds < 60) return if (en) "${seconds}s" else "$seconds с"
     val hours = seconds / 3600
     val minutes = (seconds % 3600) / 60

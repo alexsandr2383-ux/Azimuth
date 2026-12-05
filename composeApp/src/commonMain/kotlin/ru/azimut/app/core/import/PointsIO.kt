@@ -181,7 +181,7 @@ object PointsIO {
                     .getOrNull(2)
                     ?.trim()
                     .orEmpty()
-                    .ifBlank { if (ru.azimut.app.ui.UiLanguage.en) "Point ${index + 1}" else "Точка ${index + 1}" }
+                    .ifBlank { if (ru.azimut.app.core.text.UiLanguage.en) "Point ${index + 1}" else "Точка ${index + 1}" }
             val description = cells.getOrNull(3)?.trim().orEmpty()
             val category = cells.getOrNull(4)?.trim().orEmpty()
             result.add(
@@ -254,7 +254,7 @@ object PointsIO {
             val props = feature["properties"] as? JsonObject
             val name =
                 props?.get("name")?.let { (it as? JsonPrimitive)?.content }
-                    ?: if (ru.azimut.app.ui.UiLanguage.en) "Point ${index + 1}" else "Точка ${index + 1}"
+                    ?: if (ru.azimut.app.core.text.UiLanguage.en) "Point ${index + 1}" else "Точка ${index + 1}"
             val description = props?.get("description")?.let { (it as? JsonPrimitive)?.content }.orEmpty()
             val category = props?.get("category")?.let { (it as? JsonPrimitive)?.content }.orEmpty()
             result.add(

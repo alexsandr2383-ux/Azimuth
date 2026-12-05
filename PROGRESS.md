@@ -529,7 +529,7 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
   не затрагиваются).
 - `gradle-wrapper.properties`: добавлен `distributionSha256Sum` для Gradle 9.9.3.
 - Компилятор: `-Xexpect-actual-classes` — убраны ~30 предупреждений Beta.
-- Тестов теперь **191** (189 desktop + 2 androidUnit), 0 падений; ktlint/detekt зелёные.
+- Тестов **191** (desktop), 0 падений; ktlint/detekt зелёные.
 
 ### 0.9.0 (2026-12-05): разделение на :composeApp и :androidApp (AGP 9 без обхода)
 
@@ -546,6 +546,19 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
   Gradle 9.9.3, AGP 9.5.3, Kotlin 2.3.21.
 - `androidUnitTest` растворён в `desktopTest` (перенесённый `SharedFormattingTest`), ktlint/detekt
   подключены и к app-модулю; CI переведён на задачи `:androidApp`.
-- Проверки: desktopTest **193**, ktlint, detekt, debug и release собираются, release подписан тем же
+- Проверки: desktopTest **191**, ktlint, detekt, debug и release собираются, release подписан тем же
   ключом, ставится на телефон. Экранный прогон release не сделан: телефон был занят звонком,
   экран не отдавал кадры. Релиз 0.9.0 пока не публиковался.
+
+### Разбор MapScreen и перенос UiLanguage (2026-12-05)
+
+- `MapScreen.kt`: 2227 → **1941 строка**. Верхняя карточка статуса → `MapTopStatusCard.kt` (202),
+  правая колонка управления и нижний узел с меню → `MapControls.kt` (279). Оба — `BoxScope`-
+  расширения, чтобы сохранить `Modifier.align` и z-order; состояние осталось в экране, наружу
+  переданы значения и колбэки. Проверено на телефоне: карта, подписи, кнопки на месте,
+  переключатель POI работает (подписи скрываются/возвращаются).
+- `UiLanguage` переехал в `ru.azimut.app.core.text` — `core` больше не зависит от `ui`.
+- `compose.materialIconsExtended` (deprecated accessor) заменён явной зависимостью
+  `org.jetbrains.compose.material:material-icons-extended:1.7.3`.
+- Тестов фактически **191** (прежняя цифра 193 включала устаревшие Android-результаты в
+  `build/test-results`); ktlint/detekt зелёные, debug на телефоне.

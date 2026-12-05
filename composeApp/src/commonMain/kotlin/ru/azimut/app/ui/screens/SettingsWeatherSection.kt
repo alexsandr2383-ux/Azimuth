@@ -169,7 +169,7 @@ fun SettingsWeatherSection(
                 val hh = entry.time.substringAfter('T').take(5)
                 val temp = entry.temperatureC?.let { "${it.roundToInt()}°C" } ?: "—"
                 val precip = entry.precipitationPercent?.let { "$it%" } ?: "—"
-                val wind = entry.windMs?.let { "${it.roundToInt()} ${ru.azimut.app.ui.UiLanguage.windUnit}" } ?: "—"
+                val wind = entry.windMs?.let { "${it.roundToInt()} ${ru.azimut.app.core.text.UiLanguage.windUnit}" } ?: "—"
                 Text("$hh · $temp · ${if (settings.language == "en") "rain" else "дождь"} $precip · $wind", style = rowStyle, maxLines = 1)
             }
         }

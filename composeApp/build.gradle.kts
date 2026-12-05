@@ -57,7 +57,8 @@ kotlin {
                 implementation(compose.runtime)
                 implementation(compose.foundation)
                 implementation(compose.material3)
-                implementation(compose.materialIconsExtended)
+                // The Compose Multiplatform accessor is deprecated (pinned to 1.7.3 and no longer updated); the icon set itself is a standalone vector artifact.
+                implementation("org.jetbrains.compose.material:material-icons-extended:1.7.3")
                 implementation(compose.ui)
                 implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.kotlinx.serialization.json)
