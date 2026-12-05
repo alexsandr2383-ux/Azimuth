@@ -185,16 +185,19 @@ object TrackRecorder {
         val segStart = previous != null && (breakNext || gap)
         breakNext = false
         val point =
-            TrackPoint(
-                segStart = segStart,
-                lat = fix.lat,
-                lon = fix.lon,
-                altitude = fix.altitude,
-                timeMillis = fix.timeMillis,
-                accuracy = fix.accuracy,
-                speed = fix.speed,
-                bearing = fix.bearing,
-                susanin = current.susanin,
+            ru.azimut.app.core.model.AltitudeFilter.sanitize(
+                TrackPoint(
+                    segStart = segStart,
+                    lat = fix.lat,
+                    lon = fix.lon,
+                    altitude = fix.altitude,
+                    timeMillis = fix.timeMillis,
+                    accuracy = fix.accuracy,
+                    speed = fix.speed,
+                    bearing = fix.bearing,
+                    susanin = current.susanin,
+                ),
+                previous,
             )
         val add =
             if (previous == null || segStart) {

@@ -291,7 +291,16 @@ class TrackStore {
         val text = PlatformFiles.readText("tracks/$id.gpx") ?: return null
         return runCatching { Gpx.parseImport(text).tracks.firstOrNull() }.getOrNull()?.let { track ->
             val summary = list().firstOrNull { it.id == id }
-            track.copy(id = id, name = summary?.name ?: track.name, kind = summary?.kind ?: track.kind)
+            track.copy(
+                id = id,
+                name = summary?.name ?: track.name,
+                kind = summary?.kind ?: track.kind,
+                // Barometric/GPS spikes would ruin the profile, the totals and the grades.
+                points =
+                    ru.azimut.app.core.model
+                        .AltitudeFilter
+                        .clean(track.points),
+            )
         }
     }
 
