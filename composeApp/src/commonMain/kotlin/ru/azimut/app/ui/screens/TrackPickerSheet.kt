@@ -92,7 +92,6 @@ internal fun TrackPickerSheet(
                         Modifier.fillMaxWidth().clickable { onToggle(track.id, !shown) }.padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Checkbox(checked = shown, onCheckedChange = { onToggle(track.id, it) })
                         Column(Modifier.weight(1f)) {
                             Text(track.name, style = MaterialTheme.typography.bodyLarge)
                             Text(
@@ -102,6 +101,7 @@ internal fun TrackPickerSheet(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        Checkbox(checked = shown, onCheckedChange = { onToggle(track.id, it) })
                         val hex = colors[track.id]
                         Box(
                             Modifier

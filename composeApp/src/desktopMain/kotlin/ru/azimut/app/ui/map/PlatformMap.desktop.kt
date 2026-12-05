@@ -825,9 +825,9 @@ actual fun PlatformMap(
                 val custom = backgroundTrackColors.getOrNull(trackIndex)
                 val savedTrackColor =
                     if (custom != null) {
-                        parseHexColor(custom).copy(alpha = 0.9f)
+                        parseHexColor(custom)
                     } else {
-                        Color(BG_TRACK_COLORS[trackIndex % BG_TRACK_COLORS.size]).copy(alpha = 0.9f)
+                        Color(BG_TRACK_COLORS[trackIndex % BG_TRACK_COLORS.size])
                     }
                 for (pieceIndex in pieces.indices) {
                     val line = pieces[pieceIndex]
@@ -836,7 +836,7 @@ actual fun PlatformMap(
                             color = savedTrackColor,
                             start = project(line[i - 1].lat, line[i - 1].lon),
                             end = project(line[i].lat, line[i].lon),
-                            strokeWidth = 3.dp.toPx(),
+                            strokeWidth = 5.dp.toPx(),
                         )
                     }
                     // Join the previous piece to this one as a gap.
@@ -946,7 +946,7 @@ actual fun PlatformMap(
                             color = if (trail) Color(ROUTE_TRAIL_COLOR) else Color(ROUTE_LINE_COLOR),
                             start = project(a.lat, a.lon),
                             end = project(b.lat, b.lon),
-                            strokeWidth = 5.dp.toPx(),
+                            strokeWidth = 7.dp.toPx(),
                             pathEffect = if (trail) trailDash else null,
                         )
                     }
@@ -1045,7 +1045,7 @@ actual fun PlatformMap(
                         color = if (b.segStart) Color(0xFF455A64) else color,
                         start = project(a.lat, a.lon),
                         end = project(b.lat, b.lon),
-                        strokeWidth = 4.dp.toPx(),
+                        strokeWidth = 6.dp.toPx(),
                         pathEffect = if (b.segStart) PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 8.dp.toPx())) else null,
                     )
                 }
