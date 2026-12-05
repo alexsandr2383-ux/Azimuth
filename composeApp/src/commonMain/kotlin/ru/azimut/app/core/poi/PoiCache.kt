@@ -30,6 +30,8 @@ object PoiCache {
             "https://overpass.kumi.systems/api/interpreter",
             "https://overpass.private.coffee/api/interpreter",
             "https://overpass.osm.ch/api/interpreter",
+            "https://overpass.openstreetmap.ru/api/interpreter",
+            "https://overpass.osm.jp/api/interpreter",
         )
     private val json = Json { ignoreUnknownKeys = true }
 

@@ -255,6 +255,8 @@ fun MapScreen(
     var showTrackPicker by remember { mutableStateOf(false) }
     var areaDataDialog by remember { mutableStateOf(false) }
     var poiFetchTick by remember { mutableStateOf(0) }
+    var zonesFetchTick by remember { mutableStateOf(0) }
+    var zonesFetchBusy by remember { mutableStateOf(false) }
     var secondaryMenu by remember { mutableStateOf<SecondaryMenu?>(null) }
 
     // Fuel ramps: recomputed when the route result or the fuel settings change (off = tank/consumption 0).
@@ -1068,6 +1070,11 @@ fun MapScreen(
         val poiNoNetMsg = tr("Нет сети или сервис недоступен — POI не загружены.", "No network or service unreachable — POI not downloaded.")
         val poiBusyMsg = tr("Сервис POI занят, попробуйте позже.", "POI service busy, try later.")
         val poiFailedMsg = tr("Не удалось загрузить POI.", "Could not download POI.")
+        val zonesOkMessage = tr("Зоны ООПТ загружены: ", "Protected zones downloaded: ")
+        val zonesEmptyMessage = tr("В этой области зон ООПТ не найдено.", "No protected zones found here.")
+        val zonesNoNetMessage = tr("Нет сети — зоны ООПТ не загружены.", "No network — zones not downloaded.")
+        val zonesBusyMessage = tr("Сервис Overpass занят, повторите позже.", "Overpass is busy, try again later.")
+        val zonesFailedMessage = tr("Не удалось загрузить зоны ООПТ.", "Could not download protected zones.")
 
         fun downloadPoiHere() {
             if (poiBusy) return
@@ -1115,6 +1122,27 @@ fun MapScreen(
         }
         LaunchedEffect(poiFetchTick) {
             if (poiFetchTick > 0) downloadPoiHere()
+        }
+        LaunchedEffect(zonesFetchTick) {
+            if (zonesFetchTick == 0) return@LaunchedEffect
+            val center = currentGeo ?: camera?.let { GeoPoint(it.lat, it.lon) } ?: return@LaunchedEffect
+            zonesFetchBusy = true
+            val result =
+                withContext(Dispatchers.IO) {
+                    ru.azimut.app.core.protected
+                        .OverpassZones
+                        .fetchAround(center.lat, center.lon, 0.5)
+                }
+            zonesFetchBusy = false
+            localZonesReload++
+            message =
+                when (result.outcome) {
+                    ru.azimut.app.core.protected.OverpassZones.Outcome.OK -> zonesOkMessage + result.zones
+                    ru.azimut.app.core.protected.OverpassZones.Outcome.EMPTY -> zonesEmptyMessage
+                    ru.azimut.app.core.protected.OverpassZones.Outcome.NO_NET -> zonesNoNetMessage
+                    ru.azimut.app.core.protected.OverpassZones.Outcome.SERVER_BUSY -> zonesBusyMessage
+                    ru.azimut.app.core.protected.OverpassZones.Outcome.FAILED -> zonesFailedMessage
+                }
         }
         LaunchedEffect(camera) {
             val c = camera ?: return@LaunchedEffect
@@ -1850,6 +1878,15 @@ fun MapScreen(
                     }
                     TextButton(onClick = { poiFetchTick++ }) {
                         Text(tr("POI этой области (OpenStreetMap)", "POI of this area (OpenStreetMap)"))
+                    }
+                    TextButton(enabled = !zonesFetchBusy, onClick = { zonesFetchTick++ }) {
+                        Text(
+                            if (zonesFetchBusy) {
+                                tr("Загрузка зон ООПТ…", "Fetching protected zones…")
+                            } else {
+                                tr("Зоны ООПТ этой области (OSM)", "Protected zones here (OSM)")
+                            },
+                        )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("Рельеф (тени и уклоны)", "Terrain (hillshade and slopes)"), modifier = Modifier.weight(1f))
