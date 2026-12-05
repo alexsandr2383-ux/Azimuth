@@ -44,6 +44,7 @@ internal fun MapContextMenu(
     onNavigateTo: (Waypoint) -> Unit,
     onDeletePoint: (Waypoint) -> Unit,
     onAddPoint: (GeoPoint) -> Unit,
+    onFetchPhotos: (Waypoint) -> Unit = {},
 ) {
     if (menu == null) return
     // A tap counts as a waypoint hit when it lands within 24 dp of a saved point
@@ -93,5 +94,6 @@ internal fun MapContextMenu(
         onNavigateTo = onNavigateTo,
         onDeletePoint = onDeletePoint,
         onAddPoint = onAddPoint,
+        onFetchPhotos = onFetchPhotos,
     )
 }

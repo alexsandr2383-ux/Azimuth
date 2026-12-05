@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.SaveAlt
@@ -72,6 +73,8 @@ internal fun PlaceSheet(
     onNavigateTo: (Waypoint) -> Unit,
     onDeletePoint: (Waypoint) -> Unit,
     onAddPoint: (GeoPoint) -> Unit,
+    /** Loads Wikimedia Commons photos of the point and stores them locally. */
+    onFetchPhotos: (Waypoint) -> Unit = {},
 ) {
     fun act(block: () -> Unit): () -> Unit =
         {
@@ -149,6 +152,13 @@ internal fun PlaceSheet(
                 if (hitPoint != null) {
                     MenuDivider()
                     MenuRow(Icons.Filled.Explore, Color(0xFF0F766E), tr("Компас: к этой точке", "Compass: navigate to it"), act { onNavigateTo(hitPoint) })
+                    MenuDivider()
+                    MenuRow(
+                        Icons.Filled.PhotoCamera,
+                        Color(0xFF0891B2),
+                        tr("Фото из Wikimedia", "Photos from Wikimedia"),
+                        act { onFetchPhotos(hitPoint) },
+                    )
                     MenuDivider()
                     MenuRow(Icons.Filled.Delete, Color(0xFFFF3B30), tr("Удалить точку", "Delete point"), act { onDeletePoint(hitPoint) })
                 }

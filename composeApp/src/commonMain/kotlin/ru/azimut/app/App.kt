@@ -53,6 +53,7 @@ import ru.azimut.app.core.storage.TrackStore
 import ru.azimut.app.ui.LocalLang
 import ru.azimut.app.ui.components.PlatformBackHandler
 import ru.azimut.app.ui.components.ShareFeedback
+import ru.azimut.app.core.photo.WikimediaPhotos
 import ru.azimut.app.ui.components.deletePhoto
 import ru.azimut.app.ui.components.deleteVoice
 import ru.azimut.app.ui.screens.AboutScreen
@@ -355,6 +356,51 @@ fun App() {
         persistPoints(before, before.filter { it.id != point.id })
         point.photos.forEach(::deletePhoto)
         point.voiceNotes.forEach(::deleteVoice)
+    }
+    // Wikimedia Commons photos of the point: downloaded once, then they are ordinary local
+    // photos (offline, shareable). Author and licence go into the description.
+    val commonsNoPhotos = tr("Поблизости нет фото Wikimedia", "No Wikimedia photos nearby")
+    val commonsAdded = tr("Добавлено фото из Wikimedia: ", "Photos added from Wikimedia: ")
+    val commonsFailed = tr("Не удалось скачать фото", "Could not download the photos")
+    val importCommonsPhotos: (Waypoint) -> Unit = { point ->
+        appScope.launch {
+            val found =
+                withContext(Dispatchers.IO) {
+                    runCatching { WikimediaPhotos.findNearby(point.lat, point.lon) }.getOrDefault(emptyList())
+                }
+            if (found.isEmpty()) {
+                ShareFeedback.show(commonsNoPhotos)
+            } else {
+                val added = mutableListOf<String>()
+                val credits = mutableListOf<String>()
+                found.take(3).forEachIndexed { index, photo ->
+                    val bytes =
+                        withContext(Dispatchers.IO) {
+                            runCatching { WikimediaPhotos.downloadImage(photo) }.getOrNull()
+                        } ?: return@forEachIndexed
+                    val name = "commons-${System.currentTimeMillis()}-$index.jpg"
+                    val saved =
+                        withContext(Dispatchers.IO) {
+                            runCatching { PlatformFiles.writeBytes("photos/$name", bytes) }.isSuccess
+                        }
+                    if (saved) {
+                        added += name
+                        credits += "${photo.title} — ${photo.author.ifBlank { "Wikimedia Commons" }}, ${photo.license}"
+                    }
+                }
+                if (added.isEmpty()) {
+                    ShareFeedback.show(commonsFailed)
+                } else {
+                    updatePoint(
+                        point.copy(
+                            photos = point.photos + added,
+                            description = (point.description.trim() + "\n" + credits.joinToString("\n")).trim(),
+                        ),
+                    )
+                    ShareFeedback.show(commonsAdded + added.size)
+                }
+            }
+        }
     }
     val importGpx: suspend (String, String) -> GpxImportOutcome = { fileName, xml ->
         val parsed =
@@ -754,6 +800,7 @@ fun App() {
                                         onDeletePoint = deletePoint,
                                         onOpenJournal = { navigate(Screen.Journal) },
                                         onOpenPlanner = { screen = Screen.RoutePlanner },
+                                        onFetchPointPhotos = importCommonsPhotos,
                                         onExternalPick =
                                             RoutePlanDraft.pick?.let { target ->
                                                 { point ->

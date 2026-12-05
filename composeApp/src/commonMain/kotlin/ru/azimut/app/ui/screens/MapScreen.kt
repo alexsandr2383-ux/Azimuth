@@ -105,6 +105,8 @@ fun MapScreen(
     onDeletePoint: (Waypoint) -> Unit = {},
     onOpenJournal: () -> Unit,
     onOpenPlanner: () -> Unit = {},
+    /** Downloads Wikimedia Commons photos for a saved point (stored locally afterwards). */
+    onFetchPointPhotos: (Waypoint) -> Unit = {},
     /** Route planner asked for a point: every map tap goes there instead of opening the place card. */
     onExternalPick: ((GeoPoint) -> Unit)? = null,
     /** Show/hide every saved track at once from the map menu. */
@@ -1315,6 +1317,7 @@ fun MapScreen(
                 onNavigateTo = { navTarget.value = it },
                 onDeletePoint = { onDeletePoint(it) },
                 onAddPoint = { picked = it },
+                onFetchPhotos = onFetchPointPhotos,
             )
 
             renamingTrack?.let { track ->
