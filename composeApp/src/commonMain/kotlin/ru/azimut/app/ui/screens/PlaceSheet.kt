@@ -9,7 +9,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Explore
@@ -60,7 +59,6 @@ internal fun PlaceSheet(
     onRenameTrack: (Track) -> Unit,
     onDeleteTrack: (Track) -> Unit,
     onExportTrack: (Track) -> Unit,
-    onCopyCoords: (Waypoint) -> Unit,
     onNavigateTo: (Waypoint) -> Unit,
     onDeletePoint: (Waypoint) -> Unit,
     onAddPoint: (GeoPoint) -> Unit,
@@ -120,8 +118,6 @@ internal fun PlaceSheet(
                         tr("Поделиться", "Share"),
                         act { Share.shareText(shareText) },
                     )
-                    MenuDivider()
-                    MenuRow(Icons.Filled.ContentCopy, Color(0xFF8E8E93), tr("Копировать координаты", "Copy coordinates"), act { onCopyCoords(hitPoint) })
                     MenuDivider()
                     MenuRow(Icons.Filled.Explore, Color(0xFF0F766E), tr("Компас: к этой точке", "Compass: navigate to it"), act { onNavigateTo(hitPoint) })
                     MenuDivider()
