@@ -1,19 +1,13 @@
 package ru.azimut.app
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.ui.unit.dp
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -41,7 +35,6 @@ import ru.azimut.app.core.model.AppSettings
 import ru.azimut.app.core.model.Track
 import ru.azimut.app.core.model.TrackSummary
 import ru.azimut.app.core.model.Waypoint
-import ru.azimut.app.core.model.formatDistance
 import ru.azimut.app.core.platform.AppCommands
 import ru.azimut.app.core.platform.PlatformFiles
 import ru.azimut.app.core.platform.PlatformInfo
@@ -921,83 +914,36 @@ fun App() {
                 }
             }
 
-            // «Назад» closes the app-level dialogs too: they are declared after the global
-            // handler above, so they win while open.
-            PlatformBackHandler(enabled = startupScanMessage != null) { startupScanMessage = null }
-            PlatformBackHandler(enabled = pendingRecovery != null) { pendingRecovery = null }
-
-            pointsSaveError?.let { text ->
-                AlertDialog(
-                    onDismissRequest = { pointsSaveError = null },
-                    title = { Text(tr("Сохранение точек", "Saving points")) },
-                    text = { Text(text) },
-                    confirmButton = {
-                        TextButton(onClick = { pointsSaveError = null }) { Text("OK") }
-                    },
-                )
-            }
-
-            startupScanMessage?.let { text ->
-                AlertDialog(
-                    onDismissRequest = { startupScanMessage = null },
-                    title = { Text(tr("Автоимпорт", "Auto-import")) },
-                    text = { Text(text) },
-                    confirmButton = {
-                        TextButton(onClick = { startupScanMessage = null }) { Text("OK") }
-                    },
-                )
-            }
-
-            pendingRecovery?.let { track ->
-                AlertDialog(
-                    onDismissRequest = { pendingRecovery = null },
-                    title = { Text(tr("Незавершённая запись", "Unfinished recording")) },
-                    text = {
-                        Text(
-                            tr(
-                                "Найден автосейв «${track.name}»: ${track.points.size} точек, " +
-                                    "${formatDistance(track.distanceMeters)}.",
-                                "Found autosave \"${track.name}\": ${track.points.size} points, " +
-                                    "${formatDistance(track.distanceMeters)}.",
-                            ),
-                        )
-                    },
-                    confirmButton = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = {
-                                if (TrackRecorder.restore(track)) {
-                                    PlatformLocation.start()
-                                    pendingRecovery = null
-                                    screen = Screen.Map
-                                }
-                            }) {
-                                Text(tr("Продолжить", "Resume"))
-                            }
-                            TextButton(onClick = {
-                                // GPX serialization + index rewrite — off the UI thread.
-                                appScope.launch(Dispatchers.IO) {
-                                    val ok = runCatching { trackStore.save(track) }.isSuccess
-                                    if (ok) {
-                                        trackStore.clearAutosave()
-                                        summaries = trackStore.list()
-                                        pendingRecovery = null
-                                    }
-                                }
-                            }) {
-                                Text(tr("Сохранить", "Save"))
-                            }
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = {
+            AppStateDialogs(
+                pointsSaveError = pointsSaveError,
+                startupScanMessage = startupScanMessage,
+                pendingRecovery = pendingRecovery,
+                onDismissPointsError = { pointsSaveError = null },
+                onDismissStartupScan = { startupScanMessage = null },
+                onDismissRecovery = { pendingRecovery = null },
+                onResumeRecovery = { track ->
+                    if (TrackRecorder.restore(track)) {
+                        PlatformLocation.start()
+                        pendingRecovery = null
+                        screen = Screen.Map
+                    }
+                },
+                onSaveRecovery = { track ->
+                    // GPX serialization + index rewrite — off the UI thread.
+                    appScope.launch(Dispatchers.IO) {
+                        val ok = runCatching { trackStore.save(track) }.isSuccess
+                        if (ok) {
                             trackStore.clearAutosave()
+                            summaries = trackStore.list()
                             pendingRecovery = null
-                        }) {
-                            Text(tr("Удалить", "Delete"))
                         }
-                    },
-                )
-            }
+                    }
+                },
+                onDeleteRecovery = {
+                    trackStore.clearAutosave()
+                    pendingRecovery = null
+                },
+            )
         }
     }
 }
