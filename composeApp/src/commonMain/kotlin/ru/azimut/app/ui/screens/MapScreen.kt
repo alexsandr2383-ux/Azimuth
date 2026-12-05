@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -16,17 +18,18 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -254,6 +257,7 @@ fun MapScreen(
     var pickTarget by remember { mutableStateOf<RouteTarget?>(null) }
     var showTrackPicker by remember { mutableStateOf(false) }
     var areaDataDialog by remember { mutableStateOf(false) }
+    var showButtonsDialog by remember { mutableStateOf(false) }
     var poiFetchTick by remember { mutableStateOf(0) }
     var zonesFetchTick by remember { mutableStateOf(0) }
     var zonesFetchBusy by remember { mutableStateOf(false) }
@@ -1439,52 +1443,69 @@ fun MapScreen(
                     horizontalArrangement = Arrangement.spacedBy(controlSpacing),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    MapControl(
-                        // Eye, not a pin: a pin reads as "my location" and hid the on/off state.
-                        if (settings.showPois) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                        tr("Точки POI: вкл/выкл", "POI points: on/off"),
-                        settings.showPois,
-                        size = controlSize,
-                        onLongPress = { showTrackPicker = true },
-                    ) {
-                        onSettingsChange(settings.copy(showPois = !settings.showPois))
-                    }
-                    Box {
+                    // POI next to the eye: tap toggles the layer, long press picks the types.
+                    if ("poi" !in settings.hiddenControls) {
                         MapControl(
-                            Icons.Filled.Layers,
-                            tr("Слои", "Layers"),
-                            settings.mapLayer == "satellite" || settings.overlayEnabled,
+                            Icons.Filled.Place,
+                            tr("Точки POI: вкл/выкл (долгий тап — типы)", "POI points: on/off (long press for types)"),
+                            settings.showPois,
+                            size = controlSize,
+                            onLongPress = { showPoiTypes = true },
+                        ) {
+                            onSettingsChange(settings.copy(showPois = !settings.showPois))
+                        }
+                    }
+                    if ("tracks" !in settings.hiddenControls) {
+                        MapControl(
+                            // Eye = journal tracks sheet: which tracks are drawn and in which colour.
+                            Icons.Filled.Visibility,
+                            tr("Треки на карте", "Tracks on the map"),
+                            true,
                             size = controlSize,
                         ) {
-                            showLayers = true
+                            showTrackPicker = true
                         }
-                        if (showLayers) {
-                            MapLayersSheet(
-                                settings = settings,
-                                onSettingsChange = onSettingsChange,
-                                allStyles =
-                                    MapStyles.all +
-                                        ru.azimut.app.core.map.UserXyz
-                                            .asStyles(),
-                                overlayOptions =
-                                    MapStyles.satelliteOptions +
-                                        MapStyles.overlayStyles.map {
-                                            it.cacheLayer to Pair(it.titleRu, it.titleEn)
-                                        } +
-                                        ru.azimut.app.core.map.UserXyz.asStyles().map {
-                                            it.cacheLayer to Pair(it.titleRu, it.titleEn)
-                                        } +
-                                        UserMaps.stylesFlow
-                                            .collectAsState()
-                                            .value
-                                            .map { it.cacheLayer to Pair(it.titleRu, it.titleEn) },
-                                onPoiTypes = { showPoiTypes = true },
-                                onDismiss = { showLayers = false },
-                            )
+                    }
+                    if ("layers" !in settings.hiddenControls) {
+                        Box {
+                            MapControl(
+                                Icons.Filled.Layers,
+                                tr("Слои", "Layers"),
+                                settings.mapLayer == "satellite" || settings.overlayEnabled,
+                                size = controlSize,
+                            ) {
+                                showLayers = true
+                            }
+                            if (showLayers) {
+                                MapLayersSheet(
+                                    settings = settings,
+                                    onSettingsChange = onSettingsChange,
+                                    allStyles =
+                                        MapStyles.all +
+                                            ru.azimut.app.core.map.UserXyz
+                                                .asStyles(),
+                                    overlayOptions =
+                                        MapStyles.satelliteOptions +
+                                            MapStyles.overlayStyles.map {
+                                                it.cacheLayer to Pair(it.titleRu, it.titleEn)
+                                            } +
+                                            ru.azimut.app.core.map.UserXyz.asStyles().map {
+                                                it.cacheLayer to Pair(it.titleRu, it.titleEn)
+                                            } +
+                                            UserMaps.stylesFlow
+                                                .collectAsState()
+                                                .value
+                                                .map { it.cacheLayer to Pair(it.titleRu, it.titleEn) },
+                                    onPoiTypes = { showPoiTypes = true },
+                                    onDismiss = { showLayers = false },
+                                )
+                            }
                         }
                     }
                 }
-                MapControl(Icons.Filled.Search, tr("Поиск", "Search"), size = controlSize) { showSearch = true }
+                if ("search" !in settings.hiddenControls) {
+                    MapControl(Icons.Filled.Search, tr("Поиск", "Search"), size = controlSize) { showSearch = true }
+                }
                 if (showSearch) {
                     MapSearchSheet(
                         points =
@@ -1539,7 +1560,9 @@ fun MapScreen(
                 onOpenTools = onOpenTools,
                 onDownloadPoi = { downloadPoiHere() },
                 onDownloadArea = { areaDownload++ },
+                hiddenControls = settings.hiddenControls,
                 onFetchAreaData = { areaDataDialog = true },
+                onButtonsLayout = { showButtonsDialog = true },
                 onSaveBase = {
                     val fix = recorder.lastFix
                     if (fix == null) {
@@ -1846,6 +1869,56 @@ fun MapScreen(
                 }
             },
             onDismiss = { showExit = false },
+        )
+    }
+
+    if (showButtonsDialog) {
+        val items =
+            listOf(
+                "poi" to tr("Точки POI", "POI points"),
+                "tracks" to tr("Треки на карте", "Tracks on the map"),
+                "layers" to tr("Слои", "Layers"),
+                "search" to tr("Поиск", "Search"),
+                "rail" to tr("Запись и маршрут", "Recording and route"),
+                "recenter" to tr("К текущему месту", "Back to location"),
+            )
+        AlertDialog(
+            onDismissRequest = { showButtonsDialog = false },
+            title = { Text(tr("Кнопки на экране", "Buttons on screen")) },
+            text = {
+                Column {
+                    items.forEach { (id, label) ->
+                        val visible = id !in settings.hiddenControls
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    val next =
+                                        if (visible) {
+                                            settings.hiddenControls + id
+                                        } else {
+                                            settings.hiddenControls - id
+                                        }
+                                    onSettingsChange(settings.copy(hiddenControls = next))
+                                },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = visible,
+                                onCheckedChange = {
+                                    val next =
+                                        if (it) settings.hiddenControls - id else settings.hiddenControls + id
+                                    onSettingsChange(settings.copy(hiddenControls = next))
+                                },
+                            )
+                            Text(label)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showButtonsDialog = false }) { Text(tr("Готово", "Done")) }
+            },
         )
     }
 

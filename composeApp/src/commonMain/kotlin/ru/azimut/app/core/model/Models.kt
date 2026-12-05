@@ -237,6 +237,10 @@ data class AppSettings(
     /** Desktop: where the user dragged the map menu, in pixels from its default place. */
     val menuOffsetX: Float = 0f,
     val menuOffsetY: Float = 0f,
+    /** Map buttons hidden by the user ("privacy"/minimal layout). */
+    val hiddenControls: Set<String> = emptySet(),
+    /** Per-button drag offset on the map: id -> "x,y" in pixels. */
+    val controlOffsets: Map<String, String> = emptyMap(),
     /** Warn when approaching a saved waypoint (off by default: it beeps). */
     val proximityAlerts: Boolean = false,
     /** Map menu shows every item; compact shows only the frequent ones. */

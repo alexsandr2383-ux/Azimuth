@@ -82,6 +82,9 @@ internal fun BoxScope.MapControlStack(
     onSaveBase: () -> Unit,
     onToggleTracks: () -> Unit,
     onFetchAreaData: (() -> Unit)? = null,
+    onButtonsLayout: () -> Unit = {},
+    /** Buttons the user hid in «Кнопки на экране». */
+    hiddenControls: Set<String> = emptySet(),
     onExitHere: () -> Unit,
 ) {
     val startRecordingTooltip = tr("Начать запись трека (Ctrl+R)", "Start track recording (Ctrl+R)")
@@ -93,82 +96,84 @@ internal fun BoxScope.MapControlStack(
     // fit, so the buttons never overlap whatever the screen height is.
     val railReserve = controlSize * 2 + controlSpacing + 16.dp
     val railMaxHeight = (screenHeight - railReserve * 2).coerceAtLeast(controlSize * 2 + controlSpacing)
-    Column(
-        modifier =
-            Modifier
-                .align(Alignment.CenterEnd)
-                .heightIn(max = railMaxHeight)
-                .padding(top = 10.dp, end = 10.dp, bottom = 10.dp)
-                .verticalScroll(rememberScrollState())
-                .gestureBarrier(),
-        verticalArrangement = Arrangement.spacedBy(controlSpacing),
-        horizontalAlignment = Alignment.End,
-    ) {
-        HoverTooltip(if (recording) stopRecordingTooltip else startRecordingTooltip) {
-            FilledIconButton(
-                onClick = { onRecPressed() },
-                modifier = Modifier.size(recordSize).shadow(4.dp, MapButtonShape),
-                shape = MapButtonShape,
-                colors =
-                    IconButtonDefaults.filledIconButtonColors(
-                        containerColor = if (recording) MapRecordRed else MapPanelColor,
-                        contentColor = if (recording) Color.White else MapPanelContent,
-                    ),
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = if (recording) Icons.Filled.Stop else Icons.Filled.FiberManualRecord,
-                        contentDescription = if (recording) tr("Остановить", "Stop") else tr("Записать", "Record"),
-                        tint = if (recording) Color.White else MapRecordRed,
-                        modifier = Modifier.size(if (compact) 20.dp else 24.dp),
-                    )
-                    Text(
-                        if (recording) "STOP" else "REC",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                    )
+    if ("rail" !in hiddenControls) {
+        Column(
+            modifier =
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .heightIn(max = railMaxHeight)
+                    .padding(top = 10.dp, end = 10.dp, bottom = 10.dp)
+                    .verticalScroll(rememberScrollState())
+                    .gestureBarrier(),
+            verticalArrangement = Arrangement.spacedBy(controlSpacing),
+            horizontalAlignment = Alignment.End,
+        ) {
+            HoverTooltip(if (recording) stopRecordingTooltip else startRecordingTooltip) {
+                FilledIconButton(
+                    onClick = { onRecPressed() },
+                    modifier = Modifier.size(recordSize).shadow(4.dp, MapButtonShape),
+                    shape = MapButtonShape,
+                    colors =
+                        IconButtonDefaults.filledIconButtonColors(
+                            containerColor = if (recording) MapRecordRed else MapPanelColor,
+                            contentColor = if (recording) Color.White else MapPanelContent,
+                        ),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = if (recording) Icons.Filled.Stop else Icons.Filled.FiberManualRecord,
+                            contentDescription = if (recording) tr("Остановить", "Stop") else tr("Записать", "Record"),
+                            tint = if (recording) Color.White else MapRecordRed,
+                            modifier = Modifier.size(if (compact) 20.dp else 24.dp),
+                        )
+                        Text(
+                            if (recording) "STOP" else "REC",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        )
+                    }
                 }
             }
-        }
 
-        if (recording) {
+            if (recording) {
+                MapControl(
+                    Icons.Filled.Pause,
+                    if (paused) {
+                        tr("Продолжить запись", "Resume recording")
+                    } else {
+                        tr("Пауза записи", "Pause recording")
+                    },
+                    paused,
+                    size = controlSize,
+                ) { TrackRecorder.setPaused(!paused) }
+            }
+
             MapControl(
-                Icons.Filled.Pause,
-                if (paused) {
-                    tr("Продолжить запись", "Resume recording")
-                } else {
-                    tr("Пауза записи", "Pause recording")
-                },
-                paused,
+                Icons.Filled.Route,
+                routeLabel,
+                routeActive,
                 size = controlSize,
-            ) { TrackRecorder.setPaused(!paused) }
-        }
+            ) { onOpenRoute() }
 
-        MapControl(
-            Icons.Filled.Route,
-            routeLabel,
-            routeActive,
-            size = controlSize,
-        ) { onOpenRoute() }
-
-        MapControl(
-            Icons.Filled.Explore,
-            orientationLabel(orientation),
-            orientation == "course",
-            iconRotation = -mapBearing,
-            size = controlSize,
-        ) {
-            // A manual rotation is corrected first; the next tap switches the mode.
-            val actual = cameraBearing
-            val manualRotation =
-                actual != null &&
-                    ((actual - mapBearing + 540f) % 360f - 180f).let { it > 3f || it < -3f }
-            if (manualRotation) {
-                onOrientationReset()
-            } else {
-                onSettingsChange(
-                    settings.copy(orientationMode = if (orientation == "course") "north" else "course"),
-                )
+            MapControl(
+                Icons.Filled.Explore,
+                orientationLabel(orientation),
+                orientation == "course",
+                iconRotation = -mapBearing,
+                size = controlSize,
+            ) {
+                // A manual rotation is corrected first; the next tap switches the mode.
+                val actual = cameraBearing
+                val manualRotation =
+                    actual != null &&
+                        ((actual - mapBearing + 540f) % 360f - 180f).let { it > 3f || it < -3f }
+                if (manualRotation) {
+                    onOrientationReset()
+                } else {
+                    onSettingsChange(
+                        settings.copy(orientationMode = if (orientation == "course") "north" else "course"),
+                    )
+                }
             }
         }
     }
@@ -184,7 +189,7 @@ internal fun BoxScope.MapControlStack(
         verticalArrangement = Arrangement.spacedBy(controlSpacing),
         horizontalAlignment = Alignment.End,
     ) {
-        if (currentGeo != null && camera != null) {
+        if ("recenter" !in hiddenControls && currentGeo != null && camera != null) {
             MapControl(
                 Icons.Filled.MyLocation,
                 tr("К текущему местоположению", "Back to location"),
@@ -277,6 +282,7 @@ internal fun BoxScope.MapControlStack(
                 slopeOn = settings.slopeOverlay,
                 onToggleSlope = { onSettingsChange(settings.copy(slopeOverlay = !settings.slopeOverlay)) },
                 onFetchAreaData = onFetchAreaData,
+                onButtonsLayout = onButtonsLayout,
             )
         }
     }
