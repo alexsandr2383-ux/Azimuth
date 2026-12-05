@@ -31,7 +31,12 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.net.ConnectivityReceiver
+import ru.azimut.app.ui.components.BG_TRACK_HEX_COLORS
 import ru.azimut.app.ui.components.GRADE_COLORS
+import ru.azimut.app.ui.components.LIVE_TRACK_HEX
+import ru.azimut.app.ui.components.ROUTE_LINE_HEX
+import ru.azimut.app.ui.components.ROUTE_TRAIL_HEX
+import ru.azimut.app.ui.components.SHOWN_TRACK_HEX
 import ru.azimut.app.ui.components.gradeBucketOf
 import ru.azimut.app.ui.components.gradeHex
 import org.maplibre.android.maps.MapLibreMap
@@ -890,7 +895,7 @@ private fun ensureSources(style: Style) {
         style.addLayer(
             LineLayer("route-line", "route-src")
                 .withProperties(
-                    PropertyFactory.lineColor("#1565C0"),
+                    PropertyFactory.lineColor(ROUTE_LINE_HEX),
                     PropertyFactory.lineWidth(6f),
                 ).withFilter(Expression.eq(Expression.get("trail"), false)),
         )
@@ -898,8 +903,8 @@ private fun ensureSources(style: Style) {
         style.addLayer(
             LineLayer("route-trail", "route-src")
                 .withProperties(
-                    PropertyFactory.lineColor("#E65100"),
-                    PropertyFactory.lineWidth(6f),
+                    PropertyFactory.lineColor(ROUTE_TRAIL_HEX),
+                    PropertyFactory.lineWidth(7f),
                     PropertyFactory.lineDasharray(arrayOf(1.6f, 1.0f)),
                 ).withFilter(Expression.eq(Expression.get("trail"), true)),
         )
@@ -945,8 +950,8 @@ private fun ensureSources(style: Style) {
         style.addLayer(
             LineLayer("track-line", "track-src")
                 .withProperties(
-                    PropertyFactory.lineColor("#FF6D00"),
-                    PropertyFactory.lineWidth(5f),
+                    PropertyFactory.lineColor(LIVE_TRACK_HEX),
+                    PropertyFactory.lineWidth(6f),
                 ).withFilter(
                     Expression.eq(Expression.has(Expression.get("grade")), Expression.literal(false)),
                 ),
@@ -976,8 +981,8 @@ private fun ensureSources(style: Style) {
         style.addLayer(
             LineLayer("shown-line", "shown-src")
                 .withProperties(
-                    PropertyFactory.lineColor("#FF6D00"),
-                    PropertyFactory.lineWidth(5f),
+                    PropertyFactory.lineColor(SHOWN_TRACK_HEX),
+                    PropertyFactory.lineWidth(6f),
                 ),
         )
         // One source+layer per grade bucket: property-based filters did not match on device and
@@ -1428,15 +1433,7 @@ internal fun locationArrowBitmap(): android.graphics.Bitmap {
 internal fun gradeBucket(percent: Float): Int = gradeBucketOf(percent)
 
 /** Vivid per-track colors for journal «eye» lines (cycled by track index). */
-private val BG_TRACK_COLORS =
-    listOf(
-        "#7E57C2",
-        "#00ACC1",
-        "#FF7043",
-        "#66BB6A",
-        "#5C6BC0",
-        "#EC407A",
-    )
+private val BG_TRACK_COLORS = BG_TRACK_HEX_COLORS
 
 /**
  * Splits [points] wherever a gap starts, so each returned run is a continuous stretch.

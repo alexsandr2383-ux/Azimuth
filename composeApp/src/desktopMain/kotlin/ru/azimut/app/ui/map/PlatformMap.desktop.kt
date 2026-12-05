@@ -87,7 +87,12 @@ import ru.azimut.app.core.storage.SettingsStore
 import ru.azimut.app.core.model.TrackPoint
 import ru.azimut.app.core.model.Waypoint
 import ru.azimut.app.core.routing.RouteSection
+import ru.azimut.app.ui.components.BG_TRACK_ARGB_COLORS
 import ru.azimut.app.ui.components.GRADE_COLORS
+import ru.azimut.app.ui.components.LIVE_TRACK_COLOR
+import ru.azimut.app.ui.components.ROUTE_LINE_COLOR
+import ru.azimut.app.ui.components.ROUTE_TRAIL_COLOR
+import ru.azimut.app.ui.components.SHOWN_TRACK_COLOR
 import ru.azimut.app.ui.components.gradeBucketOf
 import ru.azimut.app.core.routing.RouteSectionKind
 import ru.azimut.app.core.platform.PlatformFiles
@@ -879,7 +884,7 @@ actual fun PlatformMap(
                         if (useGrades) {
                             Color(GRADE_COLORS[gradeBucketOf(grades[i - 1]) - 1])
                         } else {
-                            Color(0xFFFF6D00)
+                            Color(LIVE_TRACK_COLOR)
                         }
                     drawLine(
                         color = color,
@@ -931,7 +936,7 @@ actual fun PlatformMap(
                         val a = section.points[i - 1]
                         val b = section.points[i]
                         drawLine(
-                            color = if (trail) TRAIL_COLOR else Color(0xFF1565C0),
+                            color = if (trail) Color(ROUTE_TRAIL_COLOR) else Color(ROUTE_LINE_COLOR),
                             start = project(a.lat, a.lon),
                             end = project(b.lat, b.lon),
                             strokeWidth = 5.dp.toPx(),
@@ -1026,7 +1031,7 @@ actual fun PlatformMap(
                         when {
                             b.susanin -> Color(0xFFFFC107)
                             grades != null && grades.size == trackPoints.size - 1 -> gradeColor(grades[i - 1])
-                            else -> Color(0xFFFF6D00)
+                            else -> Color(SHOWN_TRACK_COLOR)
                         }
                     // A recording gap (pause / lost GPS / restart) is drawn dashed.
                     drawLine(
@@ -1368,7 +1373,7 @@ actual fun PlatformMap(
                         .align(Alignment.TopCenter)
                         .padding(top = 58.dp),
                 shape = RoundedCornerShape(10.dp),
-                color = Color(0xFF1565C0).copy(alpha = 0.94f),
+                color = Color(ROUTE_LINE_COLOR).copy(alpha = 0.94f),
                 contentColor = Color.White,
             ) {
                 androidx.compose.foundation.layout.Row(
@@ -2266,15 +2271,7 @@ private fun worldYToLat(
 internal fun gradeColor(percent: Float): Color = Color(GRADE_COLORS[gradeBucketOf(percent) - 1])
 
 /** Vivid per-track colors for journal «eye» lines (cycled by track index). */
-internal val BG_TRACK_COLORS =
-    listOf(
-        0xFF7E57C2.toInt(),
-        0xFF00ACC1.toInt(),
-        0xFFFF7043.toInt(),
-        0xFF66BB6A.toInt(),
-        0xFF5C6BC0.toInt(),
-        0xFFEC407A.toInt(),
-    )
+internal val BG_TRACK_COLORS = BG_TRACK_ARGB_COLORS
 
 /** ARGB pixels of a shade tile -> Compose ImageBitmap. */
 private fun parseHexColor(hex: String): Color {
