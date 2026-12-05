@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -75,8 +76,8 @@ internal fun TrackPickerSheet(
             )
             Text(
                 tr(
-                    "Отметьте, какие показывать. Кружок справа — цвет линии.",
-                    "Tick the ones to draw. The circle on the right is the line colour.",
+                    "Кружок — цвет линии, галочка — показывать на карте.",
+                    "Circle sets the line colour, tick shows the track on the map.",
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -101,7 +102,6 @@ internal fun TrackPickerSheet(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Checkbox(checked = shown, onCheckedChange = { onToggle(track.id, it) })
                         // A hidden track still shows the colour it will be drawn with: the
                         // user pick first, otherwise the default palette entry for its position.
                         val hex =
@@ -115,6 +115,8 @@ internal fun TrackPickerSheet(
                                 .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)
                                 .clickable { colorFor = track },
                         )
+                        Spacer(Modifier.size(14.dp))
+                        Checkbox(checked = shown, onCheckedChange = { onToggle(track.id, it) })
                     }
                 }
             }
