@@ -17,15 +17,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.unit.dp
 import ru.azimut.app.core.model.GeoPoint
 import ru.azimut.app.core.model.PoiTypes
@@ -35,6 +36,7 @@ import ru.azimut.app.ui.components.PhotoEditor
 import ru.azimut.app.ui.components.PhotoStrip
 import ru.azimut.app.ui.components.PlatformBackHandler
 import ru.azimut.app.ui.components.PoiTypePicker
+import ru.azimut.app.ui.components.plainTextClipEntry
 import ru.azimut.app.ui.components.VoiceEditor
 import ru.azimut.app.ui.components.deletePhoto
 import ru.azimut.app.ui.components.deleteVoice
@@ -69,7 +71,9 @@ internal fun AddPointDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val coordsClipboard = LocalClipboardManager.current
+                // The old LocalClipboardManager is deprecated and will be removed: use the suspend API.
+                val coordsClipboard = LocalClipboard.current
+                val coordsScope = rememberCoroutineScope()
                 val coordsText =
                     formatCoord(point.lat, point.lon, dms = true) + "\n" +
                         formatCoord(point.lat, point.lon)
@@ -79,7 +83,7 @@ internal fun AddPointDialog(
                         Text(formatCoord(point.lat, point.lon), style = MaterialTheme.typography.bodySmall)
                     }
                     IconButton(onClick = {
-                        coordsClipboard.setText(AnnotatedString(coordsText))
+                        coordsScope.launch { coordsClipboard.setClipEntry(plainTextClipEntry(coordsText)) }
                     }) {
                         Icon(Icons.Filled.ContentCopy, contentDescription = tr("Копировать координаты", "Copy coordinates"))
                     }

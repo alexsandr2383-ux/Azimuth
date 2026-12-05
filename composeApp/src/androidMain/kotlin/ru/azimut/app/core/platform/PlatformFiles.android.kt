@@ -160,7 +160,7 @@ actual object PlatformFiles {
         found: MutableSet<String>,
         depth: Int,
     ) {
-        if (depth > 8 || found.size >= 500) return
+        if (depth > SafScanPolicy.MAX_DEPTH || found.size >= SafScanPolicy.MAX_FILES) return
         // A tree root URI is /tree/<id>, not /document/<id>: getDocumentId() throws there, which
         // silently killed the whole scan. Children built below are document URIs.
         val parentId =
@@ -183,7 +183,7 @@ actual object PlatformFiles {
             )
         runCatching {
             AndroidApp.context.contentResolver.query(children, projection, null, null, null)?.use { c ->
-                while (c.moveToNext() && found.size < 500) {
+                while (c.moveToNext() && found.size < SafScanPolicy.MAX_FILES) {
                     val id = c.getString(0) ?: continue
                     val name = c.getString(1) ?: continue
                     val mime = c.getString(2)
@@ -192,12 +192,10 @@ actual object PlatformFiles {
                             android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id)
                         }.getOrNull() ?: continue
                     if (mime == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) {
-                        // App-private trees are huge and already covered by the trusted scan.
-                        if (name == "Android" || name == "data" || name == "obb") continue
+                        if (!SafScanPolicy.shouldDescend(name, depth, found.size)) continue
                         walkTree(doc, found, depth + 1)
-                    } else {
-                        val ext = name.substringAfterLast('.', "").lowercase()
-                        if (ext in SCAN_EXTS) found += doc.toString()
+                    } else if (SafScanPolicy.isImportable(name, SCAN_EXTS)) {
+                        found += doc.toString()
                     }
                 }
             }
@@ -221,6 +219,9 @@ actual object PlatformFiles {
     actual fun externalName(absolutePath: String): String {
         if (isContentPath(absolutePath)) {
             queryName(android.net.Uri.parse(absolutePath))?.takeIf { it.isNotBlank() }?.let { return it }
+            // Providers that do not answer DISPLAY_NAME: decode the document id tail instead of
+            // showing "primary%3ADownload%2Ftrack.gpx".
+            return contentUriFileName(absolutePath)
         }
         return absolutePath.substringAfterLast('/').substringAfterLast('\\')
     }

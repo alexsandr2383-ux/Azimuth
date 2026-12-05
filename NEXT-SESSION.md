@@ -10,7 +10,7 @@
 - Готовые файлы релиза — в `dist/` (gitignore): `Azimuth-0.9.0.apk` (R8, 24,3 МБ), `Azimuth-0.9.0.aab`,
   `Azimuth-0.9.0.msi`, `Azimuth-0.9.0.exe`, `Azimuth-0.9.0-windows-portable.zip`.
 - Подпись APK неизменна: SHA-256 `b372bcde…ffa7`.
-- Тесты: **195** (191 desktop + 4 Android/Robolectric), 0 падений; `ktlintCheck`, `detekt` зелёные.
+- Тесты: **199** (195 desktop + 4 Android/Robolectric), 0 падений; `ktlintCheck`, `detekt` зелёные.
 
 ## Сборка
 

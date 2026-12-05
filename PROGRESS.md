@@ -579,3 +579,14 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
   `UiLanguage` в `core.text`, deprecated accessor иконок заменён явной зависимостью.
 - Robolectric-тесты: виджет без FINE не стартует запись, служба без FINE не выходит в foreground.
 - Сборка: 195 тестов (191 desktop + 4 Android), ktlint, detekt; release проверен на телефоне.
+
+### SAF-логика под тестами и миграция буфера обмена (2026-12-05)
+
+- `SafScanPolicy` (commonMain) — чистые правила обхода SAF: глубина, лимит файлов, пропуск
+  `Android/data/obb`, расширения без учёта регистра, плюс `contentUriFileName` с %XX-декодером
+  (fallback имени, когда провайдер не отдаёт DISPLAY_NAME). Android-обход теперь использует эти
+  правила, они покрыты `SafScanPolicyTest` (4 теста).
+- `LocalClipboardManager` (deprecated) заменён на suspend `LocalClipboard` + `ClipEntry`;
+  `plainTextClipEntry` — expect/actual (Android: `ClipData`, desktop: строка AWT). Места:
+  диалог точки, контекст-меню карты.
+- Тесты: **195 desktop + 4 Android = 199**, ktlint/detekt зелёные.

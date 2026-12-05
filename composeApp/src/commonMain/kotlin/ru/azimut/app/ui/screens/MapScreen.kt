@@ -50,8 +50,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.onSizeChanged
@@ -105,6 +104,7 @@ import ru.azimut.app.core.routing.RouteRequest
 import ru.azimut.app.core.routing.RouteResult
 import ru.azimut.app.core.routing.SegmentDownloader
 import ru.azimut.app.ui.components.PlatformBackHandler
+import ru.azimut.app.ui.components.plainTextClipEntry
 import ru.azimut.app.ui.map.MapCamera
 import ru.azimut.app.ui.map.PlatformMap
 import ru.azimut.app.ui.tr
@@ -385,7 +385,8 @@ fun MapScreen(
     val proximityAlerted = remember { HashSet<String>() }
     val nearPointPrefix = tr("Точка рядом: ", "Waypoint nearby: ")
     val copiedCoordsMessage = tr("Координаты скопированы (DMS и десятичные).", "Coordinates copied (DMS and decimal).")
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val clipboardScope = rememberCoroutineScope()
     val heading by ru.azimut.app.core.platform.PlatformHeading.heading
         .collectAsState()
     DisposableEffect(settings.headingSmoothing) {
@@ -1286,12 +1287,10 @@ fun MapScreen(
                     }
                 },
                 onCopyCoords = {
-                    clipboard.setText(
-                        AnnotatedString(
-                            formatCoord(it.lat, it.lon, dms = true) + "\n" +
-                                formatCoord(it.lat, it.lon),
-                        ),
-                    )
+                    val text =
+                        formatCoord(it.lat, it.lon, dms = true) + "\n" +
+                            formatCoord(it.lat, it.lon)
+                    clipboardScope.launch { clipboard.setClipEntry(plainTextClipEntry(text)) }
                     message = copiedCoordsMessage
                 },
                 onNavigateTo = { navTarget.value = it },
