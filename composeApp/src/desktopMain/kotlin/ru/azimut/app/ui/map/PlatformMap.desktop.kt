@@ -778,6 +778,8 @@ actual fun PlatformMap(
                 }
                 for (i in 1 until line.size) {
                     if (line[i - 1] in gapStarts) continue
+                    // No height data for this segment: skip it instead of painting it flat green.
+                    if (useGrades && grades[i - 1] < 0f) continue
                     val color =
                         if (useGrades) {
                             Color(GRADE_COLORS[gradeBucketOf(grades[i - 1]) - 1])

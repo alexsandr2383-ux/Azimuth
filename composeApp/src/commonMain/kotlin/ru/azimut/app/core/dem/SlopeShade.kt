@@ -23,11 +23,10 @@ object SlopeShade {
     // Transparent below 5° keeps gentle ground readable; the ramp warns about real climbs.
     val CLASSES: List<SlopeClass> =
         listOf(
-            SlopeClass(5.0, 0x00000000, "до 5°", "under 5°"),
-            SlopeClass(10.0, 0x6E7CB342.toInt(), "5–10°", "5–10°"),
-            SlopeClass(15.0, 0x78FDD835.toInt(), "10–15°", "10–15°"),
-            SlopeClass(22.0, 0x82FB8C00.toInt(), "15–22°", "15–22°"),
-            SlopeClass(90.0, 0x8CE53935.toInt(), "круче 22°", "steeper than 22°"),
+            SlopeClass(10.0, 0x00000000, "до 10°", "under 10°"),
+            SlopeClass(15.0, 0x73FDD835.toInt(), "10–15°", "10–15°"),
+            SlopeClass(22.0, 0x80FB8C00.toInt(), "15–22°", "15–22°"),
+            SlopeClass(90.0, 0x99E53935.toInt(), "круче 22°", "steeper than 22°"),
         )
 
     fun colorFor(slopeDegrees: Double): Int {

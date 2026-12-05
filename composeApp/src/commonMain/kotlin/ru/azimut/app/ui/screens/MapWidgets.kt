@@ -130,8 +130,10 @@ internal fun computeGrades(
         val a = points[i - 1]
         val b = points[i]
         val dist = distanceMeters(GeoPoint(a.lat, a.lon), GeoPoint(b.lat, b.lon))
-        val ha = if (dist >= 5.0) dem.heightAt(a.lat, a.lon) ?: a.altitude else null
-        val hb = if (dist >= 5.0) dem.heightAt(b.lat, b.lon) ?: b.altitude else null
+        // Short segments (dense GPS logs are ~4 m apart) still need a height: prefer the
+        // recorded altitude and fall back to the DEM, otherwise a whole real track loses colours.
+        val ha = if (dist >= 5.0) dem.heightAt(a.lat, a.lon) ?: a.altitude else a.altitude ?: dem.heightAt(a.lat, a.lon)
+        val hb = if (dist >= 5.0) dem.heightAt(b.lat, b.lon) ?: b.altitude else b.altitude ?: dem.heightAt(b.lat, b.lon)
         if (ha == null || hb == null) {
             grades[i - 1] = -1f
         } else {
@@ -139,7 +141,9 @@ internal fun computeGrades(
             grades[i - 1] = (abs(hb - ha) / dist * 100.0).toFloat().coerceAtMost(60f)
         }
     }
-    if (sampled < (points.size - 1) * 6 / 10) return null
+    // Partial DEM coverage is normal (a track can leave the downloaded 1° tile): colour what
+    // we know and leave the rest as gaps instead of dropping colours for the whole track.
+    if (sampled < (points.size - 1) / 4) return null
     var last = 0f
     for (i in grades.indices) {
         if (grades[i] < 0) grades[i] = last else last = grades[i]

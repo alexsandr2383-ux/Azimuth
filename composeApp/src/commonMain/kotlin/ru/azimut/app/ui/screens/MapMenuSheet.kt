@@ -131,7 +131,7 @@ internal fun MapMenuSheet(
                     onToggleSlope,
                     subtitle =
                         if (slopeOn) {
-                            tr("5–10° · 10–15° · 15–22° · круче 22°", "5–10° · 10–15° · 15–22° · steeper")
+                            tr("10–15° · 15–22° · круче 22°", "10–15° · 15–22° · steeper")
                         } else {
                             tr("раскраска склонов по DEM", "colour slopes from the DEM")
                         },

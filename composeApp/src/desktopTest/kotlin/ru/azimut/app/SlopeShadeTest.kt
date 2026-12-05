@@ -13,18 +13,17 @@ class SlopeShadeTest {
     @Test
     fun `gentle ground is transparent`() {
         assertEquals(0, SlopeShade.colorFor(0.0))
-        assertEquals(0, SlopeShade.colorFor(4.9))
+        assertEquals(0, SlopeShade.colorFor(9.9))
     }
 
     @Test
     fun `buckets follow the legend`() {
         val colors = SlopeShade.CLASSES.map { it.color }
-        // A class includes its own upper bound, so exactly 5° is already painted.
-        assertEquals(colors[1], SlopeShade.colorFor(5.0))
+        // A class includes its own upper bound, so exactly 10° is already painted.
         assertEquals(colors[1], SlopeShade.colorFor(10.0))
-        assertEquals(colors[2], SlopeShade.colorFor(15.0))
-        assertEquals(colors[3], SlopeShade.colorFor(22.0))
-        assertEquals(colors[4], SlopeShade.colorFor(60.0))
+        assertEquals(colors[1], SlopeShade.colorFor(15.0))
+        assertEquals(colors[2], SlopeShade.colorFor(22.0))
+        assertEquals(colors[3], SlopeShade.colorFor(60.0))
     }
 
     @Test

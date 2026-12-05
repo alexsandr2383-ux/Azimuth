@@ -1435,6 +1435,8 @@ internal fun gradeFeatures(
     val tails = arrayOfNulls<Point>(4)
     val buckets = Array(4) { mutableListOf<Point>() }
     for (i in 1 until points.size) {
+        // Negative grade = no height data for this segment: do not paint it as flat green.
+        if (grades[i - 1] < 0f) continue
         val b = gradeBucket(grades[i - 1]) - 1
         val prev = Point.fromLngLat(points[i - 1].second, points[i - 1].first)
         val cur = Point.fromLngLat(points[i].second, points[i].first)

@@ -3,6 +3,12 @@ package ru.azimut.app.ui.screens
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import ru.azimut.app.core.dem.SlopeShade
+import ru.azimut.app.ui.LocalLang
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,7 +33,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -93,6 +97,35 @@ internal fun BoxScope.MapBottomInfoColumn(
                 .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        if (settings.slopeOverlay) {
+            // Legend for the steepness overlay: the map itself only shows the colours.
+            val lang = LocalLang.current
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MapPanelColor,
+                contentColor = MapPanelContent,
+                tonalElevation = 2.dp,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(tr("Уклоны:", "Steepness:"), style = MaterialTheme.typography.labelSmall)
+                    for (item in SlopeShade.CLASSES.drop(1)) {
+                        Box(
+                            Modifier
+                                .size(10.dp)
+                                .background(Color(item.color), RoundedCornerShape(2.dp)),
+                        )
+                        Text(
+                            if (lang == "en") item.labelEn else item.labelRu,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                }
+            }
+        }
         if (settings.bigSpeed) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
