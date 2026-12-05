@@ -1,16 +1,19 @@
 # Азимут — памятка для новой сессии
 
-Состояние на 2026-12-05 (0.9.2). Хроника — `PROGRESS.md`, свежий аудит — `AUDIT-2026-12-05.md`, исторические — `AUDIT-2026-12-04.md`, `AUDIT.md`.
+Состояние на 2026-12-05, 21:25 (перед перезагрузкой ПК). Хроника — `PROGRESS.md`,
+аудит — `AUDIT-2026-12-05.md`.
 
-## Версия и артефакты
+## Версия и состояние
 
-- Версия: **0.9.2**, versionCode 27, единый источник — `AppInfo.kt`.
-- Репозиторий: https://github.com/alexsandr2383-ux/Azimuth, ветка `main`.
-- Релизы 0.5.4 … **0.7.1**; AAB собирается начиная с 0.6.0, в `dist/` лежат APK+AAB+MSI+EXE+ZIP.
-- Готовые файлы релиза — в `dist/` (gitignore): `Azimuth-0.9.0.apk` (R8, 24,3 МБ), `Azimuth-0.9.0.aab`,
-  `Azimuth-0.9.0.msi`, `Azimuth-0.9.0.exe`, `Azimuth-0.9.0-windows-portable.zip`.
+- Последний релиз: **0.9.2** (versionCode 27), tag `v0.9.2`, ассеты на GitHub.
+- Ветка `main` ушла вперёд: `14cbf7d` и новее — **нерелизные** изменения (slope overlay,
+  стрелка и зум на десктопе, Robolectric-тесты, правки раскраски уклонов).
+- Версия в коде: `AppInfo.kt` = 0.9.2/27. Для следующего релиза поднять до 0.9.3/28.
+- Стек: Kotlin 2.3.21, AGP 9.5.3, Gradle 9.9.3, Compose MP 1.12.2, compileSdk 37 (+minor 1 у app).
+- Модули: `:composeApp` — KMP-библиотека (common/jvm/android/desktop) и Compose Desktop;
+  `:androidApp` — манифест, res, MainActivity, TrackingService, виджет, подпись, R8.
+- Тесты: **201 desktop + 4 Android = 205**, 0 падений; ktlint/detekt зелёные.
 - Подпись APK неизменна: SHA-256 `b372bcde…ffa7`.
-- Тесты: **199** (195 desktop + 4 Android/Robolectric), 0 падений; `ktlintCheck`, `detekt` зелёные.
 
 ## Сборка
 
@@ -18,65 +21,38 @@
 $env:GRADLE_USER_HOME='D:\1_My_Project\Azimut_2\.gradle-home'
 $env:JAVA_HOME='C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot'
 cd D:\1_My_Project\Azimut_2
-.\gradlew.bat :composeApp:desktopTest --console=plain
-.\gradlew.bat :composeApp:assembleDebug
-.\gradlew.bat :composeApp:assembleRelease
-.\gradlew.bat :composeApp:bundleRelease            # AAB для Google Play
-.\gradlew.bat :composeApp:createDistributable
-.\gradlew.bat :composeApp:packageExe :composeApp:packageMsi   # WiX Gradle скачивает сам
+.\gradlew.bat :composeApp:desktopTest :androidApp:testDebugUnitTest
+.\gradlew.bat :composeApp:ktlintCheck :composeApp:detekt :androidApp:ktlintCheck :androidApp:detekt
+.\gradlew.bat :androidApp:assembleDebug :androidApp:assembleRelease :androidApp:bundleRelease
+.\gradlew.bat :composeApp:createDistributable :composeApp:packageExe :composeApp:packageMsi
 ```
+
+Артефакты 0.9.2 — в `dist/` (gitignore): APK 24,3 МБ, AAB 14,2 МБ, MSI/EXE/portable ZIP.
 
 ## Телефон
 
-- KingKong Star, `KKS230714002554`, Android 15, стоит debug 0.5.9 (0.6.0 ещё не ставили).
-- Подключён по **Wi-Fi**: `adb connect 192.168.0.103:5555` (USB тоже работал).
-- Данные: `/sdcard/Android/data/ru.azimut.app/files/NavData/`.
-- На телефоне **7310 точек**, из них **2330 тайников**, 4762 POI Краснодарского края и Адыгеи.
+- KingKong Star, Android 15, Wi-Fi adb: `adb connect 192.168.0.103:5555`.
+- Стоит **debug 0.9.2** с кодом до `d4ee585`; после перезагрузки пересобрать и поставить заново
+  (`:androidApp:assembleDebug`), чтобы попала стрелка курса на десктопе/последние правки.
+- DEM только один тайл — `N44E038` (Краснодарский край). В других районах раскраска уклонов
+  возможна только по записанным высотам `<ele>`.
+- Мои скриншоты и `ui.xml` с телефона удалены; снимать только на ПК.
 
-## Что сделано в 0.6.0
+## Что незакрыто (по важности)
 
-- **Тайник — эмблема geocaching.su** (решение владельца): четырёхцветное кольцо, оранжевый диск,
-  тёмный флажок; `drawGeocacheEmblem` в обоих `PlatformMap.*`. Остальные маркеры — одноцветные
-  глифы с белым кантом (без подложки).
-- **Google Play, кодовая часть**: `MANAGE_EXTERNAL_STORAGE` удалён, поиск по чужим папкам — через
-  SAF-папки, выбранные пользователем (persistable grant, `content://` во всех `PlatformFiles.*`).
-- **Автобэкап `points.json`**: 3 последние версии в `backups/points-<epochMs>.json`.
-- **Погода на 3 дня** (плюс почасовой на 24 ч).
-- **iOS-таргеты убраны** из `build.gradle.kts`.
-- **Документация** обновлена: `README.md`, `INSTRUKCIYA.md` (разделы 11л, 11м, настройки,
-  «Что нового в 0.6.0»), `AZIMUT-DEV.md` (новые модули, SAF-правило, changelog), справка в приложении.
-- **Порядок в `D:\1_My_Project`**: 329 временных файлов удалены; нужное перенесено в проект —
-  `tools/ps/` (`_shot/_click/_drag/_paste/_ui`), `.poi/` (POI-GPX, `.obf`, скриншоты проверки),
-  `dist/` (артефакты), `phone-import/` (бэкап NavData, дамп треков, `points-final-backup.json`).
+1. **Цвета уклонов на устройстве.** Градиенты считаются (`track=6654 grades=6653`), слои по
+   четырём корзинам создаются, но на телефоне линия трека/плана остаётся оранжевой. Открытый
+   владельцем объект был **планом** (рисуется линией маршрута, палитра к нему не применяется).
+   Нужно: проверить записанный трек из журнала на устройстве и решить — красить ли планы/маршруты.
+2. **«Выйти отсюда» → ближайшая дорога**: сейчас цели только база/точка сбора/последняя точка
+   трека. Нужен офлайн-поиск ближайшего road-сегмента (+ альтернатива «без троп» уже есть).
+3. **Зоны запретов**: пункт «Данные района» работает, но скачивание зон вернуло пусто и без
+   видимого сообщения — проверить на устройстве с сетью.
+4. Полевые проверки: маршрут BRouter, DEM-импорт, синк на release; 8-часовая запись.
 
-## Что осталось (по приоритету)
+## Ближайшие шаги
 
-1. **Тесты и качество**: ktlint/detekt внедрены (коммит `7679ec5`), появились Compose UI-тесты (`MapScreenDialogsTest`, 183 теста). Дальше: `SettingsScreen` ~1500 строк и `MapScreen` ~2200 (диалоги уже вынесены), UI-сценарии навигации.
-2. **Проверить release c R8 на телефоне**: APK 43.4 МБ (было 53.4), keep-rules в `composeApp/proguard-rules.pro`; нужен прогон на устройстве (карта, маршрут, DEM, синк) — release нельзя поставить поверх debug из-за разных ключей, только чистая установка.
-3. **Полевые проверки**: 8-часовая запись, восстановление автосейва, реальный тайл Copernicus,
-   LAN-синк телефон ↔ ПК, установка MSI/EXE на чистую машину, SAF-поиск на телефоне.
-3. **Десктоп-паритет**: «Поделиться» на Windows уже копирует в буфер (`Share.desktop.kt`), фото — выбором файла; остались только аппаратные датчики компаса/барометра, которых на ПК нет.
-
-## Правила
-
-- Перед массовой заменой `points.json`/`settings.json` — бэкап в `NavData/backups`
-  (в 0.6.0 автоматизировано: `PointsBackup` держит 3 версии).
-- Не трогать `хлам/`, `keystore.properties`, `local.properties`; не коммитить APK и бэкапы
-  (`dist/`, `phone-import/`, `.poi/` — в `.gitignore`).
-- Релиз: версия в `AppInfo.kt` → тесты → `assembleRelease`/`bundleRelease` → проверить подпись
-  → тег `vX.Y.Z` → `gh release create` с APK, MSI, EXE и portable ZIP.
-- Файлы править только в UTF-8 (`write`/`edit`); PowerShell `Get-Content` без `-Encoding UTF8`
-  уже ломал кириллицу.
-- `adb shell input text` не принимает кириллицу — для проверок на телефоне использовать латиницу.
-- **Не складывать рабочий мусор в `D:\1_My_Project`**: только каталоги проектов. Временные
-  скриншоты/дампы — в `Azimut_2\.poi/`, артефакты — в `Azimut_2\dist/`, бэкапы с телефона —
-  в `Azimut_2\phone-import/`.
-
-## Полезные инструменты
-
-- `tools/ps/_shot.ps1` — снимок окна (по умолчанию пишет в `.poi/desktop.png`),
-  `_click.ps1`, `_drag.ps1`, `_paste.ps1`, `_ui.ps1` (uiautomator-дампы и тапы по тексту).
-  Если окно не выходит на передний план — снимать через `PrintWindow` (см. историю в PROGRESS).
-- `tools/obf2gpx.py` — POI из `.obf` в GPX (Python, без зависимостей), `tools/OBF2GPX.md`.
-- `tools/azimut_bot.py` — DEM/POI/mbtiles.
-
+- Пересобрать и поставить debug на телефон, открыть **записанный трек** (не план) из журнала,
+  убедиться, что линия цветная; при необходимости — красить планы по `<ele>`.
+- Затем ближайшая дорога в «Выйти отсюда».
+- После проверки — релиз 0.9.3 (поднять `AppInfo`, тег, gh release).
