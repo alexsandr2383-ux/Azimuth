@@ -31,6 +31,7 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.net.ConnectivityReceiver
+import ru.azimut.app.core.model.ZoneStyle
 import ru.azimut.app.ui.components.BG_TRACK_HEX_COLORS
 import ru.azimut.app.ui.components.GRADE_COLORS
 import ru.azimut.app.ui.components.LIVE_TRACK_HEX
@@ -434,9 +435,12 @@ actual fun PlatformMap(
     LaunchedEffect(zoneOpacity, styleVersion) {
         val style = map?.style ?: return@LaunchedEffect
         val alpha = zoneOpacity.coerceIn(0f, 1f)
-        (style.getLayer("protected-fill") as? org.maplibre.android.style.layers.FillLayer)?.setProperties(PropertyFactory.fillOpacity(alpha))
+        val fill = ZoneStyle.fillAlpha(alpha)
+        val line = ZoneStyle.lineAlpha(alpha)
+        (style.getLayer("protected-fill") as? org.maplibre.android.style.layers.FillLayer)
+            ?.setProperties(PropertyFactory.fillOpacity(fill))
         (style.getLayer("protected-line") as? LineLayer)
-            ?.setProperties(PropertyFactory.lineOpacity((alpha * 2f).coerceIn(0.15f, 1f)))
+            ?.setProperties(PropertyFactory.lineOpacity(line))
     }
 
     // Protected areas (OOPT): translucent fill + solid outline under the route lines.
@@ -826,14 +830,14 @@ private fun ensureSources(
         style.addLayer(
             org.maplibre.android.style.layers.FillLayer("protected-fill", "protected-src").withProperties(
                 PropertyFactory.fillColor("#C62828"),
-                PropertyFactory.fillOpacity(zoneOpacity.coerceIn(0f, 1f)),
+                PropertyFactory.fillOpacity(ZoneStyle.fillAlpha(zoneOpacity)),
             ),
         )
         style.addLayer(
             org.maplibre.android.style.layers.LineLayer("protected-line", "protected-src").withProperties(
                 PropertyFactory.lineColor("#EF5350"),
                 PropertyFactory.lineWidth(2.5f),
-                PropertyFactory.lineOpacity(zoneOpacity.coerceIn(0f, 1f)),
+                PropertyFactory.lineOpacity(ZoneStyle.lineAlpha(zoneOpacity)),
             ),
         )
     }

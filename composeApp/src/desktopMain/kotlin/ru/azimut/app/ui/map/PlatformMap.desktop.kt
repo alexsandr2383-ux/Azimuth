@@ -87,6 +87,7 @@ import ru.azimut.app.core.storage.SettingsStore
 import ru.azimut.app.core.model.TrackPoint
 import ru.azimut.app.core.model.Waypoint
 import ru.azimut.app.core.routing.RouteSection
+import ru.azimut.app.core.model.ZoneStyle
 import ru.azimut.app.ui.components.BG_TRACK_ARGB_COLORS
 import ru.azimut.app.ui.components.GRADE_COLORS
 import ru.azimut.app.ui.components.LIVE_TRACK_COLOR
@@ -948,8 +949,8 @@ actual fun PlatformMap(
 
             // Protected areas (OOPT): translucent red fill + outline, under route lines.
             if (protectedAreas.isNotEmpty()) {
-                val zoneFill = Color(0xFFC62828).copy(alpha = (zoneOpacity.coerceIn(0f, 1f) * 0.5f))
-                val zoneStroke = Color(0xFFEF5350).copy(alpha = (zoneOpacity * 2f).coerceIn(0.15f, 1f))
+                val zoneFill = Color(0xFFC62828).copy(alpha = ZoneStyle.fillAlpha(zoneOpacity))
+                val zoneStroke = Color(0xFFEF5350).copy(alpha = ZoneStyle.lineAlpha(zoneOpacity))
                 for (polygon in protectedAreas) {
                     if (polygon.rings.isEmpty()) continue
                     for (ring in polygon.rings) {
