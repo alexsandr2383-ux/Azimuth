@@ -60,10 +60,10 @@
 
 ## Открытые вопросы (по приоритету)
 
-1. `MapScreen.kt` ~1790 строк (было 2391); вынесены `MapTopCluster.kt`, `MapOverlayChips.kt`,
+1. `MapScreen.kt` ~1768 строк (было 2391); вынесены `MapTopCluster.kt`, `MapOverlayChips.kt`,
    `MapSettingsDialogs.kt`, `MapDialogHosts.kt`, `MapDataEffects.kt`, `MapDataOfferFunnel.kt`,
-   `MapRecordingEffects.kt`, `MapTrackGradesEffects.kt`, `MapTerrainEffects.kt`, `MapPlanNaming.kt`,
-   `RoutePlanState.kt`.
+   `MapRecordingEffects.kt`, `MapTrackGradesEffects.kt`, `MapTerrainEffects.kt`,
+   `MapTripWarningsEffects.kt`, `MapPlanNaming.kt`, `RoutePlanState.kt`.
 2. Поле: прогнать коридор Сусанина на устройстве (район с данными BRouter, но без пути) —
    янтарная карточка, via-точки, сообщение «слишком близко».
 3. Поле: зоны ООПТ и фото района на телефоне (Overpass с ПК отвечает 200; фото получили ретраи).
