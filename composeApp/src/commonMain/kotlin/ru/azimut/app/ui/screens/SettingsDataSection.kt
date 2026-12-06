@@ -157,6 +157,8 @@ fun SettingsDataSection(
             pickGpx = pickGpx,
             pickRouteData = pickRouteData,
             importing = importing,
+            onOpenLog = onOpenLog,
+            onExportAllTracks = onExportAllTracks,
         )
         SyncBlock(
             settings = settings,
@@ -184,6 +186,8 @@ private fun StorageBlock(
     pickGpx: () -> Unit,
     pickRouteData: () -> Unit,
     importing: Boolean,
+    onOpenLog: () -> Unit,
+    onExportAllTracks: () -> Unit,
 ) {
     val backupCreatedPrefix = tr("Резервная копия: ", "Backup: ")
     val backupFailedMessage = tr("Не удалось создать резервную копию.", "Could not create a backup.")
@@ -260,6 +264,12 @@ private fun StorageBlock(
     Spacer(Modifier.height(8.dp))
     InfoRow(tr("Синхронизация", "Sync"), "USB · Wi-Fi · облако")
     InfoRow(tr("Экспорт GPX", "GPX export"), "tracks/*.gpx")
+    OutlinedButton(onClick = onExportAllTracks) {
+        Text(tr("Экспорт всей библиотеки (GPX)", "Export the whole library (GPX)"))
+    }
+    OutlinedButton(onClick = onOpenLog) {
+        Text(tr("Лог приложения", "App log"))
+    }
     OutlinedButton(onClick = pickGpx, enabled = !importing) {
         Text(if (importing) importingLabel else importButtonLabel)
     }
