@@ -118,8 +118,8 @@ fun MapScreen(
     val orientation = if (settings.orientationMode == "course") "course" else "north"
     val moving = current?.bearing != null && (current.speed ?: 0f) >= MIN_COURSE_SPEED_MPS
     var lastCourse by remember { mutableStateOf<Float?>(null) }
-    LaunchedEffect(current) { if (moving) lastCourse = current?.bearing }
-    val course = if (moving) current?.bearing else null
+    LaunchedEffect(current) { if (moving) lastCourse = current.bearing }
+    val course = if (moving) current.bearing else null
     val mapBearing =
         (if (orientation == "course") (course ?: lastCourse ?: 0f) else 0f)
             .roundToInt()
@@ -917,7 +917,7 @@ fun MapScreen(
                     val c = camera!!
                     val metersPerPx = 156543.03392 * cos(c.lat * PI / 180.0) / 2.0.pow(c.zoom)
                     val radiusPx = with(density) { minOf(maxWidth, maxHeight).toPx() } / 2.0
-                    distanceMeters(currentGeo!!, GeoPoint(c.lat, c.lon)) < metersPerPx * radiusPx * 0.85
+                    distanceMeters(currentGeo, GeoPoint(c.lat, c.lon)) < metersPerPx * radiusPx * 0.85
                 }
         val latestSettings by rememberUpdatedState(settings)
         val changeSettings by rememberUpdatedState(onSettingsChange)
@@ -1492,95 +1492,48 @@ fun MapScreen(
         )
     }
 
-    route.trailWarning?.let { result ->
-        TrailWarningDialog(
-            result = result,
-            onDismiss = { route.trailWarning = null },
-            onAvoidTrails = {
-                route.trailWarning = null
-                val from = route.from
-                val to = route.to
-                if (from != null && to != null) {
-                    // Same endpoints, but the router is told to stay on roads: an instant
-                    // alternative for a track that looks impassable.
-                    message = avoidTrailsMessage
-                    route.avoidTrails = true
-                    buildRoute(from, to)
-                }
-            },
-        )
-    }
-
-    if (showExit) {
-        fun distanceText(point: GeoPoint): String? = currentGeo?.let { distanceMeters(it, point) }?.let { formatDistance(it) }
-        val targets =
-            buildList {
-                settings.basePoint?.let { point ->
-                    add(Triple(tr("База", "Base"), point, distanceText(point)))
-                }
-                settings.rallyPoint?.let { point ->
-                    add(Triple(tr("Точка сбора", "Rally point"), point, distanceText(point)))
-                }
-                recorder.points.lastOrNull()?.let {
-                    val point = GeoPoint(it.lat, it.lon)
-                    add(Triple(tr("Последняя точка трека", "Last track point"), point, distanceText(point)))
-                }
+    MapRouteDialogs(
+        pendingPoint = route.pendingPoint,
+        finishSet = route.to != null,
+        pendingStart = route.pendingStart,
+        trailWarning = route.trailWarning,
+        onHere = { point ->
+            route.to = point
+            route.pendingPoint = null
+            route.sheetOpen = true
+        },
+        onVia = { point ->
+            route.via = route.via + point
+            route.pendingPoint = null
+            val start = route.from ?: currentGeo
+            val finish = route.to
+            if (start != null && finish != null) {
+                buildRoute(start, finish)
+            } else {
+                transientHint = viaWaitingHint
             }
-        ExitHereDialog(
-            targets = targets,
-            onPick = { target ->
-                val from = currentGeo
-                if (from == null) {
-                    message = noFixMessage
-                } else {
-                    route.from = from
-                    route.to = target
-                    buildRoute(from, target)
-                }
-            },
-            onFindRoad =
-                if (roadSearchBusy) {
-                    null
-                } else {
-                    { roadSearchTick++ }
-                },
-            onDismiss = { showExit = false },
-        )
-    }
-
-    route.pendingPoint?.let { point ->
-        PlanPointDialog(
-            finishSet = route.to != null,
-            onHere = {
-                route.to = point
-                route.pendingPoint = null
-                route.sheetOpen = true
-            },
-            onVia = {
-                route.via = route.via + point
-                route.pendingPoint = null
-                val start = route.from ?: currentGeo
-                val finish = route.to
-                if (start != null && finish != null) {
-                    buildRoute(start, finish)
-                } else {
-                    transientHint = viaWaitingHint
-                }
-            },
-            onDismiss = { route.pendingPoint = null },
-        )
-    }
-
-    route.pendingStart?.let { point ->
-        PlanStartDialog(
-            onStart = {
-                route.from = point
-                route.pendingStart = null
-                route.sheetOpen = true
-            },
-            onDismiss = { route.pendingStart = null },
-        )
-    }
+        },
+        onStart = { point ->
+            route.from = point
+            route.pendingStart = null
+            route.sheetOpen = true
+        },
+        onDismissPoint = { route.pendingPoint = null },
+        onDismissStart = { route.pendingStart = null },
+        onDismissTrailWarning = { route.trailWarning = null },
+        onAvoidTrails = {
+            route.trailWarning = null
+            val from = route.from
+            val to = route.to
+            if (from != null && to != null) {
+                // Same endpoints, but the router is told to stay on roads: an instant
+                // alternative for a track that looks impassable.
+                message = avoidTrailsMessage
+                route.avoidTrails = true
+                buildRoute(from, to)
+            }
+        },
+    )
 
     if (route.sheetOpen) {
         RouteSetupSheet(
