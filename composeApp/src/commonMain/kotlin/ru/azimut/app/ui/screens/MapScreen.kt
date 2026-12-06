@@ -27,7 +27,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
-import kotlinx.datetime.toLocalDateTime
 import ru.azimut.app.core.location.RecordingControl
 import ru.azimut.app.core.location.TrackRecorder
 import ru.azimut.app.core.platform.AppCommands
@@ -49,12 +48,7 @@ import ru.azimut.app.core.routing.FollowProgress
 import ru.azimut.app.core.routing.RouteEngine
 import ru.azimut.app.core.routing.RouteFollower
 import ru.azimut.app.core.routing.trackSections
-import ru.azimut.app.core.astro.SolarPosition
-import ru.azimut.app.core.astro.TerrainSunTimes
-import ru.azimut.app.core.astro.TimeUtil
-import ru.azimut.app.core.dem.DemIndex
 import ru.azimut.app.core.dem.DataNeed
-import ru.azimut.app.core.dem.DemShade
 import ru.azimut.app.core.dem.HillshadeTile
 import ru.azimut.app.ui.components.gpxFileName
 import ru.azimut.app.ui.components.rememberGpxSaver
@@ -492,39 +486,6 @@ fun MapScreen(
                 TextButton(onClick = { dataOfferNeeds = null }) { Text(offerNo) }
             },
         )
-    }
-
-    // --- A6 sunset azimuth: terrain-corrected when DEM covers the point ---
-    val timeZoneNow = kotlinx.datetime.TimeZone.currentSystemDefault()
-    val today =
-        kotlin.time.Clock.System
-            .now()
-            .toLocalDateTime(timeZoneNow)
-            .date
-    // TerrainSunTimes rebuilds the full horizon (hundreds of DEM samples) вЂ” recompute
-    // only on ~1 km movement (0.01В° cells) and off the main thread.
-    val sunsetCellLat = currentGeo?.lat?.let { kotlin.math.round(it * 100.0) }
-    val sunsetCellLon = currentGeo?.lon?.let { kotlin.math.round(it * 100.0) }
-    var sunsetAzimuthDeg by remember { mutableStateOf<Double?>(null) }
-    LaunchedEffect(sunsetCellLat, sunsetCellLon, today, demStore, settings.showSunsetAzimuth) {
-        if (!settings.showSunsetAzimuth) {
-            sunsetAzimuthDeg = null
-            return@LaunchedEffect
-        }
-        val loc =
-            currentGeo ?: run {
-                sunsetAzimuthDeg = null
-                return@LaunchedEffect
-            }
-        sunsetAzimuthDeg =
-            withContext(Dispatchers.Default) {
-                runCatching {
-                    val terrain = TerrainSunTimes.forDate(today, loc.lat, loc.lon, timeZoneNow, demStore)
-                    val sunset = terrain?.effective?.sunset ?: return@runCatching null
-                    val millis = TimeUtil.millis(today, sunset, timeZoneNow) ?: return@runCatching null
-                    SolarPosition.at(millis, loc.lat, loc.lon)?.azimuthDeg
-                }.getOrNull()
-            }
     }
 
     // --- A4 grade colors for the recorded track (DEM first, GPS altitude fallback) ---
@@ -992,53 +953,20 @@ fun MapScreen(
             } else {
                 null
             }
-        // Rendered off the main thread: one tile is a 384x384 Horn pass over the DEM,
-        // and doing it synchronously in composition froze the whole UI (white screen
-        // on restart, since the setting persists and the render ran at first frame).
+        var sunsetAzimuthDeg by remember { mutableStateOf<Double?>(null) }
         var hillshadeTiles by remember { mutableStateOf(emptyList<HillshadeTile>()) }
-        LaunchedEffect(hillshadeKey, settings.hillshadeOpacity) {
-            if (hillshadeKey == null) {
-                hillshadeTiles = emptyList()
-                return@LaunchedEffect
-            }
-            hillshadeTiles =
-                withContext(Dispatchers.Default) {
-                    runCatching {
-                        buildList {
-                            for (part in hillshadeKey.split(",")) {
-                                val bounds =
-                                    ru.azimut.app.core.dem.DemIndex
-                                        .tileBounds(part.trim()) ?: continue
-                                DemShade.tileFor(demStore, bounds.first + 0.5, bounds.second + 0.5, opacity = settings.hillshadeOpacity)?.let { add(it) }
-                            }
-                        }
-                    }.getOrDefault(emptyList())
-                }
-        }
-        // Steepness overlay: same 1В° tiles as the hillshade, rendered by SlopeShade and drawn
-        // above it. Cached inside SlopeShade, so panning back is instant.
         var slopeTiles by remember { mutableStateOf(emptyList<HillshadeTile>()) }
-        LaunchedEffect(hillshadeKey, settings.slopeOverlay) {
-            if (!settings.slopeOverlay || hillshadeKey == null) {
-                slopeTiles = emptyList()
-                return@LaunchedEffect
-            }
-            slopeTiles =
-                withContext(Dispatchers.Default) {
-                    runCatching {
-                        buildList {
-                            for (part in hillshadeKey.split(",")) {
-                                val bounds =
-                                    ru.azimut.app.core.dem.DemIndex
-                                        .tileBounds(part.trim()) ?: continue
-                                ru.azimut.app.core.dem.SlopeShade
-                                    .tileFor(demStore, bounds.first + 0.5, bounds.second + 0.5)
-                                    ?.let { add(it) }
-                            }
-                        }
-                    }.getOrDefault(emptyList())
-                }
-        }
+        MapTerrainEffects(
+            currentGeo = currentGeo,
+            hillshadeKey = hillshadeKey,
+            demStore = demStore,
+            hillshadeOpacity = settings.hillshadeOpacity,
+            slopeOverlay = settings.slopeOverlay,
+            showSunsetAzimuth = settings.showSunsetAzimuth,
+            onSunsetAzimuth = { sunsetAzimuthDeg = it },
+            onHillshadeTiles = { hillshadeTiles = it },
+            onSlopeTiles = { slopeTiles = it },
+        )
         val areaDownloadProgressPrefix = tr("Загрузка карт: ", "Downloading maps: ")
         val areaDownloadDoneMessage = tr("Область сохранена для офлайн-просмотра.", "Area saved for offline viewing.")
         val areaDownloadFailedMessage = tr("Не удалось загрузить область.", "Could not download the area.")

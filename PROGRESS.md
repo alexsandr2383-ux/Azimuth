@@ -1562,3 +1562,12 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
 - «Сброс» в плашке вернул `controlOffsets` в `{}`.
 - Вывод: пункт «нижние клики уходят в панель задач» на текущей сборке не воспроизводится;
   кнопки подняты на 40 dp (правка от 04:45) и до панели задач не достают.
+
+### Разбор MapScreen: рельеф, уклоны-слой и закат (2026-12-06, 22:45)
+
+- Эффекты заката (TerrainSunTimes), тайлов хиллшейда и слоя уклонов вынесены в
+  `MapTerrainEffects.kt`; ключи (`hillshadeKey`, ячейка ~1 км, дата) не менялись, расчёты
+  по-прежнему на Dispatchers.Default.
+- `MapScreen.kt` — 1810 строк (в начале разбора 2391).
+- Проверки: `desktopTest` 231, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
+  `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
