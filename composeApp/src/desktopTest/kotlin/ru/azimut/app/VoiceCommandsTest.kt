@@ -2,6 +2,7 @@ package ru.azimut.app
 
 import ru.azimut.app.core.ai.VoiceCommand
 import ru.azimut.app.core.ai.VoiceCommands
+import ru.azimut.app.core.ai.VoiceIntent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -57,5 +58,29 @@ class VoiceCommandsTest {
         for (command in VoiceCommand.entries) {
             assertTrue(VoiceCommands.phrasesFor(command).isNotEmpty(), "no phrases for $command")
         }
+    }
+
+    @Test
+    fun parsesRouteIntentWithPlaceName() {
+        assertEquals(
+            VoiceIntent.RouteTo("поляны Богушева"),
+            VoiceCommands.parseIntent("построй маршрут до поляны Богушева"),
+        )
+        assertEquals(VoiceIntent.RouteTo("base"), VoiceCommands.parseIntent("route to base"))
+    }
+
+    @Test
+    fun parsesDistanceIntentWithPlaceName() {
+        assertEquals(
+            VoiceIntent.DistanceTo("горы Ламбина"),
+            VoiceCommands.parseIntent("какое расстояние до горы Ламбина"),
+        )
+        assertEquals(VoiceIntent.DistanceTo("Falls"), VoiceCommands.parseIntent("how far to Falls"))
+    }
+
+    @Test
+    fun placeIntentNeedsAName() {
+        // No place after the keyword → falls back to a simple command or null.
+        assertNull(VoiceCommands.parseIntent("маршрут до"))
     }
 }

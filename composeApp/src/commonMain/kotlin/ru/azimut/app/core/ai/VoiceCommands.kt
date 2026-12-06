@@ -1,5 +1,22 @@
 package ru.azimut.app.core.ai
 
+/** A parsed command: either a fixed action or one carrying a place name. */
+sealed interface VoiceIntent {
+    data class Simple(
+        val command: VoiceCommand,
+    ) : VoiceIntent
+
+    /** «Построй маршрут до …» — the place to route to. */
+    data class RouteTo(
+        val place: String,
+    ) : VoiceIntent
+
+    /** «Какое расстояние до …» — the place to measure. */
+    data class DistanceTo(
+        val place: String,
+    ) : VoiceIntent
+}
+
 /**
  * Offline voice-command grammar: a phrase becomes one of the app's existing actions.
  *
@@ -21,10 +38,6 @@ enum class VoiceCommand {
 }
 
 object VoiceCommands {
-    /**
-     * Russian and English phrases, checked in order: the first matching keyword wins, so
-     * "останови запись" must be checked before "запись".
-     */
     private val rules: List<Pair<VoiceCommand, List<String>>> =
         listOf(
             VoiceCommand.STOP_RECORDING to
@@ -51,7 +64,50 @@ object VoiceCommands {
                 listOf("отмена", "отмени", "cancel"),
         )
 
-    /** Best match for [phrase]; null when nothing fits. Case and punctuation are ignored. */
+    private val routePrefixes =
+        listOf(
+            "построй маршрут до",
+            "маршрут до",
+            "проложи маршрут до",
+            "проложи до",
+            "веди до",
+            "построй до",
+            "route to",
+            "navigate to",
+            "build route to",
+        )
+    private val distancePrefixes =
+        listOf(
+            "какое расстояние до",
+            "расстояние до",
+            "сколько до",
+            "далеко до",
+            "distance to",
+            "how far to",
+        )
+
+    /** Structured parse: route/distance intents first, then the fixed actions. */
+    fun parseIntent(phrase: String): VoiceIntent? {
+        val lower = phrase.lowercase()
+        if (lower.isBlank()) return null
+        for (prefix in routePrefixes) {
+            val index = lower.indexOf(prefix)
+            if (index >= 0) {
+                val place = phrase.substring(index + prefix.length).trim().trimEnd('.', '!', '?')
+                if (place.isNotBlank()) return VoiceIntent.RouteTo(place)
+            }
+        }
+        for (prefix in distancePrefixes) {
+            val index = lower.indexOf(prefix)
+            if (index >= 0) {
+                val place = phrase.substring(index + prefix.length).trim().trimEnd('.', '!', '?')
+                if (place.isNotBlank()) return VoiceIntent.DistanceTo(place)
+            }
+        }
+        return parse(phrase)?.let { VoiceIntent.Simple(it) }
+    }
+
+    /** Best fixed-action match for [phrase]; null when nothing fits. */
     fun parse(phrase: String): VoiceCommand? {
         val normalized = normalize(phrase)
         if (normalized.isEmpty()) return null
@@ -64,7 +120,8 @@ object VoiceCommands {
     /** Everything that could be said for [command] (hints in the UI, tests, docs). */
     fun phrasesFor(command: VoiceCommand): List<String> = rules.firstOrNull { it.first == command }?.second.orEmpty()
 
-    private fun normalize(text: String): String =
+    /** Same folding used by [PlaceMatcher] so phrase and stored name compare cleanly. */
+    fun normalize(text: String): String =
         text
             .lowercase()
             .replace('ё', 'е')

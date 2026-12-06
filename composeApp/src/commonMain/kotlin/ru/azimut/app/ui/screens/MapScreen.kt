@@ -36,6 +36,12 @@ import ru.azimut.app.core.model.Waypoint
 import ru.azimut.app.core.model.distanceMeters
 import ru.azimut.app.core.model.formatDistance
 import ru.azimut.app.core.platform.PlatformInfo
+import ru.azimut.app.core.platform.PlatformSpeech
+import ru.azimut.app.core.ai.NamedPlace
+import ru.azimut.app.core.ai.PlaceMatcher
+import ru.azimut.app.core.ai.VoiceCommand
+import ru.azimut.app.core.ai.VoiceCommands
+import ru.azimut.app.core.ai.VoiceIntent
 import ru.azimut.app.core.platform.PlatformLocation
 import ru.azimut.app.core.fuel.FuelRangeResult
 import ru.azimut.app.core.fuel.fuelRange
@@ -202,6 +208,8 @@ fun MapScreen(
     var photoFetchTick by remember { mutableStateOf(0) }
     var photoFetchBusy by remember { mutableStateOf(false) }
     var secondaryMenu by remember { mutableStateOf<SecondaryMenu?>(null) }
+    var voiceListening by remember { mutableStateOf(false) }
+    var showVoiceText by remember { mutableStateOf(false) }
 
     // Fuel ramps: recomputed when the route result or the fuel settings change (off = tank/consumption 0).
     val fuelEnabled = settings.fuelTankLiters > 0 && settings.fuelConsumptionL100 > 0
@@ -733,6 +741,93 @@ fun MapScreen(
         }
 
     val noFixMessage = tr("Нет GPS-фикса. Дождитесь определения координат.", "No GPS fix yet.")
+    // --- Voice commands: fixed actions plus "route to X" / "distance to X". ---
+    val voiceUnknownMessage =
+        tr(
+            "Команду не понял. Попробуйте: «построй маршрут до …», «сколько до …», «начни запись».",
+            "Didn't get the command. Try: \"route to …\", \"distance to …\", \"start recording\".",
+        )
+    val voicePlaceNotFound = tr("Не нашёл точку «", "Didn't find the place \"")
+    val voiceNoDestination = tr("Цель не задана.", "No destination set.")
+    val voiceToPrefix = tr("До ", "To ")
+
+    fun findPlaceByName(query: String): NamedPlace? {
+        val places =
+            buildList {
+                points.forEach { p ->
+                    p.name.takeIf { it.isNotBlank() }?.let { add(NamedPlace(it, p.lat, p.lon)) }
+                }
+                ru.azimut.app.core.poi.PoiCache.asWaypoints().forEach { p ->
+                    p.name.takeIf { it.isNotBlank() }?.let { add(NamedPlace(it, p.lat, p.lon)) }
+                }
+            }
+        return PlaceMatcher.find(query, places)
+    }
+
+    fun executeVoiceCommand(text: String) {
+        val intent = VoiceCommands.parseIntent(text)
+        when (intent) {
+            null -> message = voiceUnknownMessage
+            is VoiceIntent.Simple ->
+                when (intent.command) {
+                    VoiceCommand.START_RECORDING -> onRecPressed()
+                    VoiceCommand.STOP_RECORDING -> if (recorder.recording) showStopRecording = true
+                    VoiceCommand.PAUSE_RECORDING -> TrackRecorder.setPaused(true)
+                    VoiceCommand.RESUME_RECORDING -> TrackRecorder.setPaused(false)
+                    VoiceCommand.ADD_POINT -> currentGeo?.let { picked = it } ?: run { message = noFixMessage }
+                    VoiceCommand.GO_TO_BASE,
+                    VoiceCommand.GO_TO_RALLY,
+                    -> {
+                        val target =
+                            if (intent.command == VoiceCommand.GO_TO_BASE) settings.basePoint else settings.rallyPoint
+                        val from = currentGeo
+                        if (from == null) {
+                            message = noFixMessage
+                        } else if (target == null) {
+                            message = voiceNoDestination
+                        } else {
+                            route.from = from
+                            route.to = target
+                            route.via = emptyList()
+                            buildRoute(from, target)
+                        }
+                    }
+                    VoiceCommand.SHOW_JOURNAL -> onOpenJournal()
+                    VoiceCommand.SHOW_MAP -> Unit
+                    VoiceCommand.OPEN_MENU -> showMenu = true
+                    VoiceCommand.CANCEL -> Unit
+                }
+            is VoiceIntent.RouteTo -> {
+                val place = findPlaceByName(intent.place)
+                val from = currentGeo
+                if (from == null) {
+                    message = noFixMessage
+                } else if (place == null) {
+                    message = voicePlaceNotFound + intent.place + "»"
+                } else {
+                    val target = GeoPoint(place.lat, place.lon)
+                    route.from = from
+                    route.to = target
+                    route.via = emptyList()
+                    buildRoute(from, target)
+                }
+            }
+            is VoiceIntent.DistanceTo -> {
+                val place = findPlaceByName(intent.place)
+                val from = currentGeo
+                if (from == null) {
+                    message = noFixMessage
+                } else if (place == null) {
+                    message = voicePlaceNotFound + intent.place + "»"
+                } else {
+                    message =
+                        voiceToPrefix + place.name + ": " +
+                        formatDistance(distanceMeters(from, GeoPoint(place.lat, place.lon)))
+                }
+            }
+        }
+    }
+
     val nextPointHint = tr("Выберите следующую точку", "Pick the next point")
     val viaWaitingHint = tr("Точка добавлена. Укажите финиш — «Сюда».", "Point added. Pick the finish — «To here».")
     val baseSavedMessage = tr("Точка «база» сохранена.", "Base point saved.")
@@ -1351,6 +1446,26 @@ fun MapScreen(
                     }
                 },
                 onExitHere = { showExit = true },
+                onVoice = {
+                    if (PlatformInfo.isDesktop) {
+                        showVoiceText = true
+                    } else {
+                        if (!voiceListening) {
+                            voiceListening = true
+                            PlatformSpeech.listen(
+                                language = if (settings.language == "en") "en-US" else "ru-RU",
+                                onResult = { text ->
+                                    voiceListening = false
+                                    executeVoiceCommand(text)
+                                },
+                                onError = { error ->
+                                    voiceListening = false
+                                    message = error
+                                },
+                            )
+                        }
+                    }
+                },
             )
 
             // Bottom info
@@ -1438,6 +1553,13 @@ fun MapScreen(
         },
         onDismissWaypoint = { selectedWaypoint = null },
     )
+
+    if (showVoiceText) {
+        VoiceCommandTextDialog(
+            onDismiss = { showVoiceText = false },
+            onSubmit = { executeVoiceCommand(it) },
+        )
+    }
 
     if (exitArmed) ExitHintOverlay(exitHint)
     message?.let { text ->

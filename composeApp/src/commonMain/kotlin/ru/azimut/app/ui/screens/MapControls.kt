@@ -1,6 +1,8 @@
 package ru.azimut.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -11,6 +13,7 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Stop
@@ -69,6 +72,8 @@ internal fun BoxScope.MapControlStack(
     onOrientationReset: () -> Unit,
     onRecenter: () -> Unit,
     onShowMenuChange: (Boolean) -> Unit,
+    /** Voice command button, placed left of the menu; null hides it. */
+    onVoice: (() -> Unit)? = null,
     onOpenJournal: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenHelp: () -> Unit,
@@ -209,14 +214,28 @@ internal fun BoxScope.MapControlStack(
                 dragMode = editLayout,
             ) { onRecenter() }
         }
-        MapControl(
-            Icons.Filled.Menu,
-            tr("Меню", "Menu"),
-            size = controlSize,
-            modifier = controlDragModifier("menu", editLayout, controlOffsets, onControlOffset),
-            dragMode = editLayout,
-            onLongPress = onToggleLayoutEdit,
-        ) { onShowMenuChange(true) }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(controlSpacing),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onVoice != null && "voice" !in hiddenControls) {
+                MapControl(
+                    Icons.Filled.Mic,
+                    tr("Голосовая команда", "Voice command"),
+                    size = controlSize,
+                    modifier = controlDragModifier("voice", editLayout, controlOffsets, onControlOffset),
+                    dragMode = editLayout,
+                ) { onVoice() }
+            }
+            MapControl(
+                Icons.Filled.Menu,
+                tr("Меню", "Menu"),
+                size = controlSize,
+                modifier = controlDragModifier("menu", editLayout, controlOffsets, onControlOffset),
+                dragMode = editLayout,
+                onLongPress = onToggleLayoutEdit,
+            ) { onShowMenuChange(true) }
+        }
         if (showMenu) {
             MapMenuSheet(
                 onDismiss = { onShowMenuChange(false) },
