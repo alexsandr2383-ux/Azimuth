@@ -1,5 +1,7 @@
 package ru.azimut.app.core.platform
 
+import ru.azimut.app.AppInfo
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -19,15 +21,17 @@ actual object PlatformHttp {
         headers: Map<String, String>,
         body: ByteArray?,
         rangeFrom: Long,
+        connectTimeoutMs: Int,
+        readTimeoutMs: Int,
     ): HttpResp? =
         withContext(Dispatchers.IO) {
             runCatching {
                 val connection =
                     (URL(url).openConnection() as HttpURLConnection).apply {
                         requestMethod = method
-                        connectTimeout = 20_000
-                        readTimeout = 30_000
-                        setRequestProperty("User-Agent", "Azimuth/0.1 (offline navigation)")
+                        connectTimeout = connectTimeoutMs
+                        readTimeout = readTimeoutMs
+                        setRequestProperty("User-Agent", AZIMUT_USER_AGENT)
                         if (rangeFrom > 0) setRequestProperty("Range", "bytes=$rangeFrom-")
                         headers.forEach { (name, value) -> setRequestProperty(name, value) }
                         if (body != null) {
@@ -52,3 +56,6 @@ actual object PlatformHttp {
             }.getOrNull()
         }
 }
+
+/** Some public mirrors reject generic "offline navigation" user agents with 403. */
+internal val AZIMUT_USER_AGENT = "Azimuth/" + AppInfo.VERSION + " (alexsandr23.83@mail.ru)"

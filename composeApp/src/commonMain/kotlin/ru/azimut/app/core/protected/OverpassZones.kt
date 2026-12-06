@@ -1,5 +1,10 @@
 package ru.azimut.app.core.protected
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -11,6 +16,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import ru.azimut.app.core.log.AppLog
 import ru.azimut.app.core.platform.PlatformHttp
 
 /**
@@ -31,13 +37,16 @@ object OverpassZones {
      */
     private val ENDPOINTS =
         listOf(
+            // The French instance answered in ~1 s when the rest were at capacity (2026-12).
+            "https://overpass.openstreetmap.fr/api/interpreter",
             "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
             "https://overpass-api.de/api/interpreter",
             "https://overpass.kumi.systems/api/interpreter",
             "https://overpass.private.coffee/api/interpreter",
-            "https://overpass.osm.ch/api/interpreter",
             "https://overpass.openstreetmap.ru/api/interpreter",
             "https://overpass.osm.jp/api/interpreter",
+            // overpass.osm.ch dropped: it is a Switzerland-only extract and answers "empty"
+            // for any other country, which used to look like "no zones here".
         )
 
     enum class Outcome { OK, EMPTY, NO_NET, SERVER_BUSY, FAILED }
@@ -63,61 +72,64 @@ object OverpassZones {
         val lonMax = (lon + spanDeg).coerceIn(179.0 - 1e-9, 179.0)
         val bbox = "$latMin,$lonMin,$latMax,$lonMax"
         val query =
-            "[out:json][timeout:60];" +
+            "[out:json][timeout:25][maxsize:4194304];" +
                 "(" +
                 "way[\"boundary\"=\"protected_area\"]($bbox);" +
                 "way[\"boundary\"=\"national_park\"]($bbox);" +
                 "way[\"leisure\"=\"nature_reserve\"]($bbox);" +
                 ");out geom;"
-        val headers = mapOf("Content-Type" to "application/x-www-form-urlencoded")
+        AppLog.debug("ZONES", "request bbox=$bbox query=${query.length} chars")
+        val headers =
+            mapOf(
+                "Content-Type" to "application/x-www-form-urlencoded",
+                "Accept" to "application/json",
+                "User-Agent" to "Azimuth/0.9.3 (alexsandr23.83@mail.ru)",
+            )
         val body = "data=${formEncode(query)}".toByteArray(Charsets.UTF_8)
         var sawNetwork = false
         var sawEmpty = false
         var sawBroken = false
         var busy = false
-        // Three rounds: the mail.ru instance answers 504 under load and then succeeds a
-        // couple of seconds later; zones are small, so retrying is cheaper than failing.
+        // Mirrors are raced in parallel: the phone's network can stall one host for the whole
+        // read timeout, and sequential retries used to keep the dialog busy for minutes.
+        // Short per-request timeouts keep a stall cheap; three rounds ride out transient 5xx.
         for (round in 0 until 3) {
-            if (round > 0) kotlinx.coroutines.delay(2500)
-            for (endpoint in ENDPOINTS) {
-                val resp = PlatformHttp.request("POST", endpoint, headers, body) ?: continue
-                sawNetwork = true
-                if (resp.status == 429 || resp.status == 502 || resp.status == 503 || resp.status == 504) {
-                    busy = true
-                    continue
+            if (round > 0) delay(2_000L * round)
+            // A filtered network can stall even the request body write (no write timeout in
+            // HttpURLConnection), so the whole round has a hard cap as well.
+            val winner =
+                withTimeoutOrNull(60_000) {
+                    coroutineScope {
+                        val jobs =
+                            ENDPOINTS.map { endpoint ->
+                                async { attempt(endpoint, headers, body) }
+                            }
+                        val pending = jobs.toMutableList()
+                        var success: String? = null
+                        while (pending.isNotEmpty() && success == null) {
+                            val (result, job) = select { pending.forEach { d -> d.onAwait { it to d } } }
+                            pending.remove(job)
+                            if (result.geoJson != null) {
+                                success = result.geoJson
+                            } else {
+                                if (result.network) sawNetwork = true
+                                if (result.empty) sawEmpty = true
+                                if (result.broken) sawBroken = true
+                                if (result.busy) busy = true
+                            }
+                        }
+                        pending.forEach { it.cancel() }
+                        success
+                    }
                 }
-                if (resp.status !in 200..299) continue
-                val text = resp.body.toString(Charsets.UTF_8)
-                // Some mirrors answer 200 with an HTML error page ("runtime error", "at capacity").
-                if (!text.trimStart().startsWith("{")) {
-                    sawBroken = true
-                    continue
-                }
-                val elements =
-                    runCatching {
-                        Json.parseToJsonElement(text).jsonObject["elements"]?.jsonArray
-                    }.getOrNull()
-                if (elements == null) {
-                    sawBroken = true
-                    continue
-                }
-                if (elements.isEmpty()) {
-                    // Valid empty answer: this area simply has no mapped reserves.
-                    sawEmpty = true
-                    continue
-                }
-                val geoJson = runCatching { waysToGeoJson(text) }.getOrNull()
-                if (geoJson == null) {
-                    sawBroken = true
-                    continue
-                }
+            if (winner != null) {
                 val fileName = "osm-zones-" + System.currentTimeMillis() + ".json"
                 val stored =
-                    ProtectedAreas.import(fileName, geoJson, "Overpass / OpenStreetMap © OpenStreetMap contributors")
+                    ProtectedAreas.import(fileName, winner, "Overpass / OpenStreetMap © OpenStreetMap contributors")
                 return when (stored) {
                     ProtectedImportResult.OK -> {
                         val count =
-                            runCatching { ProtectedAreas.parseGeoJson(geoJson, "Overpass").size }
+                            runCatching { ProtectedAreas.parseGeoJson(winner, "Overpass").size }
                                 .getOrDefault(0)
                         Result(Outcome.OK, count)
                     }
@@ -132,6 +144,60 @@ object OverpassZones {
             sawEmpty && !sawBroken -> Result(Outcome.EMPTY, 0)
             else -> Result(Outcome.FAILED, 0)
         }
+    }
+
+    /** One mirror attempt: raw GeoJSON on success, otherwise what went wrong. */
+    private data class Attempt(
+        val geoJson: String? = null,
+        val empty: Boolean = false,
+        val busy: Boolean = false,
+        val broken: Boolean = false,
+        val network: Boolean = false,
+    )
+
+    private suspend fun attempt(
+        endpoint: String,
+        headers: Map<String, String>,
+        body: ByteArray,
+    ): Attempt {
+        val resp =
+            PlatformHttp.request(
+                "POST",
+                endpoint,
+                headers,
+                body,
+                connectTimeoutMs = 10_000,
+                readTimeoutMs = 40_000,
+            ) ?: return Attempt(network = true).also { AppLog.debug("ZONES", "$endpoint no connection") }
+        if (resp.status == 429 || resp.status == 502 || resp.status == 503 || resp.status == 504) {
+            AppLog.debug("ZONES", "$endpoint busy ${resp.status}")
+            return Attempt(busy = true)
+        }
+        if (resp.status !in 200..299) {
+            AppLog.debug("ZONES", "$endpoint http ${resp.status}")
+            return Attempt(broken = true)
+        }
+        AppLog.debug("ZONES", "$endpoint http ${resp.status} bytes=${resp.body.size}")
+        val text = resp.body.toString(Charsets.UTF_8)
+        // An 11 MB answer once blew the app's 256 MB heap: geometry is parsed into objects, so
+        // a cap is cheaper than a crash.
+        if (resp.body.size > 6_000_000) {
+            AppLog.debug("ZONES", "$endpoint too big: " + text.take(160).replace('\n', ' '))
+            return Attempt(busy = true)
+        }
+        // Some mirrors answer 200 with an HTML error page ("runtime error", "at capacity").
+        if (!text.trimStart().startsWith("{")) {
+            AppLog.debug("ZONES", "$endpoint not json")
+            return Attempt(busy = true)
+        }
+        val elements =
+            runCatching {
+                Json.parseToJsonElement(text).jsonObject["elements"]?.jsonArray
+            }.getOrNull() ?: return Attempt(broken = true)
+        if (elements.isEmpty()) return Attempt(empty = true)
+        val geoJson = runCatching { waysToGeoJson(text) }.getOrNull() ?: return Attempt(broken = true)
+        AppLog.debug("ZONES", "$endpoint ok")
+        return Attempt(geoJson = geoJson)
     }
 
     /**

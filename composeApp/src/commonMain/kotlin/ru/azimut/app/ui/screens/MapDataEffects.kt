@@ -130,7 +130,7 @@ internal fun MapDataEffects(
             withContext(Dispatchers.IO) {
                 ru.azimut.app.core.protected
                     .OverpassZones
-                    .fetchAround(center.lat, center.lon, 0.5)
+                    .fetchAround(center.lat, center.lon, 0.25)
             }
         onZonesBusy(false)
         onZonesReload()

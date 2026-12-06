@@ -7,6 +7,9 @@ expect object PlatformHttp {
     /**
      * Arbitrary HTTP request (GET/PUT/PROPFIND/MKCOL/DELETE...) for user-initiated
      * downloads and WebDAV sync. Header names in the result are lower-case.
+     *
+     * Timeouts are configurable: public mirror racing needs a short read timeout, while big
+     * downloads need a long one.
      */
     suspend fun request(
         method: String,
@@ -14,6 +17,8 @@ expect object PlatformHttp {
         headers: Map<String, String> = emptyMap(),
         body: ByteArray? = null,
         rangeFrom: Long = 0L,
+        connectTimeoutMs: Int = 20_000,
+        readTimeoutMs: Int = 30_000,
     ): HttpResp?
 }
 

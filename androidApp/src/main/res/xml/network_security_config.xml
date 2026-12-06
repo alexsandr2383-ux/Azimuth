@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- LAN sync / self-hosted WebDAV use http://<private IP>; IP ranges cannot be whitelisted here,
-     so cleartext is allowed app-wide (the app itself only calls https public services). -->
+     so cleartext is allowed app-wide (the app itself only calls https public services).
+
+     The phone's system store turned out to be incomplete (125 roots): HARICA and the newer ISRG
+     roots are missing, so Overpass mirrors and Wikimedia Commons failed with
+     "Trust anchor for certification path not found". These three public roots are bundled and
+     added to the system anchors for the whole app; nothing is bypassed (hostname check stays on). -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="true" />
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/harica_tls_rsa_root_2021" />
+            <certificates src="@raw/isrg_root_x2" />
+            <certificates src="@raw/isrg_root_yr" />
+        </trust-anchors>
+    </base-config>
 </network-security-config>
