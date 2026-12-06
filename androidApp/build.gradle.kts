@@ -27,7 +27,7 @@ android {
     compileSdkMinor = 1
 
     defaultConfig {
-        applicationId = "ru.azimut.app"
+        applicationId = "ru.azimut.app.ai"
         minSdk = 26
         targetSdk = 37
         versionCode = appInfo("VERSION_CODE").toInt()
