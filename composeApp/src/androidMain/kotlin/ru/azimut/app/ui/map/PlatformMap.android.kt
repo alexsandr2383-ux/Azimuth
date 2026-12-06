@@ -986,9 +986,9 @@ private fun ensureSources(
                 GeoJsonOptions()
                     .withCluster(true)
                     .withClusterRadius(50)
-                    // Clusters live up to z14 and break at z15, where single icons and names
-                    // take over (waypoints-layer minZoom = 15).
-                    .withClusterMaxZoom(14),
+                    // Clusters are a single zoom band: circles appear at z15 and break at z16,
+                    // where single icons and names take over (waypoints-layer minZoom = 16).
+                    .withClusterMaxZoom(15),
             ),
         )
         ensurePoiIcons(style)
@@ -1011,7 +1011,8 @@ private fun ensureSources(
                     ),
                     PropertyFactory.circleStrokeWidth(1.5f),
                     PropertyFactory.circleStrokeColor("#FFFFFF"),
-                ).withFilter(Expression.has("point_count")),
+                ).withFilter(Expression.has("point_count"))
+                .apply { minZoom = 14.5f },
         )
         style.addLayer(
             org.maplibre.android.style.layers
@@ -1030,7 +1031,8 @@ private fun ensureSources(
                     PropertyFactory.textColor("#FFFFFF"),
                     PropertyFactory.textAllowOverlap(true),
                     PropertyFactory.textIgnorePlacement(true),
-                ).withFilter(Expression.has("point_count")),
+                ).withFilter(Expression.has("point_count"))
+                .apply { minZoom = 14.5f },
         )
         style.addLayer(
             org.maplibre.android.style.layers
@@ -1068,9 +1070,8 @@ private fun ensureSources(
                     PropertyFactory.textAllowOverlap(false),
                     PropertyFactory.textIgnorePlacement(false),
                 ).withFilter(Expression.not(Expression.has("point_count")))
-                // Single points and names appear only when clusters end at z15; below that the
-                // numbered circles carry the overview and stray labels do not clutter the map.
-                .apply { minZoom = 15f },
+                // Single points and names appear only from z16, after the z15 cluster band.
+                .apply { minZoom = 16f },
         )
     }
     if (style.getSource("location-src") == null) {
