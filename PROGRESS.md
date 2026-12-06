@@ -1509,3 +1509,13 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
 - `MapScreen.kt` — 1971 строка (в начале разбора 2391).
 - Проверки: `desktopTest`, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
   `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
+
+### Разбор MapScreen: именование планов вынесено и покрыто тестами (2026-12-06, 21:50)
+
+- `defaultPlanName`/`planOf` переехали в `MapPlanNaming.kt` (`planDefaultName`, `planTrackOf`) —
+  теперь это чистые функции: приставка «Маршрут», время и часовой пояс передаются аргументами.
+- Добавлен `PlanNamingTest` (3 теста): имя по умолчанию, замена «Маршрут …» на «Маршрут dd.MM ·
+  длина», сохранение пользовательского имени и профиля.
+- `MapScreen.kt` — 1957 строк (в начале разбора 2391). `desktopTest` — 231 тест.
+- Проверки: `desktopTest`, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
+  `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.

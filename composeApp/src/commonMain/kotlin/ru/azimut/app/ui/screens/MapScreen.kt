@@ -48,7 +48,6 @@ import ru.azimut.app.core.platform.PlatformAlert
 import ru.azimut.app.core.routing.FollowProgress
 import ru.azimut.app.core.routing.RouteEngine
 import ru.azimut.app.core.routing.RouteFollower
-import ru.azimut.app.core.routing.toPlannedTrack
 import ru.azimut.app.core.routing.trackSections
 import ru.azimut.app.core.astro.SolarPosition
 import ru.azimut.app.core.astro.TerrainSunTimes
@@ -789,31 +788,19 @@ fun MapScreen(
     val planSaveErrorMessage = tr("Не удалось сохранить маршрут: ", "Could not save the route: ")
     val planNamePrefix = tr("Маршрут", "Route")
 
-    fun defaultPlanName(): String = planNamePrefix + " " + shortDateTime(Clock.System.now().toEpochMilliseconds())
+    fun defaultPlanName(): String = planDefaultName(planNamePrefix, Clock.System.now().toEpochMilliseconds(), ::shortDateTime)
 
     fun planOf(
         result: RouteResult,
         name: String,
-    ): Track {
-        val now = Clock.System.now().toEpochMilliseconds()
-        val track = result.toPlannedTrack("plan-$now", name.ifBlank { defaultPlanName() }, routeProfile, now)
-        // Default "Маршрут 13.11 01:20" tells nothing; plans get "Маршрут dd.MM · длина".
-        val isDefault = name.isBlank() || name.startsWith(planNamePrefix)
-        return if (isDefault) {
-            val dt =
-                kotlin.time.Instant
-                    .fromEpochMilliseconds(now)
-                    .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
-            val two: (Int) -> String = { it.toString().padStart(2, '0') }
-            track.copy(
-                name =
-                    "$planNamePrefix ${two(dt.day)}.${two(dt.monthNumber)} · " +
-                        "%.1f км".format(track.distanceMeters / 1000),
-            )
-        } else {
-            track
-        }
-    }
+    ): Track =
+        planTrackOf(
+            result = result,
+            name = name,
+            profileId = routeProfile,
+            prefix = planNamePrefix,
+            now = Clock.System.now().toEpochMilliseconds(),
+        )
 
     fun clearRoute() {
         routeGeneration++
