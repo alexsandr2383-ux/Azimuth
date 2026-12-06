@@ -161,19 +161,6 @@ fun MapScreen(
         )
     val trackSavedPrefix = tr("Трек сохранён: ", "Track saved: ")
     val emptyTrackMessage = tr("Трек пустой — сохранять нечего.", "Track is empty — nothing to save.")
-    LaunchedEffect(Unit) { TrackRecorder.saveFailed.collect { message = saveFailedMessage } }
-    LaunchedEffect(Unit) { TrackRecorder.emptyStop.collect { message = emptyTrackMessage } }
-    LaunchedEffect(Unit) {
-        TrackRecorder.saved.collect { track ->
-            message = trackSavedPrefix + track.name
-            onShowTrack(
-                track,
-                false,
-                ru.azimut.app.core.routing
-                    .FollowSetup(),
-            )
-        }
-    }
     var showExit by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
     var selectedWaypoint by remember { mutableStateOf<Waypoint?>(null) }
@@ -186,24 +173,20 @@ fun MapScreen(
                 .TrackStore()
         }
     var recElapsedSec by remember { mutableStateOf(0L) }
-    LaunchedEffect(recorder.recording, recorder.startedAt) {
-        while (recorder.recording) {
-            val startedAt = recorder.startedAt
-            recElapsedSec =
-                if (startedAt > 0) {
-                    (
-                        (
-                            kotlin.time.Clock.System
-                                .now()
-                                .toEpochMilliseconds() - startedAt
-                        ) / 1000
-                    ).coerceAtLeast(0)
-                } else {
-                    0L
-                }
-            delay(1_000)
-        }
-    }
+    MapRecordingEffects(
+        recording = recorder.recording,
+        startedAt = recorder.startedAt,
+        onMessage = { message = it },
+        onSaved = { track ->
+            onShowTrack(
+                track,
+                false,
+                ru.azimut.app.core.routing
+                    .FollowSetup(),
+            )
+        },
+        onElapsed = { recElapsedSec = it },
+    )
     var showStopRecording by remember { mutableStateOf(false) }
     var gotoTarget by remember { mutableStateOf<GeoPoint?>(null) }
     var gotoKey by remember { mutableStateOf(0) }

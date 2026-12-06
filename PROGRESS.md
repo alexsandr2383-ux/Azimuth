@@ -1501,3 +1501,11 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
 - `MapScreen.kt` — 1988 строк (в начале разбора 2391).
 - Проверки: `desktopTest`, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
   `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
+
+### Разбор MapScreen: эффекты записи (2026-12-06, 21:35)
+
+- Обратная связь рекордера (сохранение/пустой трек/ошибка сохранения) и тикер времени записи
+  вынесены в `MapRecordingEffects.kt`; `MapScreen` отдаёт состояние и получает сообщения/трек.
+- `MapScreen.kt` — 1971 строка (в начале разбора 2391).
+- Проверки: `desktopTest`, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
+  `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
