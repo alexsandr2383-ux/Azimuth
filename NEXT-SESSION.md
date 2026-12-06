@@ -111,6 +111,8 @@ cd D:\1_My_Project\Azimut_2
   запустить `D:\Azimut\app\Azimuth\Azimuth.exe`, после проверок закрыть.
 - Логи на телефоне: `/sdcard/Android/data/ru.azimut.app/files/NavData/logs/azimut.log`
   (`VOICE:` — распознанное и интент, `SPLASH:` — время загрузки данных).
+- Прогон кнопок на телефоне: чек-лист `PHONE-QA.md`, помощник `python phone-qa.py`
+  (`list`, `tap`, `snap`, `log`); отчёт агента — `build/phone-qa/report.md`.
 - Диагностика тормозов: `adb shell "top -b -n 1 -H -p $(pidof ru.azimut.app)"`,
   `dumpsys audio | grep -i "mic mute"`, `cmd appops get ru.azimut.app RECORD_AUDIO`.
 
