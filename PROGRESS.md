@@ -1519,3 +1519,18 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
 - `MapScreen.kt` — 1957 строк (в начале разбора 2391). `desktopTest` — 231 тест.
 - Проверки: `desktopTest`, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
   `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
+
+### Разбор MapScreen: состояние маршрута в отдельном холдере (2026-12-06, 22:05)
+
+- 15 переменных маршрутного сценария (`from/to/via/profile/avoidTrails/result/busy/generation/
+  sheetOpen/trailWarning/segmentsProgress/pendingPoint/pendingStart/pickTarget/nameFor`) собраны
+  в `RoutePlanState` (`RoutePlanState.kt`) — `var ... by mutableStateOf` внутри класса, создаётся
+  один раз через `remember`. Профиль и «Без троп» инициализируются настройками, как раньше.
+- `clearRoute()` теперь `route.clear()`; `hasRoute` = `route.hasDraft`; всё остальное — те же
+  присваивания, только через холдер (замена механическая, 15 объявлений и ~150 ссылок).
+- `MapScreen.kt` — 1935 строк (было 2391 в начале разбора).
+- Проверено на ПК: лист «Маршрут» открывается с выбранным профилем «Эндуро», «Куда/На карте»,
+  «Построить» строит маршрут 23,4 км, карточка показывает «Транспорт: Эндуро», флаги старт/финиш
+  на месте.
+- Проверки: `desktopTest` 231, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
+  `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.

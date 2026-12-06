@@ -189,27 +189,11 @@ fun MapScreen(
     var showStopRecording by remember { mutableStateOf(false) }
     var gotoTarget by remember { mutableStateOf<GeoPoint?>(null) }
     var gotoKey by remember { mutableStateOf(0) }
-    var routeFrom by remember { mutableStateOf<GeoPoint?>(null) }
-    var routeTo by remember { mutableStateOf<GeoPoint?>(null) }
-    var routeVia by remember { mutableStateOf(emptyList<GeoPoint>()) }
-    var pendingPlanPoint by remember { mutableStateOf<GeoPoint?>(null) }
-    // Finish already chosen, start not: the next map tap answers "is this the start?".
-    var pendingStartPoint by remember { mutableStateOf<GeoPoint?>(null) }
-    var planSheetOpen by remember { mutableStateOf(false) }
-    // Bumped on every new build and on clear: a stale response must not overwrite the new state.
-    var routeGeneration by remember { mutableStateOf(0) }
-    var planNameFor by remember { mutableStateOf<RouteResult?>(null) }
+    val route = remember { RoutePlanState(settings.transportProfile, settings.avoidTrails) }
     var corridorRequest by remember { mutableStateOf<Pair<String, List<GeoPoint>>?>(null) }
-    var routeProfile by remember { mutableStateOf(settings.transportProfile) }
-    var routeAvoidTrails by remember { mutableStateOf(settings.avoidTrails) }
-    var routeResult by remember { mutableStateOf<RouteResult?>(null) }
-    var routeBusy by remember { mutableStateOf(false) }
-    var segmentsProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var fuelResult by remember { mutableStateOf<FuelRangeResult?>(null) }
     val segmentsSavedMessage = tr("Данные для роутинга загружены.", "Routing data downloaded.")
     val segmentsFailedPrefix = tr("Не удалось скачать: ", "Could not download: ")
-    var trailWarning by remember { mutableStateOf<RouteResult?>(null) }
-    var pickTarget by remember { mutableStateOf<RouteTarget?>(null) }
     var showTrackPicker by remember { mutableStateOf(false) }
     var areaDataDialog by remember { mutableStateOf(false) }
     var showButtonsDialog by remember { mutableStateOf(false) }
@@ -230,13 +214,13 @@ fun MapScreen(
     // Fuel ramps: recomputed when the route result or the fuel settings change (off = tank/consumption 0).
     val fuelEnabled = settings.fuelTankLiters > 0 && settings.fuelConsumptionL100 > 0
     LaunchedEffect(
-        routeResult,
+        route.result,
         fuelEnabled,
         settings.fuelTankLiters,
         settings.fuelConsumptionL100,
         settings.fuelReserveLiters,
     ) {
-        val res = routeResult
+        val res = route.result
         if (!fuelEnabled || res?.ok != true || res.points.size < 2) {
             fuelResult = null
         } else {
@@ -680,11 +664,11 @@ fun MapScreen(
         from: GeoPoint,
         to: GeoPoint,
     ) {
-        val profile = TransportProfile.byId(routeProfile)
-        routeBusy = true
-        routeResult = null
+        val profile = TransportProfile.byId(route.profile)
+        route.busy = true
+        route.result = null
         routeCollapsed = false
-        val generation = ++routeGeneration
+        val generation = ++route.generation
         routeScope.launch {
             val result =
                 RouteEngine.route(
@@ -692,17 +676,17 @@ fun MapScreen(
                         from,
                         to,
                         profile,
-                        routeVia,
-                        avoidTrails = routeAvoidTrails,
+                        route.via,
+                        avoidTrails = route.avoidTrails,
                         susanin = settings.susaninEnabled,
                     ),
                 )
-            if (generation != routeGeneration) return@launch
-            routeResult = result
-            routeBusy = false
+            if (generation != route.generation) return@launch
+            route.result = result
+            route.busy = false
             if (result.ok) {
-                planSheetOpen = false
-                pickTarget = null
+                route.sheetOpen = false
+                route.pickTarget = null
             } else if (!settings.susaninEnabled || result.error == ru.azimut.app.core.routing.RouteError.NO_SEGMENTS) {
                 message =
                     when (result.error) {
@@ -715,14 +699,14 @@ fun MapScreen(
                 // the DEM shows nothing impassable between the two points.
                 val explorer =
                     ru.azimut.app.core.routing.SusaninRoute
-                        .build(listOf(from) + routeVia + listOf(to), demStore)
+                        .build(listOf(from) + route.via + listOf(to), demStore)
                 val explorerRoute = explorer.route
                 if (explorerRoute != null) {
                     // The corridor is a route, not a background track: the route card offers
                     // «Очистить» and «Сохранить», and nothing is persisted in shownTrackIds.
-                    routeResult = explorerRoute
-                    pickTarget = null
-                    planSheetOpen = false
+                    route.result = explorerRoute
+                    route.pickTarget = null
+                    route.sheetOpen = false
                     routeCollapsed = false
                     message =
                         explorerMessagePrefix +
@@ -739,7 +723,7 @@ fun MapScreen(
                 }
             }
             // Shown once per built route, not on every redraw.
-            if (result.ok && (result.trailCount > 0 || result.restrictedMeters > 0)) trailWarning = result
+            if (result.ok && (result.trailCount > 0 || result.restrictedMeters > 0)) route.trailWarning = result
         }
     }
 
@@ -797,22 +781,15 @@ fun MapScreen(
         planTrackOf(
             result = result,
             name = name,
-            profileId = routeProfile,
+            profileId = route.profile,
             prefix = planNamePrefix,
             now = Clock.System.now().toEpochMilliseconds(),
         )
 
     fun clearRoute() {
-        routeGeneration++
-        routeBusy = false
-        routeFrom = null
-        routeTo = null
-        routeVia = emptyList()
-        routeResult = null
-        trailWarning = null
-        pickTarget = null
+        route.clear()
     }
-    val hasRoute = routeFrom != null || routeTo != null || routeVia.isNotEmpty() || routeResult != null
+    val hasRoute = route.hasDraft
 
     // Background tracks split at recording gaps, with their ids, so the colour list stays aligned.
     val backgroundDraws =
@@ -881,21 +858,21 @@ fun MapScreen(
 
     // Offered right in the route dialog when the router has no segment data for the area.
     fun downloadRoutingData() {
-        val from = routeFrom ?: currentGeo
-        val to = routeTo
+        val from = route.from ?: currentGeo
+        val to = route.to
         if (from == null || to == null) {
             message = noFixMessage
             return
         }
-        val missing = RouteData.missingSegments(listOf(from) + routeVia + listOf(to))
-        if (missing.isEmpty() || segmentsProgress != null) return
-        segmentsProgress = 0 to missing.size
+        val missing = RouteData.missingSegments(listOf(from) + route.via + listOf(to))
+        if (missing.isEmpty() || route.segmentsProgress != null) return
+        route.segmentsProgress = 0 to missing.size
         routeScope.launch {
             val failed =
                 SegmentDownloader.download(missing) { done, total ->
-                    segmentsProgress = done to total
+                    route.segmentsProgress = done to total
                 }
-            segmentsProgress = null
+            route.segmentsProgress = null
             message =
                 if (failed.isEmpty()) {
                     segmentsSavedMessage
@@ -916,7 +893,7 @@ fun MapScreen(
     }
     PlatformBackHandler(enabled = !exitArmed) {
         when {
-            pickTarget != null -> pickTarget = null
+            route.pickTarget != null -> route.pickTarget = null
             secondaryMenu != null -> secondaryMenu = null
             showMenu -> showMenu = false
             showLayers -> showLayers = false
@@ -933,7 +910,7 @@ fun MapScreen(
     PlatformBackHandler(enabled = renamingTrack != null) { renamingTrack = null }
     PlatformBackHandler(enabled = showPoiTypes) { showPoiTypes = false }
     PlatformBackHandler(enabled = showExit) { showExit = false }
-    PlatformBackHandler(enabled = trailWarning != null) { trailWarning = null }
+    PlatformBackHandler(enabled = route.trailWarning != null) { route.trailWarning = null }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
@@ -1183,8 +1160,8 @@ fun MapScreen(
             onZonesReload = { localZonesReload++ },
             onMessage = { message = it },
             onRouteToRoad = { from, road ->
-                routeFrom = from
-                routeTo = road
+                route.from = from
+                route.to = road
                 buildRoute(from, road)
             },
         )
@@ -1208,14 +1185,14 @@ fun MapScreen(
             currentLocation = currentGeo,
             trackPoints = recorder.points,
             waypoints = visiblePoints,
-            routePoints = routeResult?.takeIf { it.ok }?.points ?: emptyList(),
-            routeSections = routeResult?.takeIf { it.ok }?.sections ?: emptyList(),
+            routePoints = route.result?.takeIf { it.ok }?.points ?: emptyList(),
+            routeSections = route.result?.takeIf { it.ok }?.sections ?: emptyList(),
             shownTrackPoints = if (shownTrack != null) shownRoutePoints else emptyList(),
             shownTrackGaps = if (shownTrack != null) shownTrackGaps else emptyList(),
             shownTrackGrades = shownTrackGrades,
             routeStops =
-                if (routeResult != null || planSheetOpen || pickTarget != null) {
-                    listOfNotNull(routeFrom) + routeVia + listOfNotNull(routeTo)
+                if (route.result != null || route.sheetOpen || route.pickTarget != null) {
+                    listOfNotNull(route.from) + route.via + listOfNotNull(route.to)
                 } else {
                     emptyList()
                 },
@@ -1245,9 +1222,9 @@ fun MapScreen(
             backgroundTracks = backgroundDraws.map { it.second },
             demOpacity = settings.demOpacity,
             zoneOpacity = settings.zoneOpacity,
-            planFrom = routeFrom,
-            planTo = routeTo,
-            planVia = routeVia + listOfNotNull(pendingPlanPoint),
+            planFrom = route.from,
+            planTo = route.to,
+            planVia = route.via + listOfNotNull(route.pendingPoint),
             backgroundTrackColors =
                 backgroundDraws.mapIndexed { index, draw ->
                     settings.trackColors[draw.first]
@@ -1298,30 +1275,30 @@ fun MapScreen(
             onWaypointTap = { wp ->
                 // While the route asks for a point, a marker tap picks that waypoint instead of
                 // opening its card: otherwise the choice mode stayed on with nothing picked.
-                val target = pickTarget
+                val target = route.pickTarget
                 if (target != null) {
                     val point = GeoPoint(wp.lat, wp.lon, wp.altitude)
                     when (target) {
-                        RouteTarget.FROM -> routeFrom = point
-                        RouteTarget.TO -> routeTo = point
+                        RouteTarget.FROM -> route.from = point
+                        RouteTarget.TO -> route.to = point
                     }
-                    pickTarget = null
-                    planSheetOpen = true
+                    route.pickTarget = null
+                    route.sheetOpen = true
                 } else {
                     selectedWaypoint = wp
                 }
             },
             onTap = { point ->
                 transientHint = null
-                val target = pickTarget
+                val target = route.pickTarget
                 if (target == null) {
                     selectedWaypoint = null
-                    if (routeFrom != null) {
+                    if (route.from != null) {
                         // A route is being planned: ask whether the tap is the finish or a via.
-                        pendingPlanPoint = point
-                    } else if (routeTo != null || routeVia.isNotEmpty()) {
+                        route.pendingPoint = point
+                    } else if (route.to != null || route.via.isNotEmpty()) {
                         // A half-built plan (finish without start): the tap is probably the start.
-                        pendingStartPoint = point
+                        route.pendingStart = point
                     } else if (!PlatformInfo.isDesktop) {
                         // A plain tap opens the place card instead of instantly creating a
                         // point: with thousands of imported points a tap next to a marker
@@ -1330,11 +1307,11 @@ fun MapScreen(
                     }
                 } else {
                     when (target) {
-                        RouteTarget.FROM -> routeFrom = point
-                        RouteTarget.TO -> routeTo = point
+                        RouteTarget.FROM -> route.from = point
+                        RouteTarget.TO -> route.to = point
                     }
-                    pickTarget = null
-                    planSheetOpen = true
+                    route.pickTarget = null
+                    route.sheetOpen = true
                 }
             },
             onSecondaryTap = { point, offset ->
@@ -1364,37 +1341,37 @@ fun MapScreen(
                 onRouteFrom = {
                     // «Отсюда» only marks the start: the planner dialog here was confusing, so a
                     // small self-hiding hint asks for the next point instead.
-                    routeFrom = it
-                    routeResult = null
-                    trailWarning = null
+                    route.from = it
+                    route.result = null
+                    route.trailWarning = null
                     transientHint = nextPointHint
                 },
                 onRouteTo = {
-                    routeTo = it
-                    routeResult = null
-                    trailWarning = null
-                    pickTarget = null
-                    planSheetOpen = true
+                    route.to = it
+                    route.result = null
+                    route.trailWarning = null
+                    route.pickTarget = null
+                    route.sheetOpen = true
                 },
                 onRouteHere = { point ->
-                    val from = routeFrom ?: currentGeo
+                    val from = route.from ?: currentGeo
                     if (from == null) {
                         message = noFixMessage
                     } else {
-                        routeFrom = from
-                        routeTo = point
-                        routeResult = null
-                        trailWarning = null
-                        pickTarget = null
-                        planSheetOpen = true
+                        route.from = from
+                        route.to = point
+                        route.result = null
+                        route.trailWarning = null
+                        route.pickTarget = null
+                        route.sheetOpen = true
                     }
                 },
                 onVia = { point ->
-                    routeVia = routeVia + point
-                    routeResult = null
-                    trailWarning = null
-                    val from = routeFrom ?: currentGeo
-                    val to = routeTo
+                    route.via = route.via + point
+                    route.result = null
+                    route.trailWarning = null
+                    val from = route.from ?: currentGeo
+                    val to = route.to
                     if (from != null && to != null) {
                         buildRoute(from, to)
                     } else {
@@ -1448,7 +1425,7 @@ fun MapScreen(
                 onRecPressed = { onRecPressed() },
             )
 
-            MapPickPointHint(pickTarget)
+            MapPickPointHint(route.pickTarget)
             if (layoutEdit) {
                 MapLayoutBanner(
                     onReset = {
@@ -1492,7 +1469,7 @@ fun MapScreen(
                 recording = recorder.recording,
                 paused = recorder.paused,
                 pointCount = recorder.points.size,
-                routeActive = routeResult?.ok == true,
+                routeActive = route.result?.ok == true,
                 tracksShown = backgroundTracks.isNotEmpty() || shownTrack != null,
                 orientation = orientation,
                 mapBearing = mapBearing,
@@ -1509,9 +1486,9 @@ fun MapScreen(
                 onRecPressed = { onRecPressed() },
                 onOpenRoute = {
                     // The route sheet is the only route entry: no separate dialog or screen.
-                    planSheetOpen = true
+                    route.sheetOpen = true
                     // A stale "pick a point" mode must not survive entering the scenario.
-                    pickTarget = null
+                    route.pickTarget = null
                     secondaryMenu = null
                 },
                 onOrientationReset = { orientationReset++ },
@@ -1519,7 +1496,7 @@ fun MapScreen(
                 onShowMenuChange = { open ->
                     showMenu = open
                     // The menu is a new intent: drop any half-finished "pick a point" mode.
-                    if (open) pickTarget = null
+                    if (open) route.pickTarget = null
                 },
                 onOpenJournal = onOpenJournal,
                 onOpenSettings = onOpenSettings,
@@ -1577,17 +1554,17 @@ fun MapScreen(
                 wide = wide,
                 panelMaxHeight = panelMaxHeight,
                 routeLabel = routeLabel,
-                routeResult = routeResult,
-                routeProfileId = routeProfile,
+                routeResult = route.result,
+                routeProfileId = route.profile,
                 routeCollapsed = routeCollapsed,
                 onRouteCollapsedChange = { routeCollapsed = it },
                 fuelText = fuelText,
                 onClearRoute = { clearRoute() },
                 onRouteSettings = {
-                    pickTarget = null
-                    planSheetOpen = true
+                    route.pickTarget = null
+                    route.sheetOpen = true
                 },
-                onSaveRoute = { planNameFor = it },
+                onSaveRoute = { route.nameFor = it },
                 onFollowRoute = { result ->
                     onShowTrack(
                         planOf(result, defaultPlanName()),
@@ -1595,7 +1572,7 @@ fun MapScreen(
                         ru.azimut.app.core.routing
                             .FollowSetup(),
                     )
-                    routeResult = null
+                    route.result = null
                 },
                 onDownloadRouteMaps = { corridorRequest = defaultPlanName() to it.points },
                 shownTrack = shownTrack,
@@ -1695,14 +1672,14 @@ fun MapScreen(
         if (!(exitArmed && text == exitHint)) MessageDialog(text) { message = null }
     }
 
-    planNameFor?.let { result ->
+    route.nameFor?.let { result ->
         PlanSaveDialog(
             defaultName = remember(result) { defaultPlanName() },
-            onDismiss = { planNameFor = null },
+            onDismiss = { route.nameFor = null },
             onSave = { name ->
                 routeScope.launch {
                     val saveResult = onSavePlan(planOf(result, name))
-                    planNameFor = null
+                    route.nameFor = null
                     message =
                         saveResult.fold(
                             onSuccess = { planSavedMessage },
@@ -1712,7 +1689,7 @@ fun MapScreen(
             },
             onExport = { name ->
                 val plan = planOf(result, name)
-                planNameFor = null
+                route.nameFor = null
                 routeScope.launch {
                     onSavePlan(plan).onFailure { message = planSaveErrorMessage + (it.message ?: it.toString()) }
                     val content = withContext(Dispatchers.Default) { Gpx.writeTrack(plan) }
@@ -1742,19 +1719,19 @@ fun MapScreen(
         )
     }
 
-    trailWarning?.let { result ->
+    route.trailWarning?.let { result ->
         TrailWarningDialog(
             result = result,
-            onDismiss = { trailWarning = null },
+            onDismiss = { route.trailWarning = null },
             onAvoidTrails = {
-                trailWarning = null
-                val from = routeFrom
-                val to = routeTo
+                route.trailWarning = null
+                val from = route.from
+                val to = route.to
                 if (from != null && to != null) {
                     // Same endpoints, but the router is told to stay on roads: an instant
                     // alternative for a track that looks impassable.
                     message = avoidTrailsMessage
-                    routeAvoidTrails = true
+                    route.avoidTrails = true
                     buildRoute(from, to)
                 }
             },
@@ -1783,8 +1760,8 @@ fun MapScreen(
                 if (from == null) {
                     message = noFixMessage
                 } else {
-                    routeFrom = from
-                    routeTo = target
+                    route.from = from
+                    route.to = target
                     buildRoute(from, target)
                 }
             },
@@ -1798,104 +1775,104 @@ fun MapScreen(
         )
     }
 
-    pendingPlanPoint?.let { point ->
+    route.pendingPoint?.let { point ->
         PlanPointDialog(
-            finishSet = routeTo != null,
+            finishSet = route.to != null,
             onHere = {
-                routeTo = point
-                pendingPlanPoint = null
-                planSheetOpen = true
+                route.to = point
+                route.pendingPoint = null
+                route.sheetOpen = true
             },
             onVia = {
-                routeVia = routeVia + point
-                pendingPlanPoint = null
-                val start = routeFrom ?: currentGeo
-                val finish = routeTo
+                route.via = route.via + point
+                route.pendingPoint = null
+                val start = route.from ?: currentGeo
+                val finish = route.to
                 if (start != null && finish != null) {
                     buildRoute(start, finish)
                 } else {
                     transientHint = viaWaitingHint
                 }
             },
-            onDismiss = { pendingPlanPoint = null },
+            onDismiss = { route.pendingPoint = null },
         )
     }
 
-    pendingStartPoint?.let { point ->
+    route.pendingStart?.let { point ->
         PlanStartDialog(
             onStart = {
-                routeFrom = point
-                pendingStartPoint = null
-                planSheetOpen = true
+                route.from = point
+                route.pendingStart = null
+                route.sheetOpen = true
             },
-            onDismiss = { pendingStartPoint = null },
+            onDismiss = { route.pendingStart = null },
         )
     }
 
-    if (planSheetOpen) {
+    if (route.sheetOpen) {
         RouteSetupSheet(
-            profileId = routeProfile,
+            profileId = route.profile,
             onProfile = {
-                routeProfile = it
-                routeResult = null
+                route.profile = it
+                route.result = null
             },
-            avoidTrails = routeAvoidTrails,
+            avoidTrails = route.avoidTrails,
             onAvoidTrails = {
-                routeAvoidTrails = it
-                routeResult = null
+                route.avoidTrails = it
+                route.result = null
             },
             susanin = settings.susaninEnabled,
             onSusanin = { onSettingsChange(settings.copy(susaninEnabled = it)) },
-            vias = routeVia,
+            vias = route.via,
             onRemoveVia = { index ->
-                routeVia = routeVia.filterIndexed { i, _ -> i != index }
-                routeResult = null
+                route.via = route.via.filterIndexed { i, _ -> i != index }
+                route.result = null
             },
-            from = routeFrom ?: currentGeo,
-            to = routeTo,
+            from = route.from ?: currentGeo,
+            to = route.to,
             canUseCurrent = currentGeo != null,
-            onFromCurrent = { currentGeo?.let { routeFrom = it } },
+            onFromCurrent = { currentGeo?.let { route.from = it } },
             onFromPick = {
-                pickTarget = RouteTarget.FROM
-                planSheetOpen = false
+                route.pickTarget = RouteTarget.FROM
+                route.sheetOpen = false
             },
-            onToCurrent = { currentGeo?.let { routeTo = it } },
+            onToCurrent = { currentGeo?.let { route.to = it } },
             onToPick = {
-                pickTarget = RouteTarget.TO
-                planSheetOpen = false
+                route.pickTarget = RouteTarget.TO
+                route.sheetOpen = false
             },
             onSwap = {
-                val from = routeFrom
-                routeFrom = routeTo
-                routeTo = from
-                routeVia = routeVia.reversed()
+                val from = route.from
+                route.from = route.to
+                route.to = from
+                route.via = route.via.reversed()
             },
-            busy = routeBusy,
-            result = routeResult,
+            busy = route.busy,
+            result = route.result,
             missingSegmentCount =
                 run {
-                    val start = routeFrom ?: currentGeo
-                    val finish = routeTo
-                    if (routeResult?.error == RouteError.NO_SEGMENTS && start != null && finish != null) {
-                        RouteData.missingSegments(listOf(start) + routeVia + listOf(finish)).size
+                    val start = route.from ?: currentGeo
+                    val finish = route.to
+                    if (route.result?.error == RouteError.NO_SEGMENTS && start != null && finish != null) {
+                        RouteData.missingSegments(listOf(start) + route.via + listOf(finish)).size
                     } else {
                         0
                     }
                 },
-            segmentsProgress = segmentsProgress,
+            segmentsProgress = route.segmentsProgress,
             onDownloadSegments = { downloadRoutingData() },
             onBuild = {
-                val start = routeFrom ?: currentGeo
-                val finish = routeTo
+                val start = route.from ?: currentGeo
+                val finish = route.to
                 if (start != null && finish != null) buildRoute(start, finish)
             },
             onClear = {
                 clearRoute()
-                planSheetOpen = false
+                route.sheetOpen = false
             },
             onDismiss = {
-                planSheetOpen = false
-                pickTarget = null
+                route.sheetOpen = false
+                route.pickTarget = null
             },
         )
     }
