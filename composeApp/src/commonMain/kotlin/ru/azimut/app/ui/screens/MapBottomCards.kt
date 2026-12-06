@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import ru.azimut.app.core.location.LocationFix
 import ru.azimut.app.core.model.AppSettings
 import ru.azimut.app.core.model.Track
+import ru.azimut.app.core.model.TransportProfile
 import ru.azimut.app.core.model.formatDistance
 import ru.azimut.app.core.platform.PlatformInfo
 import ru.azimut.app.core.routing.FollowProgress
@@ -64,6 +65,8 @@ internal fun BoxScope.MapBottomInfoColumn(
     panelMaxHeight: Dp,
     routeLabel: String,
     routeResult: RouteResult?,
+    /** Profile the route was built with, shown on the card. */
+    routeProfileId: String,
     routeCollapsed: Boolean,
     onRouteCollapsedChange: (Boolean) -> Unit,
     fuelText: String?,
@@ -258,6 +261,15 @@ internal fun BoxScope.MapBottomInfoColumn(
                         Text(
                             routeSummary(result),
                             style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        // Which transport the line was built for: the sheet is the only place that
+                        // showed it before, so the card looked identical after a profile change.
+                        val profile = TransportProfile.byId(routeProfileId)
+                        Text(
+                            tr("Транспорт: ", "Transport: ") + tr(profile.titleRu, profile.titleEn),
+                            style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

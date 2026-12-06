@@ -1902,6 +1902,7 @@ fun MapScreen(
                 panelMaxHeight = panelMaxHeight,
                 routeLabel = routeLabel,
                 routeResult = routeResult,
+                routeProfileId = routeProfile,
                 routeCollapsed = routeCollapsed,
                 onRouteCollapsedChange = { routeCollapsed = it },
                 fuelText = fuelText,
