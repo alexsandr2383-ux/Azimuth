@@ -1647,32 +1647,32 @@ fun MapScreen(
                     horizontalArrangement = Arrangement.spacedBy(controlSpacing),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // POI next to the eye: tap toggles the layer, long press picks the types.
-                    if ("poi" !in settings.hiddenControls) {
-                        MapControl(
-                            Icons.Filled.Place,
-                            tr("Точки POI: вкл/выкл (долгий тап — типы)", "POI points: on/off (long press for types)"),
-                            settings.showPois,
-                            size = controlSize,
-                            modifier = controlDragModifier("poi", layoutEdit, settings.controlOffsets, ::onControlMoved),
-                            dragMode = layoutEdit,
-                            onLongPress = { showPoiTypes = true },
-                        ) {
-                            onSettingsChange(settings.copy(showPois = !settings.showPois))
-                        }
+                }
+                if ("tracks" !in settings.hiddenControls) {
+                    MapControl(
+                        // Eye = journal tracks sheet: which tracks are drawn and in which colour.
+                        Icons.Filled.Visibility,
+                        tr("Треки на карте", "Tracks on the map"),
+                        true,
+                        size = controlSize,
+                        modifier = controlDragModifier("tracks", layoutEdit, settings.controlOffsets, ::onControlMoved),
+                        dragMode = layoutEdit,
+                    ) {
+                        showTrackPicker = true
                     }
-                    if ("tracks" !in settings.hiddenControls) {
-                        MapControl(
-                            // Eye = journal tracks sheet: which tracks are drawn and in which colour.
-                            Icons.Filled.Visibility,
-                            tr("Треки на карте", "Tracks on the map"),
-                            true,
-                            size = controlSize,
-                            modifier = controlDragModifier("tracks", layoutEdit, settings.controlOffsets, ::onControlMoved),
-                            dragMode = layoutEdit,
-                        ) {
-                            showTrackPicker = true
-                        }
+                }
+                // POI next to the eye: tap toggles the layer, long press picks the types.
+                if ("poi" !in settings.hiddenControls) {
+                    MapControl(
+                        Icons.Filled.Place,
+                        tr("Точки POI: вкл/выкл (долгий тап — типы)", "POI points: on/off (long press for types)"),
+                        settings.showPois,
+                        size = controlSize,
+                        modifier = controlDragModifier("poi", layoutEdit, settings.controlOffsets, ::onControlMoved),
+                        dragMode = layoutEdit,
+                        onLongPress = { showPoiTypes = true },
+                    ) {
+                        onSettingsChange(settings.copy(showPois = !settings.showPois))
                     }
                     if ("layers" !in settings.hiddenControls) {
                         Box {

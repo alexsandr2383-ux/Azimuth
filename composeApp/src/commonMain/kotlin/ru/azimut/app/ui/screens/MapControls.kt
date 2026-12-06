@@ -124,7 +124,7 @@ internal fun BoxScope.MapControlStack(
                     shape = MapButtonShape,
                     colors =
                         IconButtonDefaults.filledIconButtonColors(
-                            containerColor = if (recording) MapRecordRed.copy(alpha = 0.88f) else MapPanelColor.copy(alpha = 0.82f),
+                            containerColor = if (recording) MapRecordRed.copy(alpha = 0.75f) else MapPanelColor.copy(alpha = 0.6f),
                             contentColor = if (recording) Color.White else MapPanelContent,
                         ),
                 ) {

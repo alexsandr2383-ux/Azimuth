@@ -107,8 +107,8 @@ internal fun MapControl(
                 .clip(MapButtonShape)
                 // Slightly translucent so the map stays readable, but the shadow + border keep the
                 // control visible over light and dark imagery.
-                .background(if (active) MapAccentSoft.copy(alpha = 0.86f) else MapPanelColor.copy(alpha = 0.82f))
-                .border(1.dp, MapPanelContent.copy(alpha = 0.18f), MapButtonShape)
+                .background(if (active) MapAccentSoft.copy(alpha = 0.66f) else MapPanelColor.copy(alpha = 0.6f))
+                .border(1.dp, MapPanelContent.copy(alpha = 0.22f), MapButtonShape)
                 .then(gesture),
             contentAlignment = Alignment.Center,
         ) {
