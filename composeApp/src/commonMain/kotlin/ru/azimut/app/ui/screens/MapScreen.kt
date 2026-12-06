@@ -744,10 +744,7 @@ fun MapScreen(
     val noFixMessage = tr("Нет GPS-фикса. Дождитесь определения координат.", "No GPS fix yet.")
     // --- Voice commands: fixed actions plus "route to X" / "distance to X". ---
     val voiceUnknownMessage =
-        tr(
-            "Команду не понял. Попробуйте: «построй маршрут до …», «сколько до …», «начни запись».",
-            "Didn't get the command. Try: \"route to …\", \"distance to …\", \"start recording\".",
-        )
+        tr("Команду не понял.", "Didn't get the command.")
     val voicePlaceNotFound = tr("Не нашёл точку «", "Didn't find the place \"")
     val voiceNoDestination = tr("Цель не задана.", "No destination set.")
     val voiceToPrefix = tr("До ", "To ")
@@ -768,14 +765,14 @@ fun MapScreen(
     fun executeVoiceCommand(text: String) {
         val intent = VoiceCommands.parseIntent(text)
         when (intent) {
-            null -> message = voiceUnknownMessage
+            null -> transientHint = voiceUnknownMessage
             is VoiceIntent.Simple ->
                 when (intent.command) {
                     VoiceCommand.START_RECORDING -> onRecPressed()
                     VoiceCommand.STOP_RECORDING -> if (recorder.recording) showStopRecording = true
                     VoiceCommand.PAUSE_RECORDING -> TrackRecorder.setPaused(true)
                     VoiceCommand.RESUME_RECORDING -> TrackRecorder.setPaused(false)
-                    VoiceCommand.ADD_POINT -> currentGeo?.let { picked = it } ?: run { message = noFixMessage }
+                    VoiceCommand.ADD_POINT -> currentGeo?.let { picked = it } ?: run { transientHint = noFixMessage }
                     VoiceCommand.GO_TO_BASE,
                     VoiceCommand.GO_TO_RALLY,
                     -> {
@@ -783,9 +780,9 @@ fun MapScreen(
                             if (intent.command == VoiceCommand.GO_TO_BASE) settings.basePoint else settings.rallyPoint
                         val from = currentGeo
                         if (from == null) {
-                            message = noFixMessage
+                            transientHint = noFixMessage
                         } else if (target == null) {
-                            message = voiceNoDestination
+                            transientHint = voiceNoDestination
                         } else {
                             route.from = from
                             route.to = target
@@ -802,9 +799,9 @@ fun MapScreen(
                 val place = findPlaceByName(intent.place)
                 val from = currentGeo
                 if (from == null) {
-                    message = noFixMessage
+                    transientHint = noFixMessage
                 } else if (place == null) {
-                    message = voicePlaceNotFound + intent.place + "»"
+                    transientHint = voicePlaceNotFound + intent.place + "»"
                 } else {
                     val target = GeoPoint(place.lat, place.lon)
                     route.from = from
@@ -817,11 +814,11 @@ fun MapScreen(
                 val place = findPlaceByName(intent.place)
                 val from = currentGeo
                 if (from == null) {
-                    message = noFixMessage
+                    transientHint = noFixMessage
                 } else if (place == null) {
-                    message = voicePlaceNotFound + intent.place + "»"
+                    transientHint = voicePlaceNotFound + intent.place + "»"
                 } else {
-                    message =
+                    transientHint =
                         voiceToPrefix + place.name + ": " +
                         formatDistance(distanceMeters(from, GeoPoint(place.lat, place.lon)))
                 }
@@ -1463,7 +1460,7 @@ fun MapScreen(
                             onError = { error ->
                                 voiceListening = false
                                 PlatformFeedback.beepEnd()
-                                message = error
+                                transientHint = error
                             },
                         )
                     }
