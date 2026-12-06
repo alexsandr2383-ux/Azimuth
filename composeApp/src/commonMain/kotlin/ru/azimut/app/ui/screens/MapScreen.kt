@@ -863,6 +863,7 @@ fun MapScreen(
         }
 
     val noFixMessage = tr("Нет GPS-фикса. Дождитесь определения координат.", "No GPS fix yet.")
+    val startPointSetMessage = tr("Старт задан — укажите точку «Сюда» или «Через».", "Start set — pick «To here» or «Via».")
     val baseSavedMessage = tr("Точка «база» сохранена.", "Base point saved.")
     val waypointName = tr("Точка", "Waypoint")
     val waypointSavedMessage = tr("Точка сохранена.", "Waypoint saved.")
@@ -1433,8 +1434,10 @@ fun MapScreen(
                 hasRoute = hasRoute,
                 onDismiss = { secondaryMenu = null },
                 onRouteFrom = {
+                    // «Отсюда» only marks the start: the planner dialog here was confusing,
+                    // the second point («Сюда» / «Через») is what the user expects next.
                     routeFrom = it
-                    routeDialogOpen = true
+                    message = startPointSetMessage
                 },
                 onRouteTo = {
                     routeTo = it
