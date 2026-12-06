@@ -247,6 +247,11 @@ data class AppSettings(
     val menuDetailed: Boolean = false,
     /** Settings screen shows every section; compact hides the rarely used ones. */
     val detailedSettings: Boolean = false,
+    /** Optional AI advisor (cloud LLM) — off by default, key entered by the user. */
+    val aiEnabled: Boolean = false,
+    val aiApiKey: String = "",
+    val aiBaseUrl: String = "https://ai.api.cloud.yandex.net/v1",
+    val aiModel: String = "yandexgpt/latest",
 ) {
     val basePoint: GeoPoint?
         get() = if (baseLat != null && baseLon != null) GeoPoint(baseLat, baseLon) else null

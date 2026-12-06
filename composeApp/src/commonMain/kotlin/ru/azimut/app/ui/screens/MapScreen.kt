@@ -43,6 +43,9 @@ import ru.azimut.app.core.ai.PlaceMatcher
 import ru.azimut.app.core.ai.VoiceCommand
 import ru.azimut.app.core.ai.VoiceCommands
 import ru.azimut.app.core.ai.VoiceIntent
+import ru.azimut.app.core.ai.AiConfig
+import ru.azimut.app.core.ai.AdvisorSource
+import ru.azimut.app.core.ai.RouteAdvisor
 import ru.azimut.app.core.geocode.Geocoder
 import ru.azimut.app.core.log.AppLog
 import ru.azimut.app.core.platform.PlatformLocation
@@ -221,6 +224,10 @@ fun MapScreen(
                 .load(),
         )
     }
+    var showAdvisor by remember { mutableStateOf(false) }
+    var advisorText by remember { mutableStateOf<String?>(null) }
+    var advisorSource by remember { mutableStateOf<AdvisorSource?>(null) }
+    var advisorLoading by remember { mutableStateOf(false) }
 
     // Fuel ramps: recomputed when the route result or the fuel settings change (off = tank/consumption 0).
     val fuelEnabled = settings.fuelTankLiters > 0 && settings.fuelConsumptionL100 > 0
@@ -894,6 +901,28 @@ fun MapScreen(
         }
     }
 
+    fun openAdvisor(
+        result: ru.azimut.app.core.routing.RouteResult,
+        profileLabel: String,
+    ) {
+        showAdvisor = true
+        advisorLoading = true
+        advisorText = null
+        advisorSource = null
+        routeScope.launch {
+            val config =
+                if (settings.aiEnabled) {
+                    AiConfig(true, settings.aiApiKey, settings.aiBaseUrl, settings.aiModel)
+                } else {
+                    null
+                }
+            val answer = RouteAdvisor.advise(result, profileLabel, config)
+            advisorText = answer.text
+            advisorSource = answer.source
+            advisorLoading = false
+        }
+    }
+
     val nextPointHint = tr("Выберите следующую точку", "Pick the next point")
     val viaWaitingHint = tr("Точка добавлена. Укажите финиш — «Сюда».", "Point added. Pick the finish — «To here».")
     val baseSavedMessage = tr("Точка «база» сохранена.", "Base point saved.")
@@ -1541,6 +1570,8 @@ fun MapScreen(
             )
 
             // Bottom info
+            val advisorProfileLabel =
+                TransportProfile.byId(route.profile).let { tr(it.titleRu, it.titleEn) }
             MapBottomInfoColumn(
                 settings = settings,
                 current = current,
@@ -1559,6 +1590,7 @@ fun MapScreen(
                     route.sheetOpen = true
                 },
                 onSaveRoute = { route.nameFor = it },
+                onAdvisor = { result -> openAdvisor(result, advisorProfileLabel) },
                 onFollowRoute = { result ->
                     onShowTrack(
                         planOf(result, defaultPlanName()),
@@ -1642,6 +1674,15 @@ fun MapScreen(
         VoiceCommandTextDialog(
             onDismiss = { showVoiceText = false },
             onSubmit = { executeVoiceCommand(it) },
+        )
+    }
+
+    if (showAdvisor) {
+        AdvisorDialog(
+            text = advisorText,
+            source = advisorSource,
+            loading = advisorLoading,
+            onDismiss = { showAdvisor = false },
         )
     }
 

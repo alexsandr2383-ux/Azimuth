@@ -1,0 +1,96 @@
+package ru.azimut.app.core.ai
+
+import ru.azimut.app.core.routing.RouteResult
+import ru.azimut.app.core.model.formatDistance
+import ru.azimut.app.core.routing.formatRouteDuration
+import ru.azimut.app.core.text.UiLanguage
+
+/** Configuration for the optional cloud advisor. */
+data class AiConfig(
+    val enabled: Boolean = false,
+    val apiKey: String = "",
+    val baseUrl: String = "https://ai.api.cloud.yandex.net/v1",
+    val model: String = "yandexgpt/latest",
+)
+
+enum class AdvisorSource { OFFLINE, CLOUD }
+
+data class AdvisorAnswer(
+    val text: String,
+    val source: AdvisorSource,
+)
+
+/**
+ * Route advisor: a deterministic offline brief (always works) plus an optional cloud LLM answer.
+ * The LLM only comments on metrics the router already computed — it never invents roads or numbers.
+ */
+object RouteAdvisor {
+    private const val SYSTEM =
+        "Ты — советник офлайн-навигации для эндуро/пеших походов. Отвечай кратко (3–6 строк), " +
+            "по-русски, только по фактам, которые тебе дали. Не выдумывай координаты, дороги и числа."
+
+    suspend fun advise(
+        route: RouteResult,
+        profileLabel: String,
+        config: AiConfig?,
+    ): AdvisorAnswer {
+        val brief = offlineBrief(route, profileLabel)
+        if (config != null && config.enabled && config.apiKey.isNotBlank()) {
+            val cloud =
+                CloudLlm.chat(
+                    baseUrl = config.baseUrl,
+                    apiKey = config.apiKey,
+                    model = config.model,
+                    system = SYSTEM,
+                    user = brief + "\n\nОбъясни риски этого маршрута и что взять с собой.",
+                )
+            if (!cloud.isNullOrBlank()) return AdvisorAnswer(cloud.trim(), AdvisorSource.CLOUD)
+        }
+        return AdvisorAnswer(brief, AdvisorSource.OFFLINE)
+    }
+
+    fun offlineBrief(
+        route: RouteResult,
+        profileLabel: String,
+    ): String {
+        val en = UiLanguage.en
+        val dist = formatDistance(route.distanceMeters.toDouble())
+        val time = formatRouteDuration(route.timeSeconds)
+        val parts = mutableListOf<String>()
+        if (route.trailCount > 0) {
+            parts +=
+                if (en) {
+                    "trail ${route.trailCount} (${formatDistance(route.trailMeters.toDouble())})"
+                } else {
+                    "тропа ${route.trailCount} (${formatDistance(route.trailMeters.toDouble())})"
+                }
+        }
+        if (route.restrictedMeters > 0) {
+            parts +=
+                if (en) {
+                    "motor restriction ${formatDistance(route.restrictedMeters.toDouble())}"
+                } else {
+                    "запрет для мото ${formatDistance(route.restrictedMeters.toDouble())}"
+                }
+        }
+        if (route.fordCount > 0) parts += if (en) "fords ${route.fordCount}" else "броды ${route.fordCount}"
+        if (route.maxGradePercent >= 20) {
+            parts += if (en) "steep up to ${route.maxGradePercent}%" else "уклон до ${route.maxGradePercent}%"
+        }
+        val risk = parts.joinToString("; ")
+        val header =
+            if (en) {
+                "Route $dist · $time · $profileLabel"
+            } else {
+                "Маршрут $dist · $time · $profileLabel"
+            }
+        val risks = if (risk.isEmpty()) (if (en) "no notable hazards." else "особых препятствий нет.") else risk + "."
+        val gear =
+            if (en) {
+                "Take: water, power bank, offline maps (already on board), first aid."
+            } else {
+                "Взять: воду, power bank, аптечку; карты уже офлайн."
+            }
+        return "$header.\n$risks\n$gear"
+    }
+}

@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.GppGood
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -842,6 +843,37 @@ fun SettingsScreen(
             )
 
             SettingsGroupLabel(tr("Приложение", "App"))
+            AccordionSection(
+                tr("ИИ / Советник", "AI advisor"),
+                expanded("ai"),
+                { setExpanded("ai") },
+                icon = Icons.Filled.Mic,
+                iconTint = Color(0xFF7C3AED),
+                summary = if (settings.aiEnabled) tr("вкл", "on") else tr("выкл", "off"),
+            ) {
+                SwitchRow(
+                    tr("Облачный советник", "Cloud advisor"),
+                    settings.aiEnabled,
+                    { onSettingsChange(settings.copy(aiEnabled = it)) },
+                    tr("YandexGPT по ключу; без ключа — офлайн-шаблон", "YandexGPT via key; else offline template"),
+                )
+                OutlinedTextField(
+                    value = settings.aiApiKey,
+                    onValueChange = { onSettingsChange(settings.copy(aiApiKey = it)) },
+                    label = { Text(tr("API-ключ (YandexGPT)", "API key (YandexGPT)")) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                )
+                Text(
+                    tr(
+                        "Ключ — только для облачного ответа (ai.api.cloud.yandex.net/v1). Без ключа советник работает офлайн-шаблоном. На телефоне также можно отправить вопрос установленному ассистенту.",
+                        "The key is only for the cloud answer (ai.api.cloud.yandex.net/v1). Without it the advisor works offline. On the phone you can also forward the question to an installed assistant.",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
             InterfaceSection(settings, onSettingsChange, { expanded(it) }, { setExpanded(it) })
 
             AboutSection({ expanded(it) }, { setExpanded(it) }, onOpenHelp, onOpenAbout)

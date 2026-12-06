@@ -74,6 +74,8 @@ internal fun BoxScope.MapBottomInfoColumn(
     onSaveRoute: (RouteResult) -> Unit,
     /** Opens the route settings (transport, via points, rebuild). */
     onRouteSettings: (() -> Unit)? = null,
+    /** Opens the AI advisor for the built route. */
+    onAdvisor: ((RouteResult) -> Unit)? = null,
     onFollowRoute: (RouteResult) -> Unit,
     onDownloadRouteMaps: (RouteResult) -> Unit,
     shownTrack: Track?,
@@ -314,6 +316,18 @@ internal fun BoxScope.MapBottomInfoColumn(
                                     color = Color.White,
                                     style = MaterialTheme.typography.labelLarge,
                                 )
+                            }
+                            if (onAdvisor != null) {
+                                TextButton(
+                                    onClick = { onAdvisor(result) },
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
+                                ) {
+                                    Text(
+                                        tr("Советник", "Advisor"),
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                }
                             }
                             if (PlatformInfo.isDesktop) {
                                 TextButton(
