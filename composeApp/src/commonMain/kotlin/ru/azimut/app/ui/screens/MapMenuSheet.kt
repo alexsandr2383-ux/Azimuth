@@ -104,9 +104,6 @@ internal fun MapMenuSheet(
     onMenuOffsetChange: (Float, Float) -> Unit = { _, _ -> },
     /** Opens the dialog that picks which map buttons are visible. */
     onButtonsLayout: () -> Unit = {},
-    /** Free placement of the map buttons (long press on Menu also toggles it). */
-    layoutEdit: Boolean = false,
-    onToggleLayoutEdit: () -> Unit = {},
     /** Records a voice note as a new point at the current position; null hides the row. */
     onVoiceNote: (() -> Unit)? = null,
     /** Downloads map tiles along the shown track/route; null hides the row. */
@@ -238,18 +235,6 @@ internal fun MapMenuSheet(
                 subtitle = tr("что показывать поверх карты", "what to show over the map"),
             )
             MenuDivider()
-            MenuRow(
-                Icons.Filled.Tune,
-                Color(0xFF2563EB),
-                tr("Переместить кнопки", "Move buttons"),
-                onToggleLayoutEdit,
-                subtitle =
-                    if (layoutEdit) {
-                        tr("режим включён — тащите кнопки", "mode is on — drag the buttons")
-                    } else {
-                        tr("свободная раскладка поверх карты", "free placement over the map")
-                    },
-            )
             MenuDivider()
             MenuRow(Icons.Filled.Settings, Color(0xFF8E8E93), tr("Настройки", "Settings"), onSettings)
             if (onTools != null) {
