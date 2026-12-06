@@ -83,4 +83,24 @@ class VoiceCommandsTest {
         // No place after the keyword → falls back to a simple command or null.
         assertNull(VoiceCommands.parseIntent("маршрут до"))
     }
+
+    @Test
+    fun parsesShowPlaceAndOpenRoute() {
+        assertEquals(VoiceIntent.ShowPlace("гору Ламбина"), VoiceCommands.parseIntent("покажи гору Ламбина"))
+        assertEquals(VoiceIntent.ShowPlace("поляны"), VoiceCommands.parseIntent("найди точку поляны"))
+        assertEquals(VoiceIntent.OpenRoute, VoiceCommands.parseIntent("построй маршрут"))
+        assertEquals(VoiceIntent.OpenRoute, VoiceCommands.parseIntent("покажи маршрут"))
+    }
+
+    @Test
+    fun routeWithDestinationWinsOverOpenRoute() {
+        assertEquals(
+            VoiceIntent.RouteTo("поляны"),
+            VoiceCommands.parseIntent("построй маршрут до поляны"),
+        )
+        assertEquals(
+            VoiceIntent.RouteTo("поляны"),
+            VoiceCommands.parseIntent("покажи маршрут до поляны"),
+        )
+    }
 }

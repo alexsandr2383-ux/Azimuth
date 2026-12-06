@@ -749,6 +749,7 @@ fun MapScreen(
     val voicePlaceNotFound = tr("Не нашёл точку «", "Didn't find the place \"")
     val voiceNoDestination = tr("Цель не задана.", "No destination set.")
     val voiceToPrefix = tr("До ", "To ")
+    val voiceFoundPrefix = tr("Найдено: ", "Found: ")
 
     fun findPlaceByName(query: String): NamedPlace? {
         val places =
@@ -824,6 +825,20 @@ fun MapScreen(
                         voiceToPrefix + place.name + ": " +
                         formatDistance(distanceMeters(from, GeoPoint(place.lat, place.lon)))
                 }
+            }
+            is VoiceIntent.ShowPlace -> {
+                val place = findPlaceByName(intent.place)
+                if (place == null) {
+                    transientHint = voicePlaceNotFound + intent.place + "»"
+                } else {
+                    gotoTarget = GeoPoint(place.lat, place.lon)
+                    gotoKey++
+                    transientHint = voiceFoundPrefix + place.name
+                }
+            }
+            VoiceIntent.OpenRoute -> {
+                route.pickTarget = null
+                route.sheetOpen = true
             }
         }
     }

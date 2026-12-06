@@ -15,6 +15,14 @@ sealed interface VoiceIntent {
     data class DistanceTo(
         val place: String,
     ) : VoiceIntent
+
+    /** «Покажи …» / «Найди точку …» — center the map on the place. */
+    data class ShowPlace(
+        val place: String,
+    ) : VoiceIntent
+
+    /** «Построй маршрут» / «Покажи маршрут» — open the route sheet, no destination yet. */
+    data object OpenRoute : VoiceIntent
 }
 
 /**
@@ -94,6 +102,33 @@ object VoiceCommands {
             "how far to",
             "how far is",
         )
+    private val openRoutePrefixes =
+        listOf(
+            "построй маршрут",
+            "покажи маршрут",
+            "новый маршрут",
+            "проложи маршрут",
+            "build route",
+            "show route",
+            "new route",
+        )
+    private val showPlacePrefixes =
+        listOf(
+            "покажи точку",
+            "покажи место",
+            "найди точку",
+            "найди место",
+            "покажи",
+            "найди",
+            "где",
+            "show point",
+            "show place",
+            "find point",
+            "find place",
+            "show",
+            "find",
+            "where is",
+        )
 
     /** Structured parse: route/distance intents first, then the fixed actions. */
     fun parseIntent(phrase: String): VoiceIntent? {
@@ -111,6 +146,18 @@ object VoiceCommands {
             if (index >= 0) {
                 val place = phrase.substring(index + prefix.length).trim().trimEnd('.', '!', '?')
                 if (place.isNotBlank()) return VoiceIntent.DistanceTo(place)
+            }
+        }
+        for (prefix in openRoutePrefixes) {
+            if (lower.trim().endsWith(prefix) || (lower.contains(prefix) && !lower.contains("до"))) {
+                return VoiceIntent.OpenRoute
+            }
+        }
+        for (prefix in showPlacePrefixes) {
+            val index = lower.indexOf(prefix)
+            if (index >= 0) {
+                val place = phrase.substring(index + prefix.length).trim().trimEnd('.', '!', '?')
+                if (place.isNotBlank()) return VoiceIntent.ShowPlace(place)
             }
         }
         return parse(phrase)?.let { VoiceIntent.Simple(it) }
