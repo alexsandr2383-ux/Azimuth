@@ -59,9 +59,9 @@
 
 ## Открытые вопросы (по приоритету)
 
-1. `MapScreen.kt` ~1957 строк (было 2391); вынесены `MapTopCluster.kt`, `MapOverlayChips.kt`,
-   `MapSettingsDialogs.kt`, `MapDataEffects.kt`, `MapRecordingEffects.kt`, `MapPlanNaming.kt` —
-   продолжать разбор.
+1. `MapScreen.kt` ~1935 строк (было 2391); вынесены `MapTopCluster.kt`, `MapOverlayChips.kt`,
+   `MapSettingsDialogs.kt`, `MapDataEffects.kt`, `MapRecordingEffects.kt`, `MapPlanNaming.kt`,
+   `RoutePlanState.kt` (состояние маршрута). Продолжать разбор: состояние записи/трекинга.
 2. Проверить руками «Готово» в режиме раскладки на ПК: в maximized-окне нижние клики частично
    уходят в панель задач (автоматизация достаёт плохо).
 3. Поле: прогнать коридор Сусанина на устройстве (район с данными BRouter, но без пути) —
