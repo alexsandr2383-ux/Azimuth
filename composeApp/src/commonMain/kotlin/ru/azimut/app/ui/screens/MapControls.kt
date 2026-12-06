@@ -110,7 +110,7 @@ internal fun BoxScope.MapControlStack(
                     .align(Alignment.CenterEnd)
                     .heightIn(max = railMaxHeight)
                     .padding(top = 10.dp, end = 10.dp, bottom = 10.dp)
-                    .verticalScroll(rememberScrollState())
+                    .then(if (editLayout) Modifier else Modifier.verticalScroll(rememberScrollState()))
                     .gestureBarrier(),
             verticalArrangement = Arrangement.spacedBy(controlSpacing),
             horizontalAlignment = Alignment.End,
@@ -125,7 +125,7 @@ internal fun BoxScope.MapControlStack(
                     shape = MapButtonShape,
                     colors =
                         IconButtonDefaults.filledIconButtonColors(
-                            containerColor = if (recording) MapRecordRed else MapPanelColor,
+                            containerColor = if (recording) MapRecordRed.copy(alpha = 0.88f) else MapPanelColor.copy(alpha = 0.82f),
                             contentColor = if (recording) Color.White else MapPanelContent,
                         ),
                 ) {
@@ -155,6 +155,7 @@ internal fun BoxScope.MapControlStack(
                     },
                     paused,
                     size = controlSize,
+                    dragMode = editLayout,
                     modifier = controlDragModifier("pause", editLayout, controlOffsets, onControlOffset),
                 ) { TrackRecorder.setPaused(!paused) }
             }
@@ -164,6 +165,7 @@ internal fun BoxScope.MapControlStack(
                 routeLabel,
                 routeActive,
                 size = controlSize,
+                dragMode = editLayout,
                 modifier = controlDragModifier("route", editLayout, controlOffsets, onControlOffset),
             ) { onOpenRoute() }
 
@@ -173,6 +175,7 @@ internal fun BoxScope.MapControlStack(
                 orientation == "course",
                 iconRotation = -mapBearing,
                 size = controlSize,
+                dragMode = editLayout,
                 modifier = controlDragModifier("orientation", editLayout, controlOffsets, onControlOffset),
             ) {
                 // A manual rotation is corrected first; the next tap switches the mode.
@@ -207,6 +210,7 @@ internal fun BoxScope.MapControlStack(
                 Icons.Filled.MyLocation,
                 tr("К текущему местоположению", "Back to location"),
                 size = controlSize,
+                dragMode = editLayout,
                 modifier = controlDragModifier("recenter", editLayout, controlOffsets, onControlOffset),
             ) { onRecenter() }
         }
@@ -214,6 +218,7 @@ internal fun BoxScope.MapControlStack(
             Icons.Filled.Menu,
             tr("Меню", "Menu"),
             size = controlSize,
+            dragMode = editLayout,
             modifier = controlDragModifier("menu", editLayout, controlOffsets, onControlOffset),
             onLongPress = onToggleLayoutEdit,
         ) { onShowMenuChange(true) }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -1534,7 +1535,8 @@ fun MapScreen(
                     modifier =
                         Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(bottom = 24.dp, end = 64.dp)
+                            .padding(bottom = 96.dp)
+                            .widthIn(max = 320.dp)
                             .gestureBarrier(),
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -1545,12 +1547,12 @@ fun MapScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            tr("Перетащите кнопки", "Drag the buttons"),
+                            tr("Перетащите кнопки", "Drag buttons"),
                             style = MaterialTheme.typography.labelLarge,
                         )
                         TextButton(onClick = {
                             onSettingsChange(settings.copy(controlOffsets = emptyMap()))
-                        }) { Text(tr("РЎР±СЂРѕСЃ", "Reset")) }
+                        }) { Text(tr("Сброс", "Reset")) }
                         TextButton(onClick = { layoutEdit = false }) { Text(tr("Готово", "Done")) }
                     }
                 }
@@ -1576,6 +1578,7 @@ fun MapScreen(
                             tr("Точки POI: вкл/выкл (долгий тап — типы)", "POI points: on/off (long press for types)"),
                             settings.showPois,
                             size = controlSize,
+                            dragMode = layoutEdit,
                             modifier =
                                 controlDragModifier("poi", layoutEdit, settings.controlOffsets, ::onControlMoved),
                             onLongPress = { showPoiTypes = true },
@@ -1590,6 +1593,7 @@ fun MapScreen(
                             tr("Треки на карте", "Tracks on the map"),
                             true,
                             size = controlSize,
+                            dragMode = layoutEdit,
                             modifier =
                                 controlDragModifier("tracks", layoutEdit, settings.controlOffsets, ::onControlMoved),
                         ) {
@@ -1603,6 +1607,7 @@ fun MapScreen(
                                 tr("РЎР»РѕРё", "Layers"),
                                 settings.mapLayer == "satellite" || settings.overlayEnabled,
                                 size = controlSize,
+                                dragMode = layoutEdit,
                                 modifier =
                                     controlDragModifier(
                                         "layers",
@@ -1645,6 +1650,7 @@ fun MapScreen(
                         Icons.Filled.Search,
                         tr("Поиск", "Search"),
                         size = controlSize,
+                        dragMode = layoutEdit,
                         modifier =
                             controlDragModifier("search", layoutEdit, settings.controlOffsets, ::onControlMoved),
                     ) { showSearch = true }

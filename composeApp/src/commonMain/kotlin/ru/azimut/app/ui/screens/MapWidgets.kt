@@ -2,6 +2,7 @@ package ru.azimut.app.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -83,25 +84,31 @@ internal fun MapControl(
     size: Dp = 48.dp,
     /** Free placement: offset + (in layout-edit mode) drag handling. */
     modifier: Modifier = Modifier,
+    /** Layout-edit mode: the button does not react to taps, so dragging cannot be swallowed. */
+    dragMode: Boolean = false,
     /** Long press (touch) or right click (desktop) opens a related sheet instead of toggling. */
     onLongPress: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     HoverTooltip(contentDescription) {
         val gesture =
-            if (onLongPress != null) {
-                Modifier
-                    .combinedClickable(onClick = onClick, onLongClick = onLongPress)
-                    .onSecondaryClick(onLongPress)
-            } else {
-                Modifier.clickable { onClick() }
+            when {
+                dragMode -> Modifier
+                onLongPress != null ->
+                    Modifier
+                        .combinedClickable(onClick = onClick, onLongClick = onLongPress)
+                        .onSecondaryClick(onLongPress)
+                else -> Modifier.clickable { onClick() }
             }
         Box(
             modifier
                 .size(size)
                 .shadow(4.dp, MapButtonShape)
                 .clip(MapButtonShape)
-                .background(if (active) MapAccentSoft else MapPanelColor)
+                // Slightly translucent so the map stays readable, but the shadow + border keep the
+                // control visible over light and dark imagery.
+                .background(if (active) MapAccentSoft.copy(alpha = 0.86f) else MapPanelColor.copy(alpha = 0.82f))
+                .border(1.dp, MapPanelContent.copy(alpha = 0.18f), MapButtonShape)
                 .then(gesture),
             contentAlignment = Alignment.Center,
         ) {
