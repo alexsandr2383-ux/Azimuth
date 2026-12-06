@@ -31,7 +31,6 @@ import ru.azimut.app.core.location.TrackRecorder
 import ru.azimut.app.core.platform.AppCommands
 import ru.azimut.app.core.model.AppSettings
 import ru.azimut.app.core.model.GeoPoint
-import ru.azimut.app.core.model.PoiTypes
 import ru.azimut.app.core.model.TransportProfile
 import ru.azimut.app.core.model.Waypoint
 import ru.azimut.app.core.model.distanceMeters
@@ -1445,52 +1444,61 @@ fun MapScreen(
         if (!(exitArmed && text == exitHint)) MessageDialog(text) { message = null }
     }
 
-    route.nameFor?.let { result ->
-        PlanSaveDialog(
-            defaultName = remember(result) { defaultPlanName() },
-            onDismiss = { route.nameFor = null },
-            onSave = { name ->
-                routeScope.launch {
-                    val saveResult = onSavePlan(planOf(result, name))
-                    route.nameFor = null
-                    message =
-                        saveResult.fold(
-                            onSuccess = { planSavedMessage },
-                            onFailure = { planSaveErrorMessage + (it.message ?: it.toString()) },
-                        )
-                }
-            },
-            onExport = { name ->
-                val plan = planOf(result, name)
+    MapPlanSaveHost(
+        result = route.nameFor,
+        defaultName = defaultPlanName(),
+        onDismiss = { route.nameFor = null },
+        onSave = { name ->
+            val result = route.nameFor ?: return@MapPlanSaveHost
+            routeScope.launch {
+                val saveResult = onSavePlan(planOf(result, name))
                 route.nameFor = null
-                routeScope.launch {
-                    onSavePlan(plan).onFailure { message = planSaveErrorMessage + (it.message ?: it.toString()) }
-                    val content = withContext(Dispatchers.Default) { Gpx.writeTrack(plan) }
-                    saveGpx(gpxFileName(name), content)
-                }
-            },
-        )
-    }
+                message =
+                    saveResult.fold(
+                        onSuccess = { planSavedMessage },
+                        onFailure = { planSaveErrorMessage + (it.message ?: it.toString()) },
+                    )
+            }
+        },
+        onExport = { name ->
+            val result = route.nameFor ?: return@MapPlanSaveHost
+            val plan = planOf(result, name)
+            route.nameFor = null
+            routeScope.launch {
+                onSavePlan(plan).onFailure { message = planSaveErrorMessage + (it.message ?: it.toString()) }
+                val content = withContext(Dispatchers.Default) { Gpx.writeTrack(plan) }
+                saveGpx(gpxFileName(name), content)
+            }
+        },
+    )
 
-    if (showPoiTypes) {
-        PoiTypesDialog(
-            selected = settings.poiTypes,
-            counts = poiTypeCounts,
-            onToggle = { type ->
-                val next =
-                    if (type in settings.poiTypes) {
-                        settings.poiTypes - type
-                    } else {
-                        settings.poiTypes + type
-                    }
-                onSettingsChange(settings.copy(poiTypes = next))
-            },
-            onAll = { onSettingsChange(settings.copy(poiTypes = PoiTypes.defaults)) },
-            onOnly = { only -> onSettingsChange(settings.copy(poiTypes = only + PoiTypes.OWN)) },
-            onNone = { onSettingsChange(settings.copy(poiTypes = emptySet())) },
-            onDismiss = { showPoiTypes = false },
-        )
-    }
+    MapPoiTypesHost(
+        visible = showPoiTypes,
+        settings = settings,
+        counts = poiTypeCounts,
+        onSettingsChange = onSettingsChange,
+        onDismiss = { showPoiTypes = false },
+    )
+
+    MapExitHereHost(
+        visible = showExit,
+        settings = settings,
+        currentGeo = currentGeo,
+        lastTrackPoint = recorder.points.lastOrNull()?.let { GeoPoint(it.lat, it.lon) },
+        roadSearchBusy = roadSearchBusy,
+        onPick = { target ->
+            val from = currentGeo
+            if (from == null) {
+                message = noFixMessage
+            } else {
+                route.from = from
+                route.to = target
+                buildRoute(from, target)
+            }
+        },
+        onFindRoad = { roadSearchTick++ },
+        onDismiss = { showExit = false },
+    )
 
     MapRouteDialogs(
         pendingPoint = route.pendingPoint,
@@ -1535,73 +1543,16 @@ fun MapScreen(
         },
     )
 
-    if (route.sheetOpen) {
-        RouteSetupSheet(
-            profileId = route.profile,
-            onProfile = {
-                route.profile = it
-                route.result = null
-            },
-            avoidTrails = route.avoidTrails,
-            onAvoidTrails = {
-                route.avoidTrails = it
-                route.result = null
-            },
-            susanin = settings.susaninEnabled,
-            onSusanin = { onSettingsChange(settings.copy(susaninEnabled = it)) },
-            vias = route.via,
-            onRemoveVia = { index ->
-                route.via = route.via.filterIndexed { i, _ -> i != index }
-                route.result = null
-            },
-            from = route.from ?: currentGeo,
-            to = route.to,
-            canUseCurrent = currentGeo != null,
-            onFromCurrent = { currentGeo?.let { route.from = it } },
-            onFromPick = {
-                route.pickTarget = RouteTarget.FROM
-                route.sheetOpen = false
-            },
-            onToCurrent = { currentGeo?.let { route.to = it } },
-            onToPick = {
-                route.pickTarget = RouteTarget.TO
-                route.sheetOpen = false
-            },
-            onSwap = {
-                val from = route.from
-                route.from = route.to
-                route.to = from
-                route.via = route.via.reversed()
-            },
-            busy = route.busy,
-            result = route.result,
-            missingSegmentCount =
-                run {
-                    val start = route.from ?: currentGeo
-                    val finish = route.to
-                    if (route.result?.error == RouteError.NO_SEGMENTS && start != null && finish != null) {
-                        RouteData.missingSegments(listOf(start) + route.via + listOf(finish)).size
-                    } else {
-                        0
-                    }
-                },
-            segmentsProgress = route.segmentsProgress,
-            onDownloadSegments = { downloadRoutingData() },
-            onBuild = {
-                val start = route.from ?: currentGeo
-                val finish = route.to
-                if (start != null && finish != null) buildRoute(start, finish)
-            },
-            onClear = {
-                clearRoute()
-                route.sheetOpen = false
-            },
-            onDismiss = {
-                route.sheetOpen = false
-                route.pickTarget = null
-            },
-        )
-    }
+    MapRouteSheetHost(
+        route = route,
+        settings = settings,
+        onSettingsChange = onSettingsChange,
+        currentGeo = currentGeo,
+        missingSegmentCount = missingSegmentsFor(route, currentGeo),
+        onBuild = { start, finish -> buildRoute(start, finish) },
+        onClear = { clearRoute() },
+        onDownloadSegments = { downloadRoutingData() },
+    )
 
     if (showButtonsDialog) {
         MapButtonsDialog(
@@ -1643,19 +1594,15 @@ fun MapScreen(
         )
     }
 
-    if (showTrackPicker) {
-        TrackPickerSheet(
-            tracks = trackSummaries,
-            shownIds =
-                buildSet {
-                    shownTrack?.let { add(it.id) }
-                    backgroundTracks.forEach { add(it.id) }
-                },
-            colors = settings.trackColors,
-            onToggle = onToggleTrackId,
-            onColor = onSetTrackColor,
-            onClearAll = onClearShownTracks,
-            onDismiss = { showTrackPicker = false },
-        )
-    }
+    MapTrackPickerHost(
+        visible = showTrackPicker,
+        summaries = trackSummaries,
+        shownTrack = shownTrack,
+        backgroundTracks = backgroundTracks,
+        colors = settings.trackColors,
+        onToggle = onToggleTrackId,
+        onColor = onSetTrackColor,
+        onClearAll = onClearShownTracks,
+        onDismiss = { showTrackPicker = false },
+    )
 }
