@@ -17,6 +17,20 @@ actual object PlatformSpeech {
         onResult: (String) -> Unit,
         onError: (String) -> Unit,
     ) {
+        startAttempt(language, preferOffline = true, onResult, onError)
+    }
+
+    /**
+     * One recognition attempt. When the on-device language pack is missing the recognizer answers
+     * with a network error even though the device is online, so the first offline attempt is
+     * retried once without the "prefer offline" flag.
+     */
+    private fun startAttempt(
+        language: String,
+        preferOffline: Boolean,
+        onResult: (String) -> Unit,
+        onError: (String) -> Unit,
+    ) {
         val context = AndroidApp.context
         recognizer?.destroy()
         val sr = SpeechRecognizer.createSpeechRecognizer(context)
@@ -50,7 +64,16 @@ actual object PlatformSpeech {
                 override fun onEndOfSpeech() = Unit
 
                 override fun onError(error: Int) {
-                    Log.w("PlatformSpeech", "recognition error $error")
+                    Log.w("PlatformSpeech", "recognition error $error (preferOffline=$preferOffline)")
+                    release()
+                    val offlineTrouble =
+                        error == SpeechRecognizer.ERROR_NETWORK ||
+                            error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT ||
+                            error == SpeechRecognizer.ERROR_SERVER
+                    if (preferOffline && offlineTrouble) {
+                        startAttempt(language, preferOffline = false, onResult, onError)
+                        return
+                    }
                     onError(
                         when (error) {
                             SpeechRecognizer.ERROR_NO_MATCH -> "Не разобрал команду, повторите."
@@ -58,11 +81,10 @@ actual object PlatformSpeech {
                             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Нет доступа к микрофону."
                             SpeechRecognizer.ERROR_NETWORK,
                             SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
-                            -> "Голос офлайн недоступен — нужен языковой пакет или сеть."
+                            -> "Нет сети, а офлайн-язык не установлен."
                             else -> "Ошибка распознавания ($error)."
                         },
                     )
-                    release()
                 }
 
                 override fun onEvent(
@@ -80,7 +102,7 @@ actual object PlatformSpeech {
             Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, preferOffline)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }
         sr.startListening(intent)
