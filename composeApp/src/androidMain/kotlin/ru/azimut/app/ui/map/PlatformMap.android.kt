@@ -634,7 +634,7 @@ actual fun PlatformMap(
             CameraUpdateFactory.newLatLngZoom(
                 org.maplibre.android.geometry
                     .LatLng(target.lat, target.lon),
-                maxOf(map?.cameraPosition?.zoom ?: 12.0, 13.0),
+                maxOf(map?.cameraPosition?.zoom ?: 11.0, 11.0),
             ),
             250,
         )

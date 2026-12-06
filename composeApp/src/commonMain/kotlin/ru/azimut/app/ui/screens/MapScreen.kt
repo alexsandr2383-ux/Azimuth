@@ -212,6 +212,7 @@ fun MapScreen(
     var photoFetchBusy by remember { mutableStateOf(false) }
     var secondaryMenu by remember { mutableStateOf<SecondaryMenu?>(null) }
     var voiceListening by remember { mutableStateOf(false) }
+    var voiceHint by remember { mutableStateOf<String?>(null) }
     var showVoiceText by remember { mutableStateOf(false) }
     var showVoiceTraining by remember { mutableStateOf(false) }
     var voiceAliases by remember {
@@ -542,6 +543,12 @@ fun MapScreen(
             transientHint = null
         }
     }
+    LaunchedEffect(voiceHint) {
+        if (voiceHint != null) {
+            delay(8_000)
+            voiceHint = null
+        }
+    }
 
     val explorerMessagePrefix = tr("Дорог нет — построен экспериментальный прямой маршрут, ", "No roads — an experimental straight route is built, ")
     val explorerMessageSuffix = tr("км. Он помечен как «Сусанин»: проверьте проходимость сами.", "km. It is marked as Explorer: check passability yourself.")
@@ -784,7 +791,7 @@ fun MapScreen(
             onFound(local)
             return
         }
-        transientHint = voiceSearchingPrefix + query
+        voiceHint = voiceSearchingPrefix + query
         routeScope.launch {
             // Prefer results near the current fix, then near the visible map centre.
             val near = currentGeo ?: settings.mapCenterLat?.let { GeoPoint(it, settings.mapCenterLon ?: it) }
@@ -797,7 +804,7 @@ fun MapScreen(
                     nearLon = near?.lon,
                 )
             if (hits.isEmpty()) {
-                transientHint = voicePlaceNotFound + query + "»"
+                voiceHint = voicePlaceNotFound + query + "»"
             } else {
                 val hit = hits.first()
                 onFound(NamedPlace(hit.name, hit.lat, hit.lon))
@@ -817,14 +824,14 @@ fun MapScreen(
         }
         AppLog.debug("VOICE", "recognized=\"" + text + "\" intent=" + intent)
         when (intent) {
-            null -> transientHint = voiceUnknownMessage + " «" + text + "»"
+            null -> voiceHint = voiceUnknownMessage + " «" + text + "»"
             is VoiceIntent.Simple ->
                 when (intent.command) {
                     VoiceCommand.START_RECORDING -> onRecPressed()
                     VoiceCommand.STOP_RECORDING -> if (recorder.recording) showStopRecording = true
                     VoiceCommand.PAUSE_RECORDING -> TrackRecorder.setPaused(true)
                     VoiceCommand.RESUME_RECORDING -> TrackRecorder.setPaused(false)
-                    VoiceCommand.ADD_POINT -> currentGeo?.let { picked = it } ?: run { transientHint = noFixMessage }
+                    VoiceCommand.ADD_POINT -> currentGeo?.let { picked = it } ?: run { voiceHint = noFixMessage }
                     VoiceCommand.GO_TO_BASE,
                     VoiceCommand.GO_TO_RALLY,
                     -> {
@@ -832,9 +839,9 @@ fun MapScreen(
                             if (intent.command == VoiceCommand.GO_TO_BASE) settings.basePoint else settings.rallyPoint
                         val from = currentGeo
                         if (from == null) {
-                            transientHint = noFixMessage
+                            voiceHint = noFixMessage
                         } else if (target == null) {
-                            transientHint = voiceNoDestination
+                            voiceHint = voiceNoDestination
                         } else {
                             route.from = from
                             route.to = target
@@ -850,7 +857,7 @@ fun MapScreen(
             is VoiceIntent.RouteTo -> {
                 val from = currentGeo
                 if (from == null) {
-                    transientHint = noFixMessage
+                    voiceHint = noFixMessage
                 } else {
                     geoResolve(intent.place) { place ->
                         val target = GeoPoint(place.lat, place.lon)
@@ -864,10 +871,10 @@ fun MapScreen(
             is VoiceIntent.DistanceTo -> {
                 val from = currentGeo
                 if (from == null) {
-                    transientHint = noFixMessage
+                    voiceHint = noFixMessage
                 } else {
                     geoResolve(intent.place) { place ->
-                        transientHint =
+                        voiceHint =
                             voiceToPrefix + place.name + ": " +
                             formatDistance(distanceMeters(from, GeoPoint(place.lat, place.lon)))
                     }
@@ -877,7 +884,7 @@ fun MapScreen(
                 geoResolve(intent.place) { place ->
                     gotoTarget = GeoPoint(place.lat, place.lon)
                     gotoKey++
-                    transientHint = voiceFoundPrefix + place.name
+                    voiceHint = voiceFoundPrefix + place.name
                 }
             }
             VoiceIntent.OpenRoute -> {
@@ -1284,6 +1291,7 @@ fun MapScreen(
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             // Small self-hiding hint (no dialog): disappears on its own or on the next interaction.
             transientHint?.let { MapHintChip(it) }
+            voiceHint?.let { MapHintChip(it) }
             WaypointCompassChip(
                 target = navTarget.value,
                 currentGeo = currentGeo,
@@ -1521,7 +1529,7 @@ fun MapScreen(
                             onError = { error ->
                                 voiceListening = false
                                 PlatformFeedback.beepEnd()
-                                transientHint = error
+                                voiceHint = error
                             },
                         )
                     }

@@ -514,7 +514,7 @@ actual fun PlatformMap(
         if (gotoKey == 0) return@LaunchedEffect
         state.centerLat = target.lat
         state.centerLon = target.lon
-        if (state.zoom < 13.0) state.zoom = 13.0
+        if (state.zoom < 11.0) state.zoom = 11.0
         centered = true
     }
 
