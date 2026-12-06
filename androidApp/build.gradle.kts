@@ -41,6 +41,11 @@ android {
     // BRouter profiles are shared with the desktop build of :composeApp.
     sourceSets["main"].assets.srcDirs(file("../composeApp/src/sharedAssets"))
 
+    // MapLibre reads glyph PBFs through the asset file descriptor: keep them uncompressed.
+    androidResources {
+        noCompress += "pbf"
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

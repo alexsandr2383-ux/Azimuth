@@ -14,15 +14,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -149,16 +143,6 @@ actual fun PlatformMap(
     var appliedFitKey by remember { mutableIntStateOf(-1) }
     var appliedStyleKey by remember { mutableStateOf(styleKey(mapLayer, mapStyle)) }
     var centered by remember { mutableStateOf(false) }
-    // Bumped when the camera settles: the Compose label overlay re-projects on that change.
-    var cameraTick by remember { mutableIntStateOf(0) }
-    // Text widths are measured once per name: measureText() for 120 labels on every draw is visible.
-    val poiLabelWidths = remember { HashMap<String, Float>() }
-    val poiLabelPaint =
-        remember {
-            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                color = android.graphics.Color.rgb(16, 32, 39)
-            }
-        }
 
     DisposableEffect(Unit) {
         mapView.onStart()
@@ -195,7 +179,6 @@ actual fun PlatformMap(
                         mapLibreMap.uiSettings.isCompassEnabled = false
                         mapLibreMap.uiSettings.isRotateGesturesEnabled = true
                         mapLibreMap.addOnCameraIdleListener {
-                            cameraTick++
                             onCameraBearingState(mapLibreMap.cameraPosition.bearing.toFloat())
                             mapLibreMap.cameraPosition.target?.let { target ->
                                 onViewportChangeState(
@@ -249,64 +232,6 @@ actual fun PlatformMap(
                 }
             },
         )
-
-        // Point names above the map. A native symbol layer would need a glyphs source and loses the
-        // collision handling we already have, so labels stay in Compose and re-project on camera idle.
-        if (showPois) {
-            Canvas(Modifier.fillMaxSize()) {
-                cameraTick
-                val mapLibre = map ?: return@Canvas
-                if (mapLibre.cameraPosition.zoom < 14.0) return@Canvas
-                val projection = mapLibre.projection
-                // With thousands of saved points, projecting every one is the main cost of this
-                // overlay. Reject the off-screen majority by latitude/longitude before touching
-                // the projection matrix.
-                val bounds = projection.visibleRegion.latLngBounds
-                val textSize = 11.sp.toPx()
-                if (poiLabelPaint.textSize != textSize) poiLabelPaint.textSize = textSize
-                var labelled = 0
-                val taken = mutableListOf<androidx.compose.ui.geometry.Rect>()
-                for (waypoint in waypoints) {
-                    if (labelled >= 120) break
-                    if (waypoint.lat < bounds.getLatSouth() ||
-                        waypoint.lat > bounds.getLatNorth() ||
-                        waypoint.lon < bounds.getLonWest() ||
-                        waypoint.lon > bounds.getLonEast()
-                    ) {
-                        continue
-                    }
-                    val text = poiLabelText(waypoint.name) ?: continue
-                    val screen = projection.toScreenLocation(LatLng(waypoint.lat, waypoint.lon))
-                    if (screen.x < 0f ||
-                        screen.y < 0f ||
-                        screen.x > size.width ||
-                        screen.y > size.height
-                    ) {
-                        continue
-                    }
-                    val w = poiLabelWidths.getOrPut(text) { poiLabelPaint.measureText(text) }
-                    val left = screen.x - w / 2f
-                    val baseline = screen.y + 12.dp.toPx() + textSize
-                    val rect =
-                        androidx.compose.ui.geometry.Rect(
-                            left - 3.dp.toPx(),
-                            baseline - textSize - 2.dp.toPx(),
-                            left + w + 3.dp.toPx(),
-                            baseline + 2.dp.toPx(),
-                        )
-                    if (taken.any { it.overlaps(rect) }) continue
-                    taken += rect
-                    drawRoundRect(
-                        color = Color(0xE6FFFFFF),
-                        topLeft = Offset(left - 3.dp.toPx(), baseline - textSize - 2.dp.toPx()),
-                        size = Size(w + 6.dp.toPx(), textSize + 4.dp.toPx()),
-                        cornerRadius = CornerRadius(3.dp.toPx()),
-                    )
-                    drawIntoCanvas { canvas -> canvas.nativeCanvas.drawText(text, left, baseline, poiLabelPaint) }
-                    labelled++
-                }
-            }
-        }
     }
 
     LaunchedEffect(mapLayer, mapStyle) {
@@ -1070,18 +995,37 @@ private fun ensureSources(
                 .CircleLayer("waypoints-cluster", "waypoints-src")
                 .withProperties(
                     PropertyFactory.circleColor("#1E88E5"),
-                    PropertyFactory.circleOpacity(0.85f),
+                    PropertyFactory.circleOpacity(0.9f),
                     PropertyFactory.circleRadius(
                         Expression.interpolate(
                             Expression.linear(),
                             Expression.get("point_count"),
-                            Expression.stop(2f, 12f),
-                            Expression.stop(50f, 18f),
-                            Expression.stop(500f, 26f),
+                            Expression.stop(2f, 14f),
+                            Expression.stop(50f, 20f),
+                            Expression.stop(500f, 28f),
                         ),
                     ),
                     PropertyFactory.circleStrokeWidth(2f),
                     PropertyFactory.circleStrokeColor("#FFFFFF"),
+                ).withFilter(Expression.has("point_count")),
+        )
+        style.addLayer(
+            org.maplibre.android.style.layers
+                .SymbolLayer("waypoints-cluster-count", "waypoints-src")
+                .withProperties(
+                    PropertyFactory.textField(Expression.get("point_count")),
+                    PropertyFactory.textFont(arrayOf(POI_FONT)),
+                    PropertyFactory.textSize(
+                        Expression.interpolate(
+                            Expression.linear(),
+                            Expression.get("point_count"),
+                            Expression.stop(2f, 12f),
+                            Expression.stop(500f, 15f),
+                        ),
+                    ),
+                    PropertyFactory.textColor("#FFFFFF"),
+                    PropertyFactory.textAllowOverlap(true),
+                    PropertyFactory.textIgnorePlacement(true),
                 ).withFilter(Expression.has("point_count")),
         )
         style.addLayer(
@@ -1100,6 +1044,25 @@ private fun ensureSources(
                     ),
                     PropertyFactory.iconAllowOverlap(false),
                     PropertyFactory.iconIgnorePlacement(false),
+                    // Names are drawn by the engine with native collision handling (OsmAnd-style)
+                    // instead of a per-point Compose overlay.
+                    PropertyFactory.textField(Expression.get("name")),
+                    PropertyFactory.textFont(arrayOf(POI_FONT)),
+                    PropertyFactory.textSize(
+                        Expression.interpolate(
+                            Expression.linear(),
+                            Expression.zoom(),
+                            Expression.stop(12f, 10f),
+                            Expression.stop(16f, 13f),
+                        ),
+                    ),
+                    PropertyFactory.textColor("#12324A"),
+                    PropertyFactory.textHaloColor("#F2F6FA"),
+                    PropertyFactory.textHaloWidth(1.4f),
+                    PropertyFactory.textAnchor(org.maplibre.android.style.layers.Property.TEXT_ANCHOR_TOP),
+                    PropertyFactory.textOffset(arrayOf(0f, 1.1f)),
+                    PropertyFactory.textAllowOverlap(false),
+                    PropertyFactory.textIgnorePlacement(false),
                 ).withFilter(Expression.not(Expression.has("point_count")))
                 .apply { minZoom = 10f },
         )
@@ -1159,11 +1122,9 @@ private fun ensureSources(
     }
 }
 
-/**
- * Compass arrow for the current location: blue pointer with a thin white outline,
- * tip = north at iconRotate 0. Drawn in code — no per-density assets. MAP rotation
- * alignment keeps the world azimuth correct when the map itself is rotated (heading-up).
- */
+// Font stack name; the glyph PBFs live in assets/fonts/Azimut/.
+private const val POI_FONT = "Azimut"
+
 private fun ensurePoiIcons(style: Style) {
     for (type in ru.azimut.app.core.model.PoiTypes.ALL) {
         val id = "poi-$type"
@@ -1507,6 +1468,11 @@ private fun poiGlyph(
     return shapes to accents
 }
 
+/**
+ * Compass arrow for the current location: blue pointer with a thin white outline,
+ * tip = north at iconRotate 0. Drawn in code — no per-density assets. MAP rotation
+ * alignment keeps the world azimuth correct when the map itself is rotated (heading-up).
+ */
 internal fun locationArrowBitmap(): android.graphics.Bitmap {
     val size = 96
     val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
@@ -1689,7 +1655,7 @@ private fun baseStyleJson(style: MapStyle): String {
         } else {
             """{"type":"raster","tiles":["$url"],"tileSize":256,"minzoom":0,"maxzoom":$maxZoom,"attribution":"$attribution"}"""
         }
-    return """{"version":8,"name":"Azimuth ${jsonEscape(style.id)}","sources":{"$id":$source},"layers":[{"id":"background","type":"background","paint":{"background-color":"#1b2416"}},{"id":"$id","type":"raster","source":"$id","minzoom":0,"maxzoom":22}]}"""
+    return """{"version":8,"name":"Azimuth ${jsonEscape(style.id)}","glyphs":"asset://fonts/{fontstack}/{range}.pbf","sources":{"$id":$source},"layers":[{"id":"background","type":"background","paint":{"background-color":"#1b2416"}},{"id":"$id","type":"raster","source":"$id","minzoom":0,"maxzoom":22}]}"""
 }
 
 private fun jsonEscape(value: String): String =

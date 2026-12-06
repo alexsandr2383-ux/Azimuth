@@ -1708,3 +1708,18 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
   настраивали). Коммит `181402d`.
 - Проверки: `desktopTest` 255, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
   `assembleDebug` — BUILD SUCCESSFUL.
+
+### Точки «как у OsmAnd»: нативные подписи и числа кластеров (2026-12-07)
+
+- В APK добавлены глифы шрифта: `androidApp/src/main/assets/fonts/Azimut/*.pbf`
+  (Open Sans Semibold, латиница+кириллица+знаки, ~345 КБ). В `androidApp/build.gradle.kts`
+  `androidResources { noCompress += "pbf" }` — MapLibre читает их через asset-дескриптор.
+- В `baseStyleJson` прописан `"glyphs":"asset://fonts/{fontstack}/{range}.pbf"`.
+- Слой точек: `text-field = get("name")`, шрифт `Azimut`, размер/обводка по зуму — подписи и
+  коллизии теперь считает движок, а не Compose.
+- Кластеры: в круге теперь рисуется число (`text-field = get("point_count")`), размер круга и
+  шрифта растут с количеством.
+- Старый Compose-оверлей подписей (`Canvas` с ручной проекцией и коллизиями) удалён вместе с
+  `cameraTick`, `poiLabelPaint`, `poiLabelWidths` — главный поток больше не участвует.
+- Проверено на телефоне: крэшей нет, в логе MapLibre нет `Failed to load glyph`; проверки
+  `desktopTest` 255, `ktlintCheck`, `detekt`, `assembleDebug` — BUILD SUCCESSFUL.
