@@ -1588,3 +1588,13 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
 - `MapScreen.kt` — 1768 строк (в начале разбора 2391).
 - Проверки: `desktopTest` 231, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
   `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
+
+### Разбор MapScreen: загрузка POI области (2026-12-06, 23:15)
+
+- `downloadPoiHere` заменён на `rememberPoiDownload(...)` (`MapPoiDownload.kt`): тот же охват по
+  зуму (0.05/0.15/0.4/0.8°), тот же `PoiCache.fetchRegion` на Dispatchers.IO, те же сообщения.
+  Камера и фикс читаются через `rememberUpdatedState`, занятость — через геттер, чтобы лямбда
+  не держала старый снимок.
+- `MapScreen.kt` — 1736 строк (в начале разбора 2391).
+- Проверки: `desktopTest` 231, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
+  `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.

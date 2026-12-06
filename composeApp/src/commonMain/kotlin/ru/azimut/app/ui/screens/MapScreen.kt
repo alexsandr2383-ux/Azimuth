@@ -968,47 +968,16 @@ fun MapScreen(
             changeSettings(base.copy(controlOffsets = merged))
         }
 
-        fun downloadPoiHere() {
-            if (poiBusy) return
-            val cam =
-                camera ?: currentGeo?.let {
-                    ru.azimut.app.ui.map
-                        .MapCamera(it.lat, it.lon, 14.0)
-                }
-            if (cam == null) {
-                message = noFixMessage
-                return
-            }
-            val span =
-                when {
-                    cam.zoom >= 13 -> 0.05
-                    cam.zoom >= 11 -> 0.15
-                    cam.zoom >= 9 -> 0.4
-                    else -> 0.8
-                }
-            poiBusy = true
-            routeScope.launch {
-                val result =
-                    withContext(Dispatchers.IO) {
-                        ru.azimut.app.core.poi.PoiCache.fetchRegion(
-                            cam.lat - span,
-                            cam.lon - span,
-                            cam.lat + span,
-                            cam.lon + span,
-                        )
-                    }
-                poiBusy = false
-                poiVersion++
-                message =
-                    when (result.outcome) {
-                        ru.azimut.app.core.poi.PoiCache.Outcome.OK -> poiOkPrefix + result.count
-                        ru.azimut.app.core.poi.PoiCache.Outcome.EMPTY -> poiEmptyMsg
-                        ru.azimut.app.core.poi.PoiCache.Outcome.NO_NET -> poiNoNetMsg
-                        ru.azimut.app.core.poi.PoiCache.Outcome.SERVER_BUSY -> poiBusyMsg
-                        ru.azimut.app.core.poi.PoiCache.Outcome.FAILED -> poiFailedMsg
-                    }
-            }
-        }
+        val downloadPoiHere =
+            rememberPoiDownload(
+                scope = routeScope,
+                camera = camera,
+                currentGeo = currentGeo,
+                busyNow = { poiBusy },
+                onBusy = { poiBusy = it },
+                onVersion = { poiVersion++ },
+                onMessage = { message = it },
+            )
         MapDataEffects(
             currentGeo = currentGeo,
             camera = camera,
