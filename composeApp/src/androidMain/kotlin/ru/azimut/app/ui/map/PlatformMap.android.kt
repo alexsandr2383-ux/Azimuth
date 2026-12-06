@@ -52,6 +52,7 @@ import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.sources.GeoJsonOptions
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
@@ -503,6 +504,31 @@ actual fun PlatformMap(
     }
 
     // Sunset azimuth arrow: a short dashed yellow line at the given azimuth from the fix.
+    // Saved points: one GeoJSON source, clustered and collided by MapLibre itself. This replaces
+    // a per-point Compose overlay: 7–8k points no longer cost the UI thread anything per frame.
+    LaunchedEffect(waypoints, styleVersion) {
+        val source = map?.style?.getSourceAs<GeoJsonSource>("waypoints-src") ?: return@LaunchedEffect
+        val fallbackIcon =
+            "poi-" +
+                ru.azimut.app.core.model.PoiTypes.ALL
+                    .first()
+        val features =
+            waypoints.map { waypoint ->
+                val icon =
+                    if (waypoint.poiType in ru.azimut.app.core.model.PoiTypes.ALL) {
+                        "poi-" + waypoint.poiType
+                    } else {
+                        fallbackIcon
+                    }
+                Feature.fromGeometry(Point.fromLngLat(waypoint.lon, waypoint.lat)).apply {
+                    addStringProperty("id", waypoint.id)
+                    addStringProperty("name", waypoint.name)
+                    addStringProperty("icon", icon)
+                }
+            }
+        source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
+    }
+
     LaunchedEffect(currentLocation, sunsetAzimuthDeg, styleVersion) {
         val source = map?.style?.getSourceAs<GeoJsonSource>("sunset-src") ?: return@LaunchedEffect
         val az = sunsetAzimuthDeg
@@ -1009,8 +1035,38 @@ private fun ensureSources(
         )
     }
     if (style.getSource("waypoints-src") == null) {
-        style.addSource(GeoJsonSource("waypoints-src", FeatureCollection.fromFeatures(emptyArray())))
+        // Thousands of saved points: let MapLibre cluster and collide them natively (OsmAnd-style)
+        // instead of drawing one Compose marker per point.
+        style.addSource(
+            GeoJsonSource(
+                "waypoints-src",
+                FeatureCollection.fromFeatures(emptyArray()),
+                GeoJsonOptions()
+                    .withCluster(true)
+                    .withClusterRadius(50)
+                    .withClusterMaxZoom(14),
+            ),
+        )
         ensurePoiIcons(style)
+        style.addLayer(
+            org.maplibre.android.style.layers
+                .CircleLayer("waypoints-cluster", "waypoints-src")
+                .withProperties(
+                    PropertyFactory.circleColor("#1E88E5"),
+                    PropertyFactory.circleOpacity(0.85f),
+                    PropertyFactory.circleRadius(
+                        Expression.interpolate(
+                            Expression.linear(),
+                            Expression.get("point_count"),
+                            Expression.stop(2f, 12f),
+                            Expression.stop(50f, 18f),
+                            Expression.stop(500f, 26f),
+                        ),
+                    ),
+                    PropertyFactory.circleStrokeWidth(2f),
+                    PropertyFactory.circleStrokeColor("#FFFFFF"),
+                ).withFilter(Expression.has("point_count")),
+        )
         style.addLayer(
             org.maplibre.android.style.layers
                 .SymbolLayer("waypoints-layer", "waypoints-src")
@@ -1027,7 +1083,8 @@ private fun ensureSources(
                     ),
                     PropertyFactory.iconAllowOverlap(false),
                     PropertyFactory.iconIgnorePlacement(false),
-                ).apply { minZoom = 10f },
+                ).withFilter(Expression.not(Expression.has("point_count")))
+                .apply { minZoom = 10f },
         )
     }
     if (style.getSource("location-src") == null) {
