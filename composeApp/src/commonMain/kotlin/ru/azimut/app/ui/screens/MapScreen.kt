@@ -261,6 +261,9 @@ fun MapScreen(
     var areaDataDialog by remember { mutableStateOf(false) }
     var showButtonsDialog by remember { mutableStateOf(false) }
     var layoutEdit by remember { mutableStateOf(false) }
+    // Live offsets of a group while its grip is dragged: the whole cluster follows the handle and
+    // settings are written once, on release.
+    val liveGroupOffsets = remember { androidx.compose.runtime.mutableStateMapOf<String, Pair<Float, Float>>() }
     var transientHint by remember { mutableStateOf<String?>(null) }
     var poiFetchTick by remember { mutableStateOf(0) }
     var zonesFetchTick by remember { mutableStateOf(0) }
@@ -1673,9 +1676,13 @@ fun MapScreen(
                             style = MaterialTheme.typography.labelLarge,
                         )
                         TextButton(onClick = {
+                            liveGroupOffsets.clear()
                             onSettingsChange(settings.copy(controlOffsets = emptyMap()))
                         }) { Text(tr("Сброс", "Reset")) }
-                        TextButton(onClick = { layoutEdit = false }) { Text(tr("Готово", "Done")) }
+                        TextButton(onClick = {
+                            layoutEdit = false
+                            liveGroupOffsets.clear()
+                        }) { Text(tr("Готово", "Done")) }
                     }
                 }
             }
@@ -1685,7 +1692,7 @@ fun MapScreen(
                 Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 10.dp, end = 10.dp)
-                    .then(groupOffsetModifier("top", settings.controlOffsets))
+                    .then(groupOffsetModifier("top", settings.controlOffsets, liveGroupOffsets))
                     .gestureBarrier(),
                 verticalArrangement = Arrangement.spacedBy(controlSpacing),
                 horizontalAlignment = Alignment.End,
@@ -1697,7 +1704,7 @@ fun MapScreen(
                         modifier =
                             Modifier
                                 .size(28.dp)
-                                .then(groupDragOnly("top", layoutEdit, settings.controlOffsets, ::onControlMoved)),
+                                .then(groupDragOnly("top", layoutEdit, settings.controlOffsets, ::onControlMoved, liveGroupOffsets)),
                         shape = RoundedCornerShape(8.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
                     ) {
@@ -1848,7 +1855,11 @@ fun MapScreen(
                 editLayout = layoutEdit,
                 controlOffsets = settings.controlOffsets,
                 onControlOffset = ::onControlMoved,
-                onToggleLayoutEdit = { layoutEdit = !layoutEdit },
+                onToggleLayoutEdit = {
+                    layoutEdit = !layoutEdit
+                    // A pending live offset belongs to the mode that is ending.
+                    liveGroupOffsets.clear()
+                },
                 onVoiceNote = {
                     val here = currentGeo
                     if (here == null) message = noFixMessage else picked = here

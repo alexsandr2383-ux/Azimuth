@@ -84,18 +84,23 @@ internal fun groupDragModifier(
 internal fun groupOffsetModifier(
     id: String,
     offsets: Map<String, String>,
+    live: Map<String, Pair<Float, Float>> = emptyMap(),
 ): Modifier {
     val stored = remember(offsets[id]) { parseControlOffset(offsets[id]) }
-    return Modifier.offset { IntOffset(stored.first.roundToInt(), stored.second.roundToInt()) }
+    // While the grip is being dragged the group follows the live offset, so it never jumps away
+    // from the handle and only the final position is written to settings.
+    val current = live[id] ?: stored
+    return Modifier.offset { IntOffset(current.first.roundToInt(), current.second.roundToInt()) }
 }
 
-/** Drag only: moves another element's [groupOffsetModifier] through settings. */
+/** Drag only: moves another element's [groupOffsetModifier] through [live], committing on release. */
 @Composable
 internal fun groupDragOnly(
     id: String,
     editLayout: Boolean,
     offsets: Map<String, String>,
     onOffsetChange: (String, Float, Float) -> Unit,
+    live: MutableMap<String, Pair<Float, Float>>? = null,
 ): Modifier {
     val stored = remember(offsets[id]) { parseControlOffset(offsets[id]) }
     val latestOnOffsetChange = rememberUpdatedState(onOffsetChange)
@@ -110,27 +115,31 @@ internal fun groupDragOnly(
             (stored.first + dragX).coerceIn(-limitX, limitX),
             (stored.second + dragY).coerceIn(-limitY, limitY),
         )
+        live?.remove(id)
         dragX = 0f
         dragY = 0f
     }
-    return Modifier
-        .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
-        .then(
-            if (editLayout) {
-                Modifier.pointerInput(id, offsets[id]) {
-                    detectDragGestures(
-                        onDragEnd = { commit() },
-                        onDragCancel = { commit() },
-                    ) { change, delta ->
-                        change.consume()
-                        dragX += delta.x
-                        dragY += delta.y
-                    }
+    return Modifier.then(
+        if (editLayout) {
+            Modifier.pointerInput(id, offsets[id]) {
+                detectDragGestures(
+                    onDragEnd = { commit() },
+                    onDragCancel = { commit() },
+                ) { change, delta ->
+                    change.consume()
+                    dragX += delta.x
+                    dragY += delta.y
+                    live?.set(
+                        id,
+                        (stored.first + dragX).coerceIn(-limitX, limitX) to
+                            (stored.second + dragY).coerceIn(-limitY, limitY),
+                    )
                 }
-            } else {
-                Modifier
-            },
-        )
+            }
+        } else {
+            Modifier
+        },
+    )
 }
 
 /** Per-button free placement (same idea as [groupDragModifier], one control at a time). */
