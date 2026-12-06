@@ -76,8 +76,10 @@ fun ColumnScope.InterfaceSection(
                 settings.hideSystemButtons,
                 { onSettingsChange(settings.copy(hideSystemButtons = it)) },
                 tr(
-                    "Полноэкранный режим без панели навигации",
-                    "Immersive mode without the navigation bar",
+                    "Полноэкранный режим без панели навигации (только в жестовой навигации; " +
+                        "при трёх кнопках панель остаётся)",
+                    "Immersive mode without the navigation bar (gesture navigation only; with " +
+                        "three buttons the bar stays)",
                 ),
             )
         }
