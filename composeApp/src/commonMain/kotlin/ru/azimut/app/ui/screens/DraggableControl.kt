@@ -10,6 +10,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 
@@ -44,13 +45,16 @@ internal fun groupDragModifier(
     // pointerInput keeps its lambda for as long as its keys hold; without this the callback would
     // still close over the settings snapshot from the first composition and drop earlier moves.
     val latestOnOffsetChange = rememberUpdatedState(onOffsetChange)
+    val windowSize = LocalWindowInfo.current.containerSize
+    val limitX = windowSize.width.toFloat().coerceAtLeast(600f)
+    val limitY = windowSize.height.toFloat().coerceAtLeast(600f)
     var dragX by remember(editLayout) { mutableStateOf(0f) }
     var dragY by remember(editLayout) { mutableStateOf(0f) }
     val commit: () -> Unit = {
         latestOnOffsetChange.value(
             id,
-            (stored.first + dragX).coerceIn(-1_200f, 1_200f),
-            (stored.second + dragY).coerceIn(-1_600f, 1_600f),
+            (stored.first + dragX).coerceIn(-limitX, limitX),
+            (stored.second + dragY).coerceIn(-limitY, limitY),
         )
         dragX = 0f
         dragY = 0f
@@ -95,13 +99,16 @@ internal fun groupDragOnly(
 ): Modifier {
     val stored = remember(offsets[id]) { parseControlOffset(offsets[id]) }
     val latestOnOffsetChange = rememberUpdatedState(onOffsetChange)
+    val windowSize = LocalWindowInfo.current.containerSize
+    val limitX = windowSize.width.toFloat().coerceAtLeast(600f)
+    val limitY = windowSize.height.toFloat().coerceAtLeast(600f)
     var dragX by remember(editLayout) { mutableStateOf(0f) }
     var dragY by remember(editLayout) { mutableStateOf(0f) }
     val commit: () -> Unit = {
         latestOnOffsetChange.value(
             id,
-            (stored.first + dragX).coerceIn(-1_200f, 1_200f),
-            (stored.second + dragY).coerceIn(-1_600f, 1_600f),
+            (stored.first + dragX).coerceIn(-limitX, limitX),
+            (stored.second + dragY).coerceIn(-limitY, limitY),
         )
         dragX = 0f
         dragY = 0f
