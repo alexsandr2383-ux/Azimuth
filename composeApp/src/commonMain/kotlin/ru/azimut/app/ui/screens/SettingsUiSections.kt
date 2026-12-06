@@ -64,8 +64,6 @@ fun ColumnScope.InterfaceSection(
             listOf("dark" to tr("Тёмная", "Dark"), "light" to tr("Светлая", "Light")),
             settings.theme,
         ) { onSettingsChange(settings.copy(theme = it)) }
-        InfoRow(tr("Платформа", "Platform"), PlatformInfo.name)
-        InfoRow(tr("Кнопки на карте", "Map buttons"), tr("крупные", "large"))
         SwitchRow(
             tr("Большая скорость", "Large speed readout"),
             settings.bigSpeed,
