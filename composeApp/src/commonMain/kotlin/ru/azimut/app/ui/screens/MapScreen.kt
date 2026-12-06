@@ -213,6 +213,13 @@ fun MapScreen(
     var secondaryMenu by remember { mutableStateOf<SecondaryMenu?>(null) }
     var voiceListening by remember { mutableStateOf(false) }
     var showVoiceText by remember { mutableStateOf(false) }
+    var showVoiceTraining by remember { mutableStateOf(false) }
+    var voiceAliases by remember {
+        mutableStateOf(
+            ru.azimut.app.core.ai.VoiceAliases
+                .load(),
+        )
+    }
 
     // Fuel ramps: recomputed when the route result or the fuel settings change (off = tank/consumption 0).
     val fuelEnabled = settings.fuelTankLiters > 0 && settings.fuelConsumptionL100 > 0
@@ -779,11 +786,15 @@ fun MapScreen(
         }
         transientHint = voiceSearchingPrefix + query
         routeScope.launch {
+            // Prefer results near the current fix, then near the visible map centre.
+            val near = currentGeo ?: settings.mapCenterLat?.let { GeoPoint(it, settings.mapCenterLon ?: it) }
             val hits =
                 Geocoder.search(
                     query,
                     lang = if (settings.language == "en") "en" else "ru",
-                    limit = 3,
+                    limit = 5,
+                    nearLat = near?.lat,
+                    nearLon = near?.lon,
                 )
             if (hits.isEmpty()) {
                 transientHint = voicePlaceNotFound + query + "»"
@@ -795,7 +806,15 @@ fun MapScreen(
     }
 
     fun executeVoiceCommand(text: String) {
-        val intent = VoiceCommands.parseIntent(text)
+        var intent = VoiceCommands.parseIntent(text)
+        if (intent == null) {
+            // A phrase taught by the user overrides the built-in grammar.
+            val taught = voiceAliases[VoiceCommands.normalize(text)]
+            if (taught != null) {
+                intent =
+                    runCatching { VoiceIntent.Simple(VoiceCommand.valueOf(taught)) }.getOrNull()
+            }
+        }
         AppLog.debug("VOICE", "recognized=\"" + text + "\" intent=" + intent)
         when (intent) {
             null -> transientHint = voiceUnknownMessage + " «" + text + "»"
@@ -1510,6 +1529,13 @@ fun MapScreen(
                 onVoiceRelease = {
                     if (!PlatformInfo.isDesktop && voiceListening) PlatformSpeech.stop()
                 },
+                onVoiceLongPress = {
+                    if (voiceListening) {
+                        PlatformSpeech.stop()
+                        voiceListening = false
+                    }
+                    showVoiceTraining = true
+                },
             )
 
             // Bottom info
@@ -1597,6 +1623,18 @@ fun MapScreen(
         },
         onDismissWaypoint = { selectedWaypoint = null },
     )
+
+    if (showVoiceTraining) {
+        VoiceTrainingDialog(
+            onDismiss = { showVoiceTraining = false },
+            onSave = { phrase, command ->
+                val next = voiceAliases + (VoiceCommands.normalize(phrase) to command.name)
+                voiceAliases = next
+                ru.azimut.app.core.ai.VoiceAliases
+                    .save(next)
+            },
+        )
+    }
 
     if (showVoiceText) {
         VoiceCommandTextDialog(

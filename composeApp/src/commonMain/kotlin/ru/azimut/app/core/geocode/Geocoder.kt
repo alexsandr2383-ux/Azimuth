@@ -5,6 +5,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import ru.azimut.app.core.platform.PlatformHttp
+import ru.azimut.app.core.model.GeoPoint
+import ru.azimut.app.core.model.distanceMeters
 
 /** A place found by an online geocoder. */
 data class PlaceHit(
@@ -28,24 +30,45 @@ object Geocoder {
         query: String,
         lang: String = "ru",
         limit: Int = 8,
+        nearLat: Double? = null,
+        nearLon: Double? = null,
     ): List<PlaceHit> {
         val q = query.trim()
         if (q.length < 3) return emptyList()
-        val url = buildUrl(q, lang, limit)
+        val url = buildUrl(q, lang, limit, nearLat, nearLon)
         val resp = PlatformHttp.request("GET", url, mapOf("User-Agent" to USER_AGENT)) ?: return emptyList()
         if (resp.status !in 200..299) return emptyList()
-        return runCatching { parse(resp.body.toString(Charsets.UTF_8)) }.getOrDefault(emptyList())
+        val hits = runCatching { parse(resp.body.toString(Charsets.UTF_8)) }.getOrDefault(emptyList())
+        // Bias is not a hard filter (bounded=1 would drop good matches), so also sort by distance.
+        if (nearLat != null && nearLon != null) {
+            val near = GeoPoint(nearLat, nearLon)
+            return hits.sortedBy { distanceMeters(GeoPoint(it.lat, it.lon), near) }
+        }
+        return hits
     }
 
-    /** Nominatim search URL with properly encoded query and language preference. */
+    /** Nominatim search URL with properly encoded query, language preference and viewport bias. */
     fun buildUrl(
         query: String,
         lang: String,
         limit: Int,
+        nearLat: Double? = null,
+        nearLon: Double? = null,
     ): String {
         val encoded = encode(query)
+        val viewbox =
+            if (nearLat != null && nearLon != null) {
+                val span = 0.5
+                val lonMin = (nearLon - span).coerceIn(-179.9, 179.9)
+                val latMin = (nearLat - span).coerceIn(-89.9, 89.9)
+                val lonMax = (nearLon + span).coerceIn(-179.9, 179.9)
+                val latMax = (nearLat + span).coerceIn(-89.9, 89.9)
+                "&viewbox=$lonMin,$latMin,$lonMax,$latMax"
+            } else {
+                ""
+            }
         return "$ENDPOINT?format=jsonv2&addressdetails=0&limit=${limit.coerceIn(1, 20)}" +
-            "&accept-language=${encode(lang)}&q=$encoded"
+            "&accept-language=${encode(lang)}&q=$encoded$viewbox"
     }
 
     /** Parses the `jsonv2` array; unknown or broken entries are skipped. */

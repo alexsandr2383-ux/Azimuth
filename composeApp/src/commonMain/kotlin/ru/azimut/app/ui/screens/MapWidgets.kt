@@ -98,7 +98,7 @@ internal fun MapControl(
             when {
                 dragMode -> Modifier
                 onPress != null ->
-                    Modifier.pointerInput(onPress) {
+                    Modifier.pointerInput(onPress, onLongPress) {
                         detectTapGestures(
                             onPress = {
                                 onPress?.invoke()
@@ -106,6 +106,7 @@ internal fun MapControl(
                                 onRelease?.invoke()
                                 onClick()
                             },
+                            onLongPress = { onLongPress?.invoke() },
                         )
                     }
                 onLongPress != null ->
