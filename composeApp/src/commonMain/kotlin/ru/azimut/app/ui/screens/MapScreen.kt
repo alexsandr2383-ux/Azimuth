@@ -1529,13 +1529,7 @@ fun MapScreen(
                 onVoiceRelease = {
                     if (!PlatformInfo.isDesktop && voiceListening) PlatformSpeech.stop()
                 },
-                onVoiceLongPress = {
-                    if (voiceListening) {
-                        PlatformSpeech.stop()
-                        voiceListening = false
-                    }
-                    showVoiceTraining = true
-                },
+                onVoiceTraining = { showVoiceTraining = true },
             )
 
             // Bottom info

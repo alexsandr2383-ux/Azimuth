@@ -75,8 +75,8 @@ internal fun BoxScope.MapControlStack(
     /** Voice command button, placed left of the menu; null hides it. Press and release (PTT). */
     onVoicePress: (() -> Unit)? = null,
     onVoiceRelease: (() -> Unit)? = null,
-    /** Long press on the mic opens the voice-command training dialog. */
-    onVoiceLongPress: (() -> Unit)? = null,
+    /** Menu row that opens the voice-command training dialog. */
+    onVoiceTraining: (() -> Unit)? = null,
     onOpenJournal: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenHelp: () -> Unit,
@@ -230,7 +230,6 @@ internal fun BoxScope.MapControlStack(
                     dragMode = editLayout,
                     onPress = onVoicePress,
                     onRelease = onVoiceRelease,
-                    onLongPress = onVoiceLongPress,
                 ) {}
             }
             MapControl(
@@ -324,6 +323,13 @@ internal fun BoxScope.MapControlStack(
                 onToggleSlope = { onSettingsChange(settings.copy(slopeOverlay = !settings.slopeOverlay)) },
                 onFetchAreaData = onFetchAreaData,
                 onButtonsLayout = onButtonsLayout,
+                onVoiceTraining =
+                    onVoiceTraining?.let { open ->
+                        {
+                            onShowMenuChange(false)
+                            open()
+                        }
+                    },
                 onVoiceNote = onVoiceNote,
                 onCorridor = onCorridor,
             )

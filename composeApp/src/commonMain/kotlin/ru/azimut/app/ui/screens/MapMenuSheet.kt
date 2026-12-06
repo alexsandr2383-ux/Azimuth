@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Timeline
@@ -102,6 +103,8 @@ internal fun MapMenuSheet(
     onMenuOffsetChange: (Float, Float) -> Unit = { _, _ -> },
     /** Opens the dialog that picks which map buttons are visible. */
     onButtonsLayout: () -> Unit = {},
+    /** Opens the voice-command training dialog; null hides the row. */
+    onVoiceTraining: (() -> Unit)? = null,
     /** Records a voice note as a new point at the current position; null hides the row. */
     onVoiceNote: (() -> Unit)? = null,
     /** Downloads map tiles along the shown track/route; null hides the row. */
@@ -225,7 +228,16 @@ internal fun MapMenuSheet(
                 subtitle = tr("что показывать поверх карты", "what to show over the map"),
             )
             MenuDivider()
-            MenuDivider()
+            if (onVoiceTraining != null) {
+                MenuRow(
+                    Icons.Filled.RecordVoiceOver,
+                    Color(0xFF7C3AED),
+                    tr("Обучение голосовых команд", "Teach voice commands"),
+                    onVoiceTraining,
+                    subtitle = tr("своя фраза — своё действие", "your phrase, your action"),
+                )
+                MenuDivider()
+            }
             MenuRow(Icons.Filled.Settings, Color(0xFF8E8E93), tr("Настройки", "Settings"), onSettings)
             if (onTools != null) {
                 MenuDivider()
