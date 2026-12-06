@@ -224,6 +224,18 @@ internal fun BoxScope.MapBottomInfoColumn(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
+                        if (onAdvisor != null) {
+                            TextButton(
+                                onClick = { onAdvisor(result) },
+                                contentPadding = PaddingValues(horizontal = 8.dp),
+                            ) {
+                                Text(
+                                    tr("Советник", "Advisor"),
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+                        }
                         if (!routeCollapsed) {
                             TextButton(
                                 onClick = { onClearRoute() },
@@ -316,18 +328,6 @@ internal fun BoxScope.MapBottomInfoColumn(
                                     color = Color.White,
                                     style = MaterialTheme.typography.labelLarge,
                                 )
-                            }
-                            if (onAdvisor != null) {
-                                TextButton(
-                                    onClick = { onAdvisor(result) },
-                                    contentPadding = PaddingValues(horizontal = 8.dp),
-                                ) {
-                                    Text(
-                                        tr("Советник", "Advisor"),
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.labelLarge,
-                                    )
-                                }
                             }
                             if (PlatformInfo.isDesktop) {
                                 TextButton(
