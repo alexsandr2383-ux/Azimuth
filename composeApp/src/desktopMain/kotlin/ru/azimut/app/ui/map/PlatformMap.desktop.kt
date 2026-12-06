@@ -1060,7 +1060,8 @@ actual fun PlatformMap(
                 val fill =
                     when (index) {
                         0 -> Color(0xFF2E7D32)
-                        routeStops.lastIndex -> Color(0xFFC62828)
+                        // Black, not red: the finish marker is a black-and-white flag.
+                        routeStops.lastIndex -> Color(0xFF1C1C1E)
                         else -> Color.White
                     }
                 drawCircle(Color(0xFF1565C0), radius = 8.dp.toPx(), center = c)
@@ -1099,7 +1100,7 @@ actual fun PlatformMap(
                 }
             }
 
-            // Planned route markers: green triangular start flag, checkered finish flag.
+            // Planned route markers: a green start flag, a black-and-white checkered finish flag.
             fun drawPlanFlag(
                 point: GeoPoint,
                 finish: Boolean,
@@ -1116,29 +1117,36 @@ actual fun PlatformMap(
                     strokeWidth = 2.dp.toPx(),
                 )
                 if (finish) {
-                    val cellW = flagW / 2f
-                    val cellH = flagH / 2f
-                    for (row in 0 until 2) {
-                        for (col in 0 until 2) {
+                    // Racing chequered flag: 4x3 black/white cells, no red anywhere at the finish.
+                    val cols = 4
+                    val rows = 3
+                    val cellW = flagW / cols
+                    val cellH = flagH / rows
+                    for (row in 0 until rows) {
+                        for (col in 0 until cols) {
                             drawRect(
-                                color = if ((row + col) % 2 == 0) Color.White else Color(0xFFD32F2F),
+                                color = if ((row + col) % 2 == 0) Color.White else Color(0xFF1C1C1E),
                                 topLeft = Offset(top.x + col * cellW, top.y + row * cellH),
-                                size =
-                                    androidx.compose.ui.geometry
-                                        .Size(cellW, cellH),
+                                size = Size(cellW, cellH),
                             )
                         }
                     }
                 } else {
-                    val path =
-                        androidx.compose.ui.graphics
-                            .Path()
-                    path.moveTo(top.x, top.y)
-                    path.lineTo(top.x + flagW, top.y + flagH * 0.5f)
-                    path.lineTo(top.x, top.y + flagH)
-                    path.close()
-                    drawPath(path, Color(0xFF00C853))
+                    // Green start flag, same shape as the finish one; a white chevron marks "go".
+                    drawRect(Color(0xFF00C853), topLeft = top, size = Size(flagW, flagH))
+                    val chevron = Path()
+                    chevron.moveTo(top.x + flagW * 0.34f, top.y + flagH * 0.5f)
+                    chevron.lineTo(top.x + flagW * 0.56f, top.y + flagH * 0.22f)
+                    chevron.lineTo(top.x + flagW * 0.56f, top.y + flagH * 0.78f)
+                    chevron.close()
+                    drawPath(chevron, Color.White)
                 }
+                drawRect(
+                    color = Color(0xFF1C1C1E),
+                    topLeft = top,
+                    size = Size(flagW, flagH),
+                    style = Stroke(width = 1.5.dp.toPx()),
+                )
             }
             planFrom?.let { drawPlanFlag(it, finish = false) }
             planTo?.let { drawPlanFlag(it, finish = true) }

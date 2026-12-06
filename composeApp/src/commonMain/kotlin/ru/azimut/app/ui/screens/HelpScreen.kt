@@ -145,7 +145,7 @@ fun HelpScreen(onBack: () -> Unit) {
                 tr("Маршруты и ведение", "Routes and navigation"),
                 tr(
                     "Как построить: нажмите точку на карте → «Отсюда» (старт, зелёный флажок), затем " +
-                        "вторую точку → «Сюда» (финиш, клетчатый флажок). Между ними появится вопрос " +
+                        "вторую точку → «Сюда» (финиш, чёрно-белый клетчатый флажок). Между ними появится вопрос " +
                         "«куда едем или просто по пути?»: «Сюда» открывает настройки маршрута, «Через эту " +
                         "точку» добавляет промежуточную точку (жёлтый кружок).\n" +
                         "В настройках: транспорт, «Без троп», «Режим Сусанина», список промежуточных точек " +
@@ -160,7 +160,7 @@ fun HelpScreen(onBack: () -> Unit) {
                         "50 м даёт сигнал, возврат ближе 30 м его снимает. «Очистить» убирает точки и линию.\n" +
                         "Windows: «Карты вдоль маршрута» скачивают коридор шириной 1 км вдоль линии.",
                     "How to build: tap a point → «From here» (start, green flag), then the second point → " +
-                        "«To here» (finish, checkered flag). The app asks whether the point is the " +
+                        "«To here» (finish, black-and-white checkered flag). The app asks whether the point is the " +
                         "destination or just a waypoint: «To here» opens route settings, «Via this point» " +
                         "adds an intermediate point (yellow dot).\n" +
                         "In the settings: transport, «No trails», «Explorer mode», the list of via points " +

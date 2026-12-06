@@ -900,7 +900,8 @@ private fun ensureSources(
                         Expression.get("role"),
                         Expression.color(android.graphics.Color.WHITE),
                         Expression.stop("start", Expression.color(android.graphics.Color.parseColor("#2E7D32"))),
-                        Expression.stop("finish", Expression.color(android.graphics.Color.parseColor("#C62828"))),
+                        // Black, not red: the finish marker is a black-and-white flag.
+                        Expression.stop("finish", Expression.color(android.graphics.Color.parseColor("#1C1C1E"))),
                     ),
                 ),
             ),
@@ -1621,7 +1622,7 @@ private fun jsonEscape(value: String): String =
     }
 
 /**
- * Little map flag: a pole with a green triangle (start) or a checkered square (finish).
+ * Little map flag on a pole: a green flag (start) or a black-and-white checkered one (finish).
  * Drawn by hand because a symbol layer needs a raster icon.
  */
 private fun planFlagBitmap(finish: Boolean): android.graphics.Bitmap {
@@ -1635,21 +1636,23 @@ private fun planFlagBitmap(finish: Boolean): android.graphics.Bitmap {
     // Pole.
     paint.color = android.graphics.Color.parseColor("#1C1C1E")
     canvas.drawRect(size * 0.18f, size * 0.12f, size * 0.26f, size * 0.92f, paint)
+    val left = size * 0.26f
+    val right = size * 0.9f
+    val top = size * 0.14f
+    val bottom = size * 0.52f
     if (finish) {
-        // Checkered finish flag.
-        val left = size * 0.26f
-        val right = size * 0.9f
-        val top = size * 0.14f
-        val bottom = size * 0.52f
-        val cellW = (right - left) / 3f
-        val cellH = (bottom - top) / 2f
-        for (row in 0 until 2) {
-            for (col in 0 until 3) {
+        // Black-and-white checkered finish flag, as in racing: 4x3 cells, never red.
+        val cols = 4
+        val rows = 3
+        val cellW = (right - left) / cols
+        val cellH = (bottom - top) / rows
+        for (row in 0 until rows) {
+            for (col in 0 until cols) {
                 paint.color =
                     if ((row + col) % 2 == 0) {
                         android.graphics.Color.parseColor("#FFFFFF")
                     } else {
-                        android.graphics.Color.parseColor("#D32F2F")
+                        android.graphics.Color.parseColor("#1C1C1E")
                     }
                 canvas.drawRect(
                     left + col * cellW,
@@ -1660,23 +1663,22 @@ private fun planFlagBitmap(finish: Boolean): android.graphics.Bitmap {
                 )
             }
         }
-        paint.style = android.graphics.Paint.Style.STROKE
-        paint.strokeWidth = 2f
-        paint.color = android.graphics.Color.parseColor("#1C1C1E")
-        canvas.drawRect(left, top, right, bottom, paint)
     } else {
-        // Green triangle.
-        val path = android.graphics.Path()
-        path.moveTo(size * 0.26f, size * 0.14f)
-        path.lineTo(size * 0.86f, size * 0.33f)
-        path.lineTo(size * 0.26f, size * 0.52f)
-        path.close()
+        // Green start flag: same shape as the finish one, colour is the difference.
         paint.color = android.graphics.Color.parseColor("#00C853")
-        canvas.drawPath(path, paint)
-        paint.style = android.graphics.Paint.Style.STROKE
-        paint.strokeWidth = 2f
-        paint.color = android.graphics.Color.parseColor("#1C1C1E")
-        canvas.drawPath(path, paint)
+        canvas.drawRect(left, top, right, bottom, paint)
+        // A white chevron so the flag reads as "go" even on a green forest background.
+        val chevron = android.graphics.Path()
+        chevron.moveTo(left + (right - left) * 0.3f, (top + bottom) * 0.5f)
+        chevron.lineTo(left + (right - left) * 0.55f, top + (bottom - top) * 0.25f)
+        chevron.lineTo(left + (right - left) * 0.55f, top + (bottom - top) * 0.75f)
+        chevron.close()
+        paint.color = android.graphics.Color.WHITE
+        canvas.drawPath(chevron, paint)
     }
+    paint.style = android.graphics.Paint.Style.STROKE
+    paint.strokeWidth = 2f
+    paint.color = android.graphics.Color.parseColor("#1C1C1E")
+    canvas.drawRect(left, top, right, bottom, paint)
     return bitmap
 }
