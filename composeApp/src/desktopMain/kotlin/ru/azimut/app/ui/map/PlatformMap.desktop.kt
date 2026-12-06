@@ -158,6 +158,9 @@ actual fun PlatformMap(
     backgroundTrackColors: List<String>,
     demOpacity: Float,
     zoneOpacity: Float,
+    planFrom: GeoPoint?,
+    planTo: GeoPoint?,
+    planVia: List<GeoPoint>,
     protectedAreas: List<ru.azimut.app.core.protected.ProtectedPolygon>,
     trackGrades: List<Float>?,
     sunsetAzimuthDeg: Double?,
@@ -1094,6 +1097,61 @@ actual fun PlatformMap(
                         pathEffect = if (b.segStart) PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 8.dp.toPx())) else null,
                     )
                 }
+            }
+
+            // Planned route markers: green triangular start flag, checkered finish flag.
+            fun drawPlanFlag(
+                point: GeoPoint,
+                finish: Boolean,
+            ) {
+                val base = project(point.lat, point.lon)
+                val poleH = 22.dp.toPx()
+                val flagW = 16.dp.toPx()
+                val flagH = 12.dp.toPx()
+                val top = Offset(base.x, base.y - poleH)
+                drawLine(
+                    Color(0xFF1C1C1E),
+                    start = base,
+                    end = top,
+                    strokeWidth = 2.dp.toPx(),
+                )
+                if (finish) {
+                    val cellW = flagW / 2f
+                    val cellH = flagH / 2f
+                    for (row in 0 until 2) {
+                        for (col in 0 until 2) {
+                            drawRect(
+                                color = if ((row + col) % 2 == 0) Color.White else Color(0xFFD32F2F),
+                                topLeft = Offset(top.x + col * cellW, top.y + row * cellH),
+                                size =
+                                    androidx.compose.ui.geometry
+                                        .Size(cellW, cellH),
+                            )
+                        }
+                    }
+                } else {
+                    val path =
+                        androidx.compose.ui.graphics
+                            .Path()
+                    path.moveTo(top.x, top.y)
+                    path.lineTo(top.x + flagW, top.y + flagH * 0.5f)
+                    path.lineTo(top.x, top.y + flagH)
+                    path.close()
+                    drawPath(path, Color(0xFF00C853))
+                }
+            }
+            planFrom?.let { drawPlanFlag(it, finish = false) }
+            planTo?.let { drawPlanFlag(it, finish = true) }
+            planVia.forEach { via ->
+                drawCircle(Color(0xFFFFEA00), radius = 5.dp.toPx(), center = project(via.lat, via.lon))
+                drawCircle(
+                    Color(0xFF1C1C1E),
+                    radius = 5.dp.toPx(),
+                    center = project(via.lat, via.lon),
+                    style =
+                        androidx.compose.ui.graphics.drawscope
+                            .Stroke(width = 2.dp.toPx()),
+                )
             }
 
             // Sunset azimuth: dashed yellow ray from the current fix.

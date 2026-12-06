@@ -66,6 +66,10 @@ expect fun PlatformMap(
     demOpacity: Float = 0.55f,
     /** Protected-areas (OOPT) opacity, 0..1. */
     zoneOpacity: Float = 0.4f,
+    /** Planned route markers: start flag, finish flag and via dots. */
+    planFrom: GeoPoint? = null,
+    planTo: GeoPoint? = null,
+    planVia: List<GeoPoint> = emptyList(),
     /** Protected area (OOPT) polygons drawn as translucent fill + outline. */
     protectedAreas: List<ru.azimut.app.core.protected.ProtectedPolygon> = emptyList(),
     /** Per-segment track grade in percent (same count as trackPoints-1); null = plain color. */

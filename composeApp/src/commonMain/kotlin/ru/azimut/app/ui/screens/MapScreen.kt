@@ -244,6 +244,8 @@ fun MapScreen(
     var routeFrom by remember { mutableStateOf<GeoPoint?>(null) }
     var routeTo by remember { mutableStateOf<GeoPoint?>(null) }
     var routeVia by remember { mutableStateOf(emptyList<GeoPoint>()) }
+    var pendingPlanPoint by remember { mutableStateOf<GeoPoint?>(null) }
+    var planSheetOpen by remember { mutableStateOf(false) }
     var planNameFor by remember { mutableStateOf<RouteResult?>(null) }
     var corridorRequest by remember { mutableStateOf<Pair<String, List<GeoPoint>>?>(null) }
     var routeProfile by remember { mutableStateOf(settings.transportProfile) }
@@ -706,6 +708,14 @@ fun MapScreen(
     val explorerSteeperMessage = tr("Прямой путь перекрыт: уклон до ", "The straight line is blocked by a slope up to ")
     val explorerBlockedMessage = tr("Прямой путь не проверен: нет DEM для этого района.", "The straight line is unchecked: no DEM for this area.")
 
+    val routeNoSegmentsMessage =
+        tr(
+            "Нет данных BRouter для этого района — маршрут не построен. Загрузите сегменты в Настройках.",
+            "No BRouter data for this area — the route was not built. Download segments in Settings.",
+        )
+    val routeNotFoundMessage = tr("Маршрут не найден: дорог между точками нет.", "No route: there is no road between the points.")
+    val routeFailedMessage = tr("Не удалось построить маршрут.", "Could not build the route.")
+
     fun buildRoute(
         from: GeoPoint,
         to: GeoPoint,
@@ -714,7 +724,6 @@ fun MapScreen(
         routeBusy = true
         routeResult = null
         routeCollapsed = false
-        routeDialogOpen = true
         routeScope.launch {
             val result =
                 RouteEngine.route(
@@ -730,8 +739,16 @@ fun MapScreen(
             routeResult = result
             routeBusy = false
             if (result.ok) {
+                planSheetOpen = false
                 routeDialogOpen = false
                 pickTarget = null
+            } else if (!settings.susaninEnabled) {
+                message =
+                    when (result.error) {
+                        ru.azimut.app.core.routing.RouteError.NO_SEGMENTS -> routeNoSegmentsMessage
+                        ru.azimut.app.core.routing.RouteError.NO_ROUTE -> routeNotFoundMessage
+                        else -> routeFailedMessage
+                    }
             } else if (settings.susaninEnabled) {
                 // Explorer mode: BRouter found no way at all, so offer the straight corridor when
                 // the DEM shows nothing impassable between the two points.
@@ -901,6 +918,7 @@ fun MapScreen(
 
     val noFixMessage = tr("Нет GPS-фикса. Дождитесь определения координат.", "No GPS fix yet.")
     val nextPointHint = tr("Выберите следующую точку", "Pick the next point")
+    val viaWaitingHint = tr("Точка добавлена. Укажите финиш — «Сюда».", "Point added. Pick the finish — «To here».")
     val baseSavedMessage = tr("Точка «база» сохранена.", "Base point saved.")
     val waypointName = tr("Точка", "Waypoint")
     val waypointSavedMessage = tr("Точка сохранена.", "Waypoint saved.")
@@ -1339,6 +1357,9 @@ fun MapScreen(
             backgroundTracks = backgroundDraws.map { it.second },
             demOpacity = settings.demOpacity,
             zoneOpacity = settings.zoneOpacity,
+            planFrom = routeFrom,
+            planTo = routeTo,
+            planVia = routeVia,
             backgroundTrackColors =
                 backgroundDraws.mapIndexed { index, draw ->
                     settings.trackColors[draw.first]
@@ -1395,10 +1416,13 @@ fun MapScreen(
                     external(point)
                 } else if (target == null) {
                     selectedWaypoint = null
-                    // A plain tap opens the place card instead of instantly creating a
-                    // point: with thousands of imported points a tap next to a marker
-                    // used to add a stray waypoint. Creation lives in the card.
-                    if (!PlatformInfo.isDesktop) {
+                    if (routeFrom != null) {
+                        // A route is being planned: ask whether the tap is the finish or a via.
+                        pendingPlanPoint = point
+                    } else if (!PlatformInfo.isDesktop) {
+                        // A plain tap opens the place card instead of instantly creating a
+                        // point: with thousands of imported points a tap next to a marker
+                        // used to add a stray waypoint. Creation lives in the card.
                         secondaryMenu = SecondaryMenu(point, androidx.compose.ui.geometry.Offset.Zero)
                     }
                 } else {
@@ -1827,6 +1851,7 @@ fun MapScreen(
                 onRouteCollapsedChange = { routeCollapsed = it },
                 fuelText = fuelText,
                 onClearRoute = { clearRoute() },
+                onRouteSettings = { planSheetOpen = true },
                 onSaveRoute = { planNameFor = it },
                 onFollowRoute = { result ->
                     onShowTrack(
@@ -2108,6 +2133,55 @@ fun MapScreen(
                     { roadSearchTick++ }
                 },
             onDismiss = { showExit = false },
+        )
+    }
+
+    pendingPlanPoint?.let { point ->
+        PlanPointDialog(
+            finishSet = routeTo != null,
+            onHere = {
+                routeTo = point
+                pendingPlanPoint = null
+                planSheetOpen = true
+            },
+            onVia = {
+                routeVia = routeVia + point
+                pendingPlanPoint = null
+                val start = routeFrom ?: currentGeo
+                val finish = routeTo
+                if (start != null && finish != null) {
+                    buildRoute(start, finish)
+                } else {
+                    transientHint = viaWaitingHint
+                }
+            },
+            onDismiss = { pendingPlanPoint = null },
+        )
+    }
+
+    if (planSheetOpen) {
+        RouteSetupSheet(
+            profileId = routeProfile,
+            onProfile = { routeProfile = it },
+            avoidTrails = routeAvoidTrails,
+            onAvoidTrails = { routeAvoidTrails = it },
+            susanin = settings.susaninEnabled,
+            onSusanin = { onSettingsChange(settings.copy(susaninEnabled = it)) },
+            vias = routeVia,
+            onRemoveVia = { index -> routeVia = routeVia.filterIndexed { i, _ -> i != index } },
+            from = routeFrom ?: currentGeo,
+            to = routeTo,
+            busy = routeBusy,
+            onBuild = {
+                val start = routeFrom ?: currentGeo
+                val finish = routeTo
+                if (start != null && finish != null) buildRoute(start, finish)
+            },
+            onClear = {
+                clearRoute()
+                planSheetOpen = false
+            },
+            onDismiss = { planSheetOpen = false },
         )
     }
 

@@ -103,6 +103,9 @@ actual fun PlatformMap(
     backgroundTrackColors: List<String>,
     demOpacity: Float,
     zoneOpacity: Float,
+    planFrom: GeoPoint?,
+    planTo: GeoPoint?,
+    planVia: List<GeoPoint>,
     protectedAreas: List<ru.azimut.app.core.protected.ProtectedPolygon>,
     trackGrades: List<Float>?,
     sunsetAzimuthDeg: Double?,
@@ -429,6 +432,31 @@ actual fun PlatformMap(
                 layer.setProperties(PropertyFactory.rasterOpacity(alpha))
             }
         }
+    }
+
+    // Planned route markers: refreshed whenever the plan changes.
+    LaunchedEffect(planFrom, planTo, planVia, styleVersion) {
+        val style = map?.style ?: return@LaunchedEffect
+
+        fun setPoint(
+            sourceId: String,
+            point: GeoPoint?,
+        ) {
+            val features =
+                if (point == null) {
+                    emptyArray()
+                } else {
+                    arrayOf(
+                        Feature.fromGeometry(Point.fromLngLat(point.lon, point.lat)),
+                    )
+                }
+            style.getSourceAs<GeoJsonSource>(sourceId)?.setGeoJson(FeatureCollection.fromFeatures(features))
+        }
+        setPoint("plan-start-src", planFrom)
+        setPoint("plan-finish-src", planTo)
+        val viaFeatures =
+            planVia.map { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) }.toTypedArray()
+        style.getSourceAs<GeoJsonSource>("plan-via-src")?.setGeoJson(FeatureCollection.fromFeatures(viaFeatures))
     }
 
     // Protected-area transparency from the district-data dialog.
@@ -824,6 +852,44 @@ private fun ensureSources(
                     ).withFilter(Expression.eq(Expression.get("c"), index)),
             )
         }
+    }
+    // Planned route: start/finish flags and via dots, above the route line itself.
+    if (style.getSource("plan-start-src") == null) {
+        style.addImage("plan-start-flag", planFlagBitmap(finish = false))
+        style.addImage("plan-finish-flag", planFlagBitmap(finish = true))
+        style.addSource(GeoJsonSource("plan-start-src", FeatureCollection.fromFeatures(emptyArray())))
+        style.addSource(GeoJsonSource("plan-finish-src", FeatureCollection.fromFeatures(emptyArray())))
+        style.addSource(GeoJsonSource("plan-via-src", FeatureCollection.fromFeatures(emptyArray())))
+        style.addLayer(
+            org.maplibre.android.style.layers
+                .CircleLayer("plan-via-layer", "plan-via-src")
+                .withProperties(
+                    PropertyFactory.circleRadius(5f),
+                    PropertyFactory.circleColor("#FFEA00"),
+                    PropertyFactory.circleStrokeWidth(2f),
+                    PropertyFactory.circleStrokeColor("#1C1C1E"),
+                ),
+        )
+        style.addLayer(
+            org.maplibre.android.style.layers
+                .SymbolLayer("plan-start-layer", "plan-start-src")
+                .withProperties(
+                    PropertyFactory.iconImage("plan-start-flag"),
+                    PropertyFactory.iconAllowOverlap(true),
+                    PropertyFactory.iconIgnorePlacement(true),
+                    PropertyFactory.iconAnchor("bottom"),
+                ),
+        )
+        style.addLayer(
+            org.maplibre.android.style.layers
+                .SymbolLayer("plan-finish-layer", "plan-finish-src")
+                .withProperties(
+                    PropertyFactory.iconImage("plan-finish-flag"),
+                    PropertyFactory.iconAllowOverlap(true),
+                    PropertyFactory.iconIgnorePlacement(true),
+                    PropertyFactory.iconAnchor("bottom"),
+                ),
+        )
     }
     if (style.getSource("protected-src") == null) {
         style.addSource(GeoJsonSource("protected-src", FeatureCollection.fromFeatures(emptyArray())))
@@ -1553,3 +1619,64 @@ private fun jsonEscape(value: String): String =
             }
         }
     }
+
+/**
+ * Little map flag: a pole with a green triangle (start) or a checkered square (finish).
+ * Drawn by hand because a symbol layer needs a raster icon.
+ */
+private fun planFlagBitmap(finish: Boolean): android.graphics.Bitmap {
+    val size = 64
+    val bitmap = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    val paint =
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.FILL
+        }
+    // Pole.
+    paint.color = android.graphics.Color.parseColor("#1C1C1E")
+    canvas.drawRect(size * 0.18f, size * 0.12f, size * 0.26f, size * 0.92f, paint)
+    if (finish) {
+        // Checkered finish flag.
+        val left = size * 0.26f
+        val right = size * 0.9f
+        val top = size * 0.14f
+        val bottom = size * 0.52f
+        val cellW = (right - left) / 3f
+        val cellH = (bottom - top) / 2f
+        for (row in 0 until 2) {
+            for (col in 0 until 3) {
+                paint.color =
+                    if ((row + col) % 2 == 0) {
+                        android.graphics.Color.parseColor("#FFFFFF")
+                    } else {
+                        android.graphics.Color.parseColor("#D32F2F")
+                    }
+                canvas.drawRect(
+                    left + col * cellW,
+                    top + row * cellH,
+                    left + (col + 1) * cellW,
+                    top + (row + 1) * cellH,
+                    paint,
+                )
+            }
+        }
+        paint.style = android.graphics.Paint.Style.STROKE
+        paint.strokeWidth = 2f
+        paint.color = android.graphics.Color.parseColor("#1C1C1E")
+        canvas.drawRect(left, top, right, bottom, paint)
+    } else {
+        // Green triangle.
+        val path = android.graphics.Path()
+        path.moveTo(size * 0.26f, size * 0.14f)
+        path.lineTo(size * 0.86f, size * 0.33f)
+        path.lineTo(size * 0.26f, size * 0.52f)
+        path.close()
+        paint.color = android.graphics.Color.parseColor("#00C853")
+        canvas.drawPath(path, paint)
+        paint.style = android.graphics.Paint.Style.STROKE
+        paint.strokeWidth = 2f
+        paint.color = android.graphics.Color.parseColor("#1C1C1E")
+        canvas.drawPath(path, paint)
+    }
+    return bitmap
+}

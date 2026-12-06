@@ -69,6 +69,8 @@ internal fun BoxScope.MapBottomInfoColumn(
     fuelText: String?,
     onClearRoute: () -> Unit,
     onSaveRoute: (RouteResult) -> Unit,
+    /** Opens the route settings (transport, via points, rebuild). */
+    onRouteSettings: (() -> Unit)? = null,
     onFollowRoute: (RouteResult) -> Unit,
     onDownloadRouteMaps: (RouteResult) -> Unit,
     shownTrack: Track?,
@@ -217,6 +219,18 @@ internal fun BoxScope.MapBottomInfoColumn(
                             ) {
                                 Text(
                                     tr("Очистить", "Clear"),
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+                        }
+                        if (onRouteSettings != null) {
+                            TextButton(
+                                onClick = { onRouteSettings() },
+                                contentPadding = PaddingValues(horizontal = 8.dp),
+                            ) {
+                                Text(
+                                    tr("Настройки", "Settings"),
                                     color = Color.White,
                                     style = MaterialTheme.typography.labelLarge,
                                 )
