@@ -1580,3 +1580,11 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
 - `MapScreen.kt` — 1790 строк (в начале разбора 2391).
 - Проверки: `desktopTest` 231, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
   `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
+
+### Разбор MapScreen: предупреждения в походе (2026-12-06, 23:05)
+
+- Предупреждения «Сусанина» по DEM и вход в зону ООПТ вынесены в `MapTripWarningsEffects.kt`;
+  сигнал «точка рядом» остался отдельным эффектом в `MapScreen` (там же счётчик сработавших).
+- `MapScreen.kt` — 1768 строк (в начале разбора 2391).
+- Проверки: `desktopTest` 231, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
+  `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.

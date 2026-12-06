@@ -496,65 +496,42 @@ fun MapScreen(
             message = noDemForGradesMessage
         }
     }
-    LaunchedEffect(current, settings.susaninEnabled, settings.protectedWarnings) {
-        val fixNow = current
-        if (fixNow == null) return@LaunchedEffect
-        val course = fixNow.bearing?.toDouble()?.takeIf { (fixNow.speed ?: 0f) >= MIN_COURSE_SPEED_MPS }
-        if (settings.susaninEnabled && recorder.recording) {
-            val warning =
-                susaninWatch.check(
-                    fixNow.lat,
-                    fixNow.lon,
-                    kotlinx.datetime.TimeZone.currentSystemDefault(),
-                    movingCourseDeg = course,
-                )
-            if (warning != null) message = if (langEn) warning.messageEn else warning.messageRu
+    MapTripWarningsEffects(
+        current = current,
+        recording = recorder.recording,
+        susaninEnabled = settings.susaninEnabled,
+        protectedWarnings = settings.protectedWarnings,
+        susaninWatch = susaninWatch,
+        protectedWatch = protectedWatch,
+        protectedZonesLoaded = protectedPolygons.isNotEmpty(),
+        langEn = langEn,
+        onMessage = { message = it },
+    )
+
+    LaunchedEffect(current, settings.proximityAlerts) {
+        val fixNow = current ?: return@LaunchedEffect
+        if (!settings.proximityAlerts) return@LaunchedEffect
+        val pos = GeoPoint(fixNow.lat, fixNow.lon)
+        val target = navTarget.value
+        if (target != null && distanceMeters(pos, GeoPoint(target.lat, target.lon)) < 15.0) {
+            navTarget.value = null
         }
-        if (settings.protectedWarnings && recorder.recording && protectedPolygons.isNotEmpty()) {
-            val zone = protectedWatch.onPosition(fixNow.lat, fixNow.lon)
-            if (zone != null) {
-                val name = zone.polygon.name.ifBlank { zoneNameFallback }
-                val access = zone.polygon.access
-                message =
-                    if (access.isNotBlank()) {
-                        if (langEn) {
-                            "You entered zone $name (access=$access)"
-                        } else {
-                            "Вы въехали в зону $name (access=$access)"
-                        }
-                    } else {
-                        if (langEn) {
-                            "You entered zone $name"
-                        } else {
-                            "Вы въехали в зону $name"
-                        }
-                    }
+        var nearest: Waypoint? = null
+        var nearestDist = Double.MAX_VALUE
+        for (waypoint in points) {
+            val d = distanceMeters(pos, GeoPoint(waypoint.lat, waypoint.lon))
+            if (d < nearestDist) {
+                nearestDist = d
+                nearest = waypoint
             }
         }
-        // A2: waypoint proximity alarm (once per waypoint until we move away again).
-        if (settings.proximityAlerts) {
-            val pos = GeoPoint(fixNow.lat, fixNow.lon)
-            val target = navTarget.value
-            if (target != null && distanceMeters(pos, GeoPoint(target.lat, target.lon)) < 15.0) {
-                navTarget.value = null
+        if (nearest != null && nearestDist < 200.0) {
+            if (proximityAlerted.add(nearest.id)) {
+                message = nearPointPrefix + nearest.name + " · " + formatDistance(nearestDist)
+                PlatformAlert.offRoute()
             }
-            var nearest: Waypoint? = null
-            var nearestDist = Double.MAX_VALUE
-            for (waypoint in points) {
-                val d = distanceMeters(pos, GeoPoint(waypoint.lat, waypoint.lon))
-                if (d < nearestDist) {
-                    nearestDist = d
-                    nearest = waypoint
-                }
-            }
-            if (nearest != null && nearestDist < 200.0) {
-                if (proximityAlerted.add(nearest.id)) {
-                    message = nearPointPrefix + nearest.name + " · " + formatDistance(nearestDist)
-                    PlatformAlert.offRoute()
-                }
-            } else if (nearest != null && nearestDist > 400.0) {
-                proximityAlerted.clear()
-            }
+        } else if (nearest != null && nearestDist > 400.0) {
+            proximityAlerted.clear()
         }
     }
 
