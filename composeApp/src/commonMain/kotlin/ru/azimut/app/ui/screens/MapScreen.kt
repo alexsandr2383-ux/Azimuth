@@ -1623,11 +1623,27 @@ fun MapScreen(
                 Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 10.dp, end = 10.dp)
+                    .then(groupOffsetModifier("top", settings.controlOffsets))
                     .gestureBarrier(),
                 verticalArrangement = Arrangement.spacedBy(controlSpacing),
                 horizontalAlignment = Alignment.End,
             ) {
+                if (layoutEdit) {
+                    // The buttons themselves swallow drags on some devices, so the cluster is moved
+                    // by this small grip (the whole group follows it).
+                    Surface(
+                        modifier =
+                            Modifier
+                                .size(28.dp)
+                                .then(groupDragOnly("top", layoutEdit, settings.controlOffsets, ::onControlMoved)),
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                    ) {
+                        Text("⠿", modifier = Modifier.padding(4.dp), style = MaterialTheme.typography.labelLarge)
+                    }
+                }
                 Row(
+                    Modifier,
                     horizontalArrangement = Arrangement.spacedBy(controlSpacing),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1638,9 +1654,8 @@ fun MapScreen(
                             tr("Точки POI: вкл/выкл (долгий тап — типы)", "POI points: on/off (long press for types)"),
                             settings.showPois,
                             size = controlSize,
+                            modifier = controlDragModifier("poi", layoutEdit, settings.controlOffsets, ::onControlMoved),
                             dragMode = layoutEdit,
-                            modifier =
-                                controlDragModifier("poi", layoutEdit, settings.controlOffsets, ::onControlMoved),
                             onLongPress = { showPoiTypes = true },
                         ) {
                             onSettingsChange(settings.copy(showPois = !settings.showPois))
@@ -1653,9 +1668,8 @@ fun MapScreen(
                             tr("Треки на карте", "Tracks on the map"),
                             true,
                             size = controlSize,
+                            modifier = controlDragModifier("tracks", layoutEdit, settings.controlOffsets, ::onControlMoved),
                             dragMode = layoutEdit,
-                            modifier =
-                                controlDragModifier("tracks", layoutEdit, settings.controlOffsets, ::onControlMoved),
                         ) {
                             showTrackPicker = true
                         }
@@ -1667,14 +1681,8 @@ fun MapScreen(
                                 tr("РЎР»РѕРё", "Layers"),
                                 settings.mapLayer == "satellite" || settings.overlayEnabled,
                                 size = controlSize,
+                                modifier = controlDragModifier("layers", layoutEdit, settings.controlOffsets, ::onControlMoved),
                                 dragMode = layoutEdit,
-                                modifier =
-                                    controlDragModifier(
-                                        "layers",
-                                        layoutEdit,
-                                        settings.controlOffsets,
-                                        ::onControlMoved,
-                                    ),
                             ) {
                                 showLayers = true
                             }
@@ -1710,9 +1718,8 @@ fun MapScreen(
                         Icons.Filled.Search,
                         tr("Поиск", "Search"),
                         size = controlSize,
+                        modifier = controlDragModifier("search", layoutEdit, settings.controlOffsets, ::onControlMoved),
                         dragMode = layoutEdit,
-                        modifier =
-                            controlDragModifier("search", layoutEdit, settings.controlOffsets, ::onControlMoved),
                     ) { showSearch = true }
                 }
                 if (showSearch) {

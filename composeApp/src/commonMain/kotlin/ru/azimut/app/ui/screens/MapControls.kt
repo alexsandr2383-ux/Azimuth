@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FiberManualRecord
@@ -110,14 +108,15 @@ internal fun BoxScope.MapControlStack(
                     .align(Alignment.CenterEnd)
                     .heightIn(max = railMaxHeight)
                     .padding(top = 10.dp, end = 10.dp, bottom = 10.dp)
-                    .then(if (editLayout) Modifier else Modifier.verticalScroll(rememberScrollState()))
+                    // No scrolling here: it clips a button that the user moved outside the rail.
                     .gestureBarrier(),
             verticalArrangement = Arrangement.spacedBy(controlSpacing),
             horizontalAlignment = Alignment.End,
         ) {
             HoverTooltip(if (recording) stopRecordingTooltip else startRecordingTooltip) {
                 FilledIconButton(
-                    onClick = { onRecPressed() },
+                    // In layout-edit mode the button must not swallow the drag.
+                    onClick = { if (!editLayout) onRecPressed() },
                     modifier =
                         controlDragModifier("rec", editLayout, controlOffsets, onControlOffset)
                             .size(recordSize)
@@ -155,8 +154,8 @@ internal fun BoxScope.MapControlStack(
                     },
                     paused,
                     size = controlSize,
-                    dragMode = editLayout,
                     modifier = controlDragModifier("pause", editLayout, controlOffsets, onControlOffset),
+                    dragMode = editLayout,
                 ) { TrackRecorder.setPaused(!paused) }
             }
 
@@ -165,8 +164,8 @@ internal fun BoxScope.MapControlStack(
                 routeLabel,
                 routeActive,
                 size = controlSize,
-                dragMode = editLayout,
                 modifier = controlDragModifier("route", editLayout, controlOffsets, onControlOffset),
+                dragMode = editLayout,
             ) { onOpenRoute() }
 
             MapControl(
@@ -175,8 +174,8 @@ internal fun BoxScope.MapControlStack(
                 orientation == "course",
                 iconRotation = -mapBearing,
                 size = controlSize,
-                dragMode = editLayout,
                 modifier = controlDragModifier("orientation", editLayout, controlOffsets, onControlOffset),
+                dragMode = editLayout,
             ) {
                 // A manual rotation is corrected first; the next tap switches the mode.
                 val actual = cameraBearing
@@ -210,16 +209,16 @@ internal fun BoxScope.MapControlStack(
                 Icons.Filled.MyLocation,
                 tr("К текущему местоположению", "Back to location"),
                 size = controlSize,
-                dragMode = editLayout,
                 modifier = controlDragModifier("recenter", editLayout, controlOffsets, onControlOffset),
+                dragMode = editLayout,
             ) { onRecenter() }
         }
         MapControl(
             Icons.Filled.Menu,
             tr("Меню", "Menu"),
             size = controlSize,
-            dragMode = editLayout,
             modifier = controlDragModifier("menu", editLayout, controlOffsets, onControlOffset),
+            dragMode = editLayout,
             onLongPress = onToggleLayoutEdit,
         ) { onShowMenuChange(true) }
         if (showMenu) {

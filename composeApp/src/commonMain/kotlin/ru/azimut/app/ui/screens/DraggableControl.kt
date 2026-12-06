@@ -12,7 +12,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 
-/** "x,y" stored in settings, pixels relative to the control's normal place. */
+/** "x,y" stored in settings, pixels relative to the group's normal place. */
 internal fun parseControlOffset(stored: String?): Pair<Float, Float> {
     if (stored == null) return 0f to 0f
     val parts = stored.split(',')
@@ -26,12 +26,14 @@ internal fun formatControlOffset(
 ): String = "${x.roundToInt()},${y.roundToInt()}"
 
 /**
- * Modifier for a map button: applies the saved free position and, while layout-edit mode is on,
- * lets the user drag the button. The stored offset is relative to the normal place, so the default
- * layout keeps working and the value only says how far the button was moved.
+ * Free placement for a whole button group (top cluster, recording rail, bottom pair).
+ *
+ * Groups are direct children of the map box, so their offset is never clipped by a scrolling
+ * container; the whole widget group can be dropped anywhere over the map and stays exactly there
+ * (the position is persisted in settings).
  */
 @Composable
-internal fun controlDragModifier(
+internal fun groupDragModifier(
     id: String,
     editLayout: Boolean,
     offsets: Map<String, String>,
@@ -43,8 +45,8 @@ internal fun controlDragModifier(
     val commit: () -> Unit = {
         onOffsetChange(
             id,
-            (stored.first + dragX).coerceIn(-700f, 700f),
-            (stored.second + dragY).coerceIn(-900f, 900f),
+            (stored.first + dragX).coerceIn(-1_200f, 1_200f),
+            (stored.second + dragY).coerceIn(-1_600f, 1_600f),
         )
         dragX = 0f
         dragY = 0f
@@ -55,7 +57,6 @@ internal fun controlDragModifier(
             if (editLayout) {
                 Modifier.pointerInput(id, offsets[id]) {
                     detectDragGestures(
-                        // The button's own clickable may cancel the gesture: keep the position then too.
                         onDragEnd = { commit() },
                         onDragCancel = { commit() },
                     ) { change, delta ->
@@ -69,3 +70,62 @@ internal fun controlDragModifier(
             },
         )
 }
+
+/** Offset only: the group is positioned here, the drag itself lives on a grip nearby. */
+@Composable
+internal fun groupOffsetModifier(
+    id: String,
+    offsets: Map<String, String>,
+): Modifier {
+    val stored = remember(offsets[id]) { parseControlOffset(offsets[id]) }
+    return Modifier.offset { IntOffset(stored.first.roundToInt(), stored.second.roundToInt()) }
+}
+
+/** Drag only: moves another element's [groupOffsetModifier] through settings. */
+@Composable
+internal fun groupDragOnly(
+    id: String,
+    editLayout: Boolean,
+    offsets: Map<String, String>,
+    onOffsetChange: (String, Float, Float) -> Unit,
+): Modifier {
+    val stored = remember(offsets[id]) { parseControlOffset(offsets[id]) }
+    var dragX by remember(editLayout) { mutableStateOf(0f) }
+    var dragY by remember(editLayout) { mutableStateOf(0f) }
+    val commit: () -> Unit = {
+        onOffsetChange(
+            id,
+            (stored.first + dragX).coerceIn(-1_200f, 1_200f),
+            (stored.second + dragY).coerceIn(-1_600f, 1_600f),
+        )
+        dragX = 0f
+        dragY = 0f
+    }
+    return Modifier
+        .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
+        .then(
+            if (editLayout) {
+                Modifier.pointerInput(id, offsets[id]) {
+                    detectDragGestures(
+                        onDragEnd = { commit() },
+                        onDragCancel = { commit() },
+                    ) { change, delta ->
+                        change.consume()
+                        dragX += delta.x
+                        dragY += delta.y
+                    }
+                }
+            } else {
+                Modifier
+            },
+        )
+}
+
+/** Per-button free placement (same idea as [groupDragModifier], one control at a time). */
+@Composable
+internal fun controlDragModifier(
+    id: String,
+    editLayout: Boolean,
+    offsets: Map<String, String>,
+    onOffsetChange: (String, Float, Float) -> Unit,
+): Modifier = groupDragModifier(id, editLayout, offsets, onOffsetChange)
