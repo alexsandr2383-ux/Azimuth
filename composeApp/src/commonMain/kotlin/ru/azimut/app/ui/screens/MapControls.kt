@@ -194,7 +194,9 @@ internal fun BoxScope.MapControlStack(
             Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
-                .padding(end = 10.dp, bottom = 10.dp)
+                // Windows: keep clear of the taskbar when the window is maximised; Android needs
+                // only a small margin because navigationBarsPadding already covers the gesture bar.
+                .padding(end = 10.dp, bottom = if (PlatformInfo.isDesktop) 40.dp else 10.dp)
                 .gestureBarrier(),
         verticalArrangement = Arrangement.spacedBy(controlSpacing),
         horizontalAlignment = Alignment.End,
