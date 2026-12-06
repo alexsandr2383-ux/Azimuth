@@ -1463,3 +1463,15 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
   переехали в `MapOverlayChips.kt`; `MapScreen.kt` — 2226 строк (было 2391 в начале разбора).
 - Проверки: `desktopTest`, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
   `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
+
+### Релиз 0.9.3 (2026-12-06, 20:40)
+
+- `AppInfo` поднят до 0.9.3 / versionCode 28; собраны release APK (24,3 МБ), AAB (14,3 МБ),
+  `createDistributable` + portable zip (116,9 МБ), `packageExe` и `packageMsi` (по 118 МБ).
+  Подпись прежняя, данные совместимы.
+- Тег `v0.9.3` запушен, релиз на GitHub создан с пятью артефактами:
+  https://github.com/alexsandr2383-ux/Azimuth/releases/tag/v0.9.3
+- Артефакты лежат в `dist/` (в git не попадают). ПК `D:\Azimut\app\Azimuth` обновлён и запущен,
+  на телефон поставлен release APK 0.9.3.
+- Итог сессии: релиз 0.9.3 закрыл пункт плана; остались разбор `MapScreen` (частично сделан) и
+  полевые проверки.
