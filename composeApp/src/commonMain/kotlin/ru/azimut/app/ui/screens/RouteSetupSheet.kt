@@ -77,6 +77,33 @@ internal fun PlanPointDialog(
 }
 
 /**
+ * The other half of a half-built plan: the finish is already chosen but the start is not, so a map
+ * tap needs one question instead of being ignored.
+ */
+@Composable
+internal fun PlanStartDialog(
+    onStart: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("Эта точка —", "This point is")) },
+        text = {
+            Text(
+                tr("старт маршрута? Финиш уже выбран.", "the route start? The finish is already set."),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onStart) { Text(tr("Старт", "Start")) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(tr("Отмена", "Cancel")) }
+        },
+    )
+}
+
+/**
  * The single route entry: start/finish (current position or a map tap), transport, "no trails",
  * Explorer mode, via points and the build button.
  *

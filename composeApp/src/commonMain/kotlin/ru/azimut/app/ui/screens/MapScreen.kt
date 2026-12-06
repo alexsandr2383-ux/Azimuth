@@ -240,6 +240,8 @@ fun MapScreen(
     var routeTo by remember { mutableStateOf<GeoPoint?>(null) }
     var routeVia by remember { mutableStateOf(emptyList<GeoPoint>()) }
     var pendingPlanPoint by remember { mutableStateOf<GeoPoint?>(null) }
+    // Finish already chosen, start not: the next map tap answers "is this the start?".
+    var pendingStartPoint by remember { mutableStateOf<GeoPoint?>(null) }
     var planSheetOpen by remember { mutableStateOf(false) }
     // Bumped on every new build and on clear: a stale response must not overwrite the new state.
     var routeGeneration by remember { mutableStateOf(0) }
@@ -1438,6 +1440,9 @@ fun MapScreen(
                     if (routeFrom != null) {
                         // A route is being planned: ask whether the tap is the finish or a via.
                         pendingPlanPoint = point
+                    } else if (routeTo != null || routeVia.isNotEmpty()) {
+                        // A half-built plan (finish without start): the tap is probably the start.
+                        pendingStartPoint = point
                     } else if (!PlatformInfo.isDesktop) {
                         // A plain tap opens the place card instead of instantly creating a
                         // point: with thousands of imported points a tap next to a marker
@@ -2125,6 +2130,17 @@ fun MapScreen(
                 }
             },
             onDismiss = { pendingPlanPoint = null },
+        )
+    }
+
+    pendingStartPoint?.let { point ->
+        PlanStartDialog(
+            onStart = {
+                routeFrom = point
+                pendingStartPoint = null
+                planSheetOpen = true
+            },
+            onDismiss = { pendingStartPoint = null },
         )
     }
 
