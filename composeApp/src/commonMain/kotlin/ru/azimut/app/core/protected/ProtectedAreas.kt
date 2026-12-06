@@ -60,11 +60,26 @@ object ProtectedAreas {
             prettyPrint = true
         }
 
+    /**
+     * A normal district download is tens of kilobytes; a whole-planet dump (which an earlier
+     * bounding-box bug produced) is tens of megabytes and its parse alone exhausted the phone's
+     * 256 MB heap. Such files are skipped instead of being decoded.
+     */
+    private const val MAX_ZONE_FILE_BYTES = 2_000_000L
+
     fun list(): List<ProtectedAreaFile> =
         PlatformFiles
             .listFiles(DIR)
             .filter { it.endsWith(".json", ignoreCase = true) && it != "state.json" }
             .mapNotNull { name ->
+                val size = PlatformFiles.size("$DIR/$name")
+                if (size > MAX_ZONE_FILE_BYTES) {
+                    ru.azimut.app.core.log.AppLog.warn(
+                        "ZONES",
+                        "skip oversized zone file $name ($size bytes); delete it or re-download the district",
+                    )
+                    return@mapNotNull null
+                }
                 val text = PlatformFiles.readText("$DIR/$name") ?: return@mapNotNull null
                 runCatching { json.decodeFromString<ProtectedAreaFile>(text.removePrefix("\uFEFF")) }.getOrNull()
             }

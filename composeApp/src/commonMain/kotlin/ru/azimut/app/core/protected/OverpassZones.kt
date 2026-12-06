@@ -51,6 +51,24 @@ object OverpassZones {
 
     enum class Outcome { OK, EMPTY, NO_NET, SERVER_BUSY, FAILED }
 
+    /**
+     * Overpass bbox string `south,west,north,east`, clamped to valid coordinates.
+     * The old code clamped the north/east corners with `coerceIn(89.0 - 1e-9, 89.0)`, which
+     * forced every query to cover the whole hemisphere — servers answered with an 11 MB dump
+     * and the phone ran out of memory.
+     */
+    internal fun bboxFor(
+        lat: Double,
+        lon: Double,
+        spanDeg: Double,
+    ): String {
+        val latMin = (lat - spanDeg).coerceIn(-89.0, 89.0)
+        val latMax = (lat + spanDeg).coerceIn(-89.0, 89.0)
+        val lonMin = (lon - spanDeg).coerceIn(-179.0, 179.0)
+        val lonMax = (lon + spanDeg).coerceIn(-179.0, 179.0)
+        return "$latMin,$lonMin,$latMax,$lonMax"
+    }
+
     data class Result(
         val outcome: Outcome,
         val zones: Int,
@@ -66,11 +84,7 @@ object OverpassZones {
         lon: Double,
         spanDeg: Double = 0.5,
     ): Result {
-        val latMin = (lat - spanDeg).coerceIn(-89.0, 89.0)
-        val latMax = (lat + spanDeg).coerceIn(89.0 - 1e-9, 89.0)
-        val lonMin = (lon - spanDeg).coerceIn(-179.0, 179.0)
-        val lonMax = (lon + spanDeg).coerceIn(179.0 - 1e-9, 179.0)
-        val bbox = "$latMin,$lonMin,$latMax,$lonMax"
+        val bbox = bboxFor(lat, lon, spanDeg)
         val query =
             "[out:json][timeout:25][maxsize:4194304];" +
                 "(" +
