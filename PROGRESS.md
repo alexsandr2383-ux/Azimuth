@@ -1545,3 +1545,11 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
   запись), «Отмена» закрывает.
 - Проверки: `desktopTest` 231, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
   `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
+
+### Разбор MapScreen: уклоны треков (2026-12-06, 22:25)
+
+- Расчёт раскраски уклонов для записываемого трека и для трека из журнала вынесен в
+  `MapTrackGradesEffects.kt` (DEM-сэмплинг по-прежнему на Dispatchers.Default, ключи те же).
+- `MapScreen.kt` — 1883 строки (в начале разбора 2391).
+- Проверки: `desktopTest` 231, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
+  `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.

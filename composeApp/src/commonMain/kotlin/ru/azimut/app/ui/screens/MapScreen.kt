@@ -528,33 +528,16 @@ fun MapScreen(
     }
 
     // --- A4 grade colors for the recorded track (DEM first, GPS altitude fallback) ---
-    // O(N) DEM sampling per fix: run on Default, keyed by point count.
     var trackGrades by remember { mutableStateOf<List<Float>?>(null) }
-    LaunchedEffect(recorder.points.size, demStore) {
-        val pts = recorder.points
-        if (pts.size < 2) {
-            trackGrades = null
-            return@LaunchedEffect
-        }
-        trackGrades =
-            withContext(Dispatchers.Default) {
-                runCatching { computeGrades(pts, demStore) }.getOrNull()
-            }
-    }
-
     // Grade colors for the track opened from the journal (same palette as the chart).
     var shownTrackGrades by remember { mutableStateOf<List<Float>?>(null) }
-    LaunchedEffect(shownTrack?.id, demStore) {
-        val t = shownTrack
-        shownTrackGrades =
-            if (t == null || t.points.size < 2) {
-                null
-            } else {
-                withContext(Dispatchers.Default) {
-                    runCatching { computeGrades(t.points, demStore) }.getOrNull()
-                }
-            }
-    }
+    MapTrackGradesEffects(
+        recordedPoints = recorder.points,
+        shownTrack = shownTrack,
+        demStore = demStore,
+        onRecordedGrades = { trackGrades = it },
+        onShownGrades = { shownTrackGrades = it },
+    )
 
     val noDemForGradesMessage =
         tr(
