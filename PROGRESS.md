@@ -1614,6 +1614,6 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
   (логика «Сюда/Через/старт/Без троп» осталась в `MapScreen` колбэками).
 - Убраны три предупреждения компилятора в `MapScreen`: лишние `?.` у непустого `current`
   (курс) и лишний `!!` у `currentGeo`.
-- `MapScreen.kt` — 1650 строк (в начале разбора 2391).
+- `MapScreen.kt` — 1661 строка (в начале разбора 2391).
 - Проверки: `desktopTest` 231, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
   `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
