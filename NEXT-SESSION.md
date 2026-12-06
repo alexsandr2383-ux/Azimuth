@@ -60,11 +60,11 @@
 
 ## Открытые вопросы (по приоритету)
 
-1. `MapScreen.kt` ~1661 строка (было 2391); вынесены `MapTopCluster.kt`, `MapOverlayChips.kt`,
-   `MapSettingsDialogs.kt`, `MapDialogHosts.kt`, `MapRouteDialogs.kt`, `MapDataEffects.kt`,
-   `MapDataOfferFunnel.kt`, `MapRecordingEffects.kt`, `MapTrackGradesEffects.kt`,
-   `MapTerrainEffects.kt`, `MapTripWarningsEffects.kt`, `MapPoiDownload.kt`,
-   `MapEnvironmentEffects.kt`, `MapPlanNaming.kt`, `RoutePlanState.kt`.
+1. `MapScreen.kt` разобран: 1608 строк (было 2391), 17 модулей (`MapTopCluster`, `MapOverlayChips`,
+   `MapSettingsDialogs`, `MapDialogHosts`, `MapRouteDialogs`, `MapScreenSheets`, `MapDataEffects`,
+   `MapDataOfferFunnel`, `MapRecordingEffects`, `MapTrackGradesEffects`, `MapTerrainEffects`,
+   `MapTripWarningsEffects`, `MapPoiDownload`, `MapEnvironmentEffects`, `MapPlanNaming`,
+   `RoutePlanState`, `RouteCardTexts`). Дальше — только через holder состояния, отдельная задача.
 2. Поле: прогнать коридор Сусанина на устройстве (район с данными BRouter, но без пути) —
    янтарная карточка, via-точки, сообщение «слишком близко».
 3. Поле: проверить импорт фото Wikimedia в городе (на телефоне запрос проходит, в лесной точке
