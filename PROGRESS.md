@@ -1422,3 +1422,16 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
   коридора и порога 30 %.
 - Проверки: `desktopTest` (включая 8 `SusaninRouteTest`), `ktlintCheck`, `detekt`,
   `:androidApp:testDebugUnitTest`, `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
+
+### Сеть: зоны ООПТ и фото района (2026-12-06, 19:50)
+
+- Живая проверка Overpass с ПК: `POST https://maps.mail.ru/osm/tools/overpass/api/interpreter` с
+  запросом зон для бокса 44–45 N, 38–39 E вернул `200` и 56 КБ JSON (Overpass 0.7.62). Значит
+  «занят» — это временная перегрузка зеркал, а не ошибка запроса.
+- Код уже перебирает 7 зеркал в 3 круга с паузой 2,5 с и считает «занятыми» 429/502/503/504,
+  поэтому сообщение «Сервис Overpass занят, повторите позже» оставлено честным; логику не менял.
+- Фото Wikimedia: `findNearby` раньше делал один запрос, и любой 5xx/таймаут превращался в
+  «фото не найдено». Теперь 3 попытки с паузами 700/1400 мс; ответ 4xx (кроме 429) считается
+  окончательным. Это закрывает разовый ложный «не найдено».
+- Проверки: `desktopTest` 228, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
+  `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.

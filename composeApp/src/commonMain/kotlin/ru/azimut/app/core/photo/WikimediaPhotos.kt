@@ -38,9 +38,18 @@ object WikimediaPhotos {
                 "&generator=geosearch&ggscoord=$lat%7C$lon&ggsradius=$radiusMeters" +
                 "&ggslimit=$limit&ggsnamespace=6" +
                 "&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=1024"
-        val resp = PlatformHttp.request("GET", url, mapOf("User-Agent" to UA, "Accept" to "application/json"))
-        if (resp == null || resp.status !in 200..299) return emptyList()
-        return parse(resp.body.toString(Charsets.UTF_8))
+        // Commons answers 5xx or times out under load now and then: one "no photos" answer
+        // used to be final, so a momentary hiccup looked like "nothing here".
+        // Three attempts with a growing pause; a 4xx (other than 429) is a real answer.
+        for (attempt in 0 until 3) {
+            if (attempt > 0) kotlinx.coroutines.delay(700L * attempt)
+            val resp = PlatformHttp.request("GET", url, mapOf("User-Agent" to UA, "Accept" to "application/json"))
+            if (resp != null && resp.status in 200..299) {
+                return parse(resp.body.toString(Charsets.UTF_8))
+            }
+            if (resp != null && resp.status in 400..499 && resp.status != 429) return emptyList()
+        }
+        return emptyList()
     }
 
     /** Image bytes by [CommonsPhoto.imageUrl]; null on any failure. */
