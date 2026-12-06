@@ -240,12 +240,23 @@ actual fun PlatformMap(
                 val mapLibre = map ?: return@Canvas
                 if (mapLibre.cameraPosition.zoom < 14.0) return@Canvas
                 val projection = mapLibre.projection
+                // With thousands of saved points, projecting every one is the main cost of this
+                // overlay. Reject the off-screen majority by latitude/longitude before touching
+                // the projection matrix.
+                val bounds = projection.visibleRegion.latLngBounds
                 val textSize = 11.sp.toPx()
                 if (poiLabelPaint.textSize != textSize) poiLabelPaint.textSize = textSize
                 var labelled = 0
                 val taken = mutableListOf<androidx.compose.ui.geometry.Rect>()
                 for (waypoint in waypoints) {
                     if (labelled >= 120) break
+                    if (waypoint.lat < bounds.getLatSouth() ||
+                        waypoint.lat > bounds.getLatNorth() ||
+                        waypoint.lon < bounds.getLonWest() ||
+                        waypoint.lon > bounds.getLonEast()
+                    ) {
+                        continue
+                    }
                     val text = poiLabelText(waypoint.name) ?: continue
                     val screen = projection.toScreenLocation(LatLng(waypoint.lat, waypoint.lon))
                     if (screen.x < 0f ||
