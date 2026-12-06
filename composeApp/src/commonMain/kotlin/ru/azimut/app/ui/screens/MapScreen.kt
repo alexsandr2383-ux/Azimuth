@@ -260,6 +260,7 @@ fun MapScreen(
     var areaDataDialog by remember { mutableStateOf(false) }
     var showButtonsDialog by remember { mutableStateOf(false) }
     var layoutEdit by remember { mutableStateOf(false) }
+    var transientHint by remember { mutableStateOf<String?>(null) }
     var poiFetchTick by remember { mutableStateOf(0) }
     var zonesFetchTick by remember { mutableStateOf(0) }
     var zonesFetchBusy by remember { mutableStateOf(false) }
@@ -693,6 +694,13 @@ fun MapScreen(
         }
     }
 
+    LaunchedEffect(transientHint) {
+        if (transientHint != null) {
+            delay(2_500)
+            transientHint = null
+        }
+    }
+
     val explorerMessagePrefix = tr("Дорог нет — построен экспериментальный прямой маршрут, ", "No roads — an experimental straight route is built, ")
     val explorerMessageSuffix = tr("км. Он помечен как «Сусанин»: проверьте проходимость сами.", "km. It is marked as Explorer: check passability yourself.")
     val explorerSteeperMessage = tr("Прямой путь перекрыт: уклон до ", "The straight line is blocked by a slope up to ")
@@ -892,7 +900,7 @@ fun MapScreen(
         }
 
     val noFixMessage = tr("Нет GPS-фикса. Дождитесь определения координат.", "No GPS fix yet.")
-    val startPointSetMessage = tr("Старт задан — укажите точку «Сюда» или «Через».", "Start set — pick «To here» or «Via».")
+    val nextPointHint = tr("Выберите следующую точку", "Pick the next point")
     val baseSavedMessage = tr("Точка «база» сохранена.", "Base point saved.")
     val waypointName = tr("Точка", "Waypoint")
     val waypointSavedMessage = tr("Точка сохранена.", "Waypoint saved.")
@@ -1322,7 +1330,10 @@ fun MapScreen(
                 settings.mapCenterLat?.let { lat ->
                     MapCamera(lat, settings.mapCenterLon ?: lat, settings.mapZoom ?: 14.0)
                 },
-            onViewportChange = { lat, lon, zoom -> camera = MapCamera(lat, lon, zoom) },
+            onViewportChange = { lat, lon, zoom ->
+                camera = MapCamera(lat, lon, zoom)
+                transientHint = null
+            },
             recenterKey = recenter,
             // Split each saved track at its recording gaps so a pause is not drawn as one line.
             backgroundTracks = backgroundDraws.map { it.second },
@@ -1377,6 +1388,7 @@ fun MapScreen(
             onDownloadCorridorDone = { corridorRequest = null },
             onWaypointTap = { wp -> selectedWaypoint = wp },
             onTap = { point ->
+                transientHint = null
                 val external = onExternalPick
                 val target = pickTarget
                 if (external != null) {
@@ -1405,6 +1417,26 @@ fun MapScreen(
         )
 
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+            // Small self-hiding hint (no dialog): disappears on its own or on the next interaction.
+            transientHint?.let { hint ->
+                Surface(
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 150.dp)
+                            .gestureBarrier(),
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ) {
+                    Text(
+                        hint,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+
             // A3: compass panel to the selected waypoint.
             navTarget.value?.let { target ->
                 val targetPos = GeoPoint(target.lat, target.lon)
@@ -1463,10 +1495,10 @@ fun MapScreen(
                 hasRoute = hasRoute,
                 onDismiss = { secondaryMenu = null },
                 onRouteFrom = {
-                    // «Отсюда» only marks the start: the planner dialog here was confusing,
-                    // the second point («Сюда» / «Через») is what the user expects next.
+                    // «Отсюда» only marks the start: the planner dialog here was confusing, so a
+                    // small self-hiding hint asks for the next point instead.
                     routeFrom = it
-                    message = startPointSetMessage
+                    transientHint = nextPointHint
                 },
                 onRouteTo = {
                     routeTo = it
