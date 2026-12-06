@@ -14,13 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Checkbox
@@ -42,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -58,7 +52,6 @@ import ru.azimut.app.core.model.GeoPoint
 import ru.azimut.app.core.model.PoiTypes
 import ru.azimut.app.core.model.TransportProfile
 import ru.azimut.app.core.model.Waypoint
-import ru.azimut.app.core.model.bearingDegrees
 import ru.azimut.app.core.model.distanceMeters
 import ru.azimut.app.core.model.formatDistance
 import ru.azimut.app.core.platform.PlatformInfo
@@ -1469,73 +1462,13 @@ fun MapScreen(
 
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             // Small self-hiding hint (no dialog): disappears on its own or on the next interaction.
-            transientHint?.let { hint ->
-                Surface(
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 150.dp)
-                            .gestureBarrier(),
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                ) {
-                    Text(
-                        hint,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-            }
-
-            // A3: compass panel to the selected waypoint.
-            navTarget.value?.let { target ->
-                val targetPos = GeoPoint(target.lat, target.lon)
-                val bearing = currentGeo?.let { bearingDegrees(it, targetPos) }
-                val distance = currentGeo?.let { distanceMeters(it, targetPos) }
-                val headingNow = heading
-                val rotation =
-                    if (headingNow != null && bearing != null) {
-                        (bearing - headingNow).toFloat()
-                    } else {
-                        0f
-                    }
-                Surface(
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 44.dp)
-                            .gestureBarrier(),
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.97f),
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    tonalElevation = 2.dp,
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            Icons.Filled.Navigation,
-                            contentDescription = tr("Направление", "Direction"),
-                            modifier = Modifier.size(26.dp).rotate(rotation),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                        Column {
-                            Text(target.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                            Text(
-                                (distance?.let { formatDistance(it) } ?: "—") +
-                                    (bearing?.let { " · ${it.roundToInt()}°" } ?: ""),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        IconButton(onClick = { navTarget.value = null }) {
-                            Icon(Icons.Filled.Close, contentDescription = tr("Закрыть", "Close"))
-                        }
-                    }
-                }
-            }
+            transientHint?.let { MapHintChip(it) }
+            WaypointCompassChip(
+                target = navTarget.value,
+                currentGeo = currentGeo,
+                heading = heading,
+                onClose = { navTarget.value = null },
+            )
 
             MapContextMenu(
                 menu = secondaryMenu,

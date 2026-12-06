@@ -1456,3 +1456,10 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
   2292 строк, блок стал самостоятельным и параметризованным.
 - Проверки: `desktopTest`, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
   `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
+
+### Разбор MapScreen: подсказка и компас-чип вынесены (2026-12-06, 20:15)
+
+- `MapHintChip` (самогаснущая подсказка) и `WaypointCompassChip` (компас к выбранной точке)
+  переехали в `MapOverlayChips.kt`; `MapScreen.kt` — 2226 строк (было 2391 в начале разбора).
+- Проверки: `desktopTest`, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
+  `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
