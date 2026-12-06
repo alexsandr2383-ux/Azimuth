@@ -709,6 +709,11 @@ fun MapScreen(
     val explorerMessageSuffix = tr("км. Он помечен как «Сусанин»: проверьте проходимость сами.", "km. It is marked as Explorer: check passability yourself.")
     val explorerSteeperMessage = tr("Прямой путь перекрыт: уклон до ", "The straight line is blocked by a slope up to ")
     val explorerBlockedMessage = tr("Прямой путь не проверен: нет DEM для этого района.", "The straight line is unchecked: no DEM for this area.")
+    val explorerShortMessage =
+        tr(
+            "Точки слишком близко (меньше 25 м): прямой путь не нужен.",
+            "The points are less than 25 m apart: no straight path is needed.",
+        )
 
     val routeNoSegmentsMessage =
         tr(
@@ -757,7 +762,7 @@ fun MapScreen(
                 // the DEM shows nothing impassable between the two points.
                 val explorer =
                     ru.azimut.app.core.routing.SusaninRoute
-                        .build(from, to, demStore)
+                        .build(listOf(from) + routeVia + listOf(to), demStore)
                 val explorerRoute = explorer.route
                 if (explorerRoute != null) {
                     // The corridor is a route, not a background track: the route card offers
@@ -772,10 +777,11 @@ fun MapScreen(
                         explorerMessageSuffix
                 } else {
                     message =
-                        if (explorer.obstacle == ru.azimut.app.core.routing.SusaninRoute.Obstacle.STEEPER) {
-                            explorerSteeperMessage + "%.0f%%".format(explorer.maxGradePercent)
-                        } else {
-                            explorerBlockedMessage
+                        when (explorer.obstacle) {
+                            ru.azimut.app.core.routing.SusaninRoute.Obstacle.STEEPER ->
+                                explorerSteeperMessage + "%.0f%%".format(explorer.maxGradePercent)
+                            ru.azimut.app.core.routing.SusaninRoute.Obstacle.TOO_SHORT -> explorerShortMessage
+                            else -> explorerBlockedMessage
                         }
                 }
             }

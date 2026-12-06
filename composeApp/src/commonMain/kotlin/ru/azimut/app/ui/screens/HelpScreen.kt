@@ -244,19 +244,25 @@ fun HelpScreen(onBack: () -> Unit) {
             HelpSection(
                 tr("Режим Сусанина", "Explorer Mode"),
                 tr(
-                    "Режим включается кнопкой с восклицательным знаком. Он выбирает более свободный " +
-                        "профиль роутинга, помечает трек и GPX флагом susanin и увеличивает счётчик " +
-                        "«был Сусанином». Кнопка «Выйти отсюда» строит безопасный офлайн-маршрут к базе, " +
-                        "точке сбора или последней точке трека.\n" +
+                    "Режим включается в меню карты («Навигация → Режим Сусанина»), в листе «Маршрут» " +
+                        "или в настройках. Он выбирает более свободный профиль роутинга, помечает трек и " +
+                        "GPX флагом susanin и увеличивает счётчик «был Сусанином». Если BRouter не нашёл " +
+                        "путь, но данные для района есть, строится экспериментальный прямой коридор " +
+                        "(янтарная карточка с предупреждением «проверьте проходимость»); при уклоне круче " +
+                        "30 % по DEM он не предлагается. Кнопка «Выйти отсюда» строит безопасный " +
+                        "офлайн-маршрут к базе, точке сбора или последней точке трека.\n" +
                         "Предупреждения о тропах, бродах и запретах для мото появляются при построении " +
                         "маршрута. Данные карт и DEM могут содержать ошибки; решение о маршруте " +
                         "принимает пользователь.\n\n" +
                         "В английской версии — Explorer Mode: ироничная отсылка к Ивану Сусанину, " +
                         "который увёл врагов в непроходимую чащу, но сам погиб. Мы уводим вас в чащу, " +
                         "но всегда возвращаем обратно.",
-                    "Enable it with the warning button. It picks a more permissive routing profile, " +
-                        "marks the track and GPX with susanin=true and increases the Explorer counter. " +
-                        "Get me out builds a safe offline route to base, rally point or the last track point.\n" +
+                    "Enable it in the map menu (Navigation → Explorer Mode), in the Route sheet or in " +
+                        "Settings. It picks a more permissive routing profile, marks the track and GPX " +
+                        "with susanin=true and increases the Explorer counter. When BRouter finds no way " +
+                        "but the area has data, an experimental straight corridor is built (an amber card " +
+                        "with a passability warning); a DEM slope steeper than 30 % refuses it. Get me out " +
+                        "builds a safe offline route to base, rally point or the last track point.\n" +
                         "Trail, ford and motor-vehicle restriction warnings appear when a route is built. " +
                         "Map and DEM data may contain errors; the route decision is the user's.\n\n" +
                         "The Russian name refers to Ivan Susanin, who led enemies into a swamp " +

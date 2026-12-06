@@ -4,8 +4,9 @@ import kotlinx.coroutines.runBlocking
 import ru.azimut.app.core.dem.DemStore
 import ru.azimut.app.core.model.GeoPoint
 import ru.azimut.app.core.model.KIND_ROUTE
-import ru.azimut.app.core.routing.RouteResult
+import ru.azimut.app.core.model.distanceMeters
 import ru.azimut.app.core.routing.RouteError
+import ru.azimut.app.core.routing.RouteResult
 import ru.azimut.app.core.routing.SusaninRoute
 import ru.azimut.app.core.routing.toPlannedTrack
 import kotlin.math.abs
@@ -31,12 +32,14 @@ class SusaninRouteTest {
     private val from = GeoPoint(44.0, 38.0)
     private val to = GeoPoint(44.01, 38.0)
 
+    private fun corridor(
+        stops: List<GeoPoint>,
+        dem: DemStore,
+    ): SusaninRoute.Result = runBlocking { SusaninRoute.build(stops, dem) }
+
     @Test
     fun flatCorridorBecomesAnExperimentalRoute() {
-        val result =
-            runBlocking {
-                SusaninRoute.build(from, to, FakeDem { _, _ -> 100.0 })
-            }
+        val result = corridor(listOf(from, to), FakeDem { _, _ -> 100.0 })
         assertEquals(SusaninRoute.Obstacle.NONE, result.obstacle)
         val route = assertNotNull(result.route)
         assertTrue(route.ok, "corridor must be a usable route")
@@ -56,35 +59,61 @@ class SusaninRouteTest {
     }
 
     @Test
+    fun corridorGoesThroughEveryViaPoint() {
+        // A detour far to the east: the corridor must be longer than the straight line and visit it.
+        val via = GeoPoint(44.005, 38.02)
+        val result = corridor(listOf(from, via, to), FakeDem { _, _ -> 100.0 })
+        val route = assertNotNull(result.route)
+        val straight = distanceMeters(from, to)
+        assertTrue(route.distanceMeters > straight * 1.5, "detour must be longer than the direct line")
+        // Some sampled point must sit close to the via: it was really visited.
+        val nearest = route.points.minOf { distanceMeters(it, via) }
+        assertTrue(nearest < 50.0, "corridor misses the via point by ${nearest.toInt()} m")
+        // The shared boundary point of the two legs is not duplicated.
+        assertTrue(route.points.size >= 90, "two legs must both be sampled, got ${route.points.size}")
+    }
+
+    @Test
     fun steepCorridorIsRefused() {
         // 0.01 degrees north is ~1112 m; 400 m of rise is ~36 %, above the 30 % limit.
-        val result =
-            runBlocking {
-                SusaninRoute.build(from, to, FakeDem { lat, _ -> (lat - 44.0) * 40_000.0 })
-            }
+        val result = corridor(listOf(from, to), FakeDem { lat, _ -> (lat - 44.0) * 40_000.0 })
         assertEquals(SusaninRoute.Obstacle.STEEPER, result.obstacle)
         assertNull(result.route)
         assertTrue(result.maxGradePercent > SusaninRoute.MAX_GRADE_PERCENT)
     }
 
     @Test
-    fun corridorWithoutDemIsNotOffered() {
+    fun steepLegAnywhereRefusesTheWholeCorridor() {
+        // Flat first leg, a wall on the second one.
+        val via = GeoPoint(44.005, 38.0)
         val result =
-            runBlocking {
-                SusaninRoute.build(from, to, FakeDem { _, _ -> null })
-            }
+            corridor(listOf(from, via, to), FakeDem { lat, _ -> if (lat < 44.0049) 100.0 else 400.0 })
+        assertEquals(SusaninRoute.Obstacle.STEEPER, result.obstacle)
+        assertNull(result.route)
+    }
+
+    @Test
+    fun corridorWithoutDemIsNotOffered() {
+        val result = corridor(listOf(from, to), FakeDem { _, _ -> null })
         assertEquals(SusaninRoute.Obstacle.NO_DEM, result.obstacle)
         assertNull(result.route)
     }
 
     @Test
     fun veryShortHopIsNotACorridor() {
-        val result =
-            runBlocking {
-                SusaninRoute.build(GeoPoint(44.0, 38.0), GeoPoint(44.0001, 38.0), FakeDem { _, _ -> 100.0 })
-            }
+        val result = corridor(listOf(GeoPoint(44.0, 38.0), GeoPoint(44.0001, 38.0)), FakeDem { _, _ -> 100.0 })
         assertNull(result.route)
+        assertEquals(SusaninRoute.Obstacle.TOO_SHORT, result.obstacle)
         assertTrue(abs(result.lengthMeters) < 25.0)
+    }
+
+    @Test
+    fun shortLegBetweenLongOnesIsJustAConnection() {
+        // Via 5 m from the start: it must not void the whole corridor.
+        val near = GeoPoint(44.0, 38.00005)
+        val result = corridor(listOf(from, near, to), FakeDem { _, _ -> 100.0 })
+        val route = assertNotNull(result.route)
+        assertTrue(route.points.any { distanceMeters(it, near) < 25.0 })
     }
 
     @Test
