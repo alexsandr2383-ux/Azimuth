@@ -39,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Instant
@@ -103,7 +105,28 @@ fun SettingsScreen(
     var importing by remember { mutableStateOf(false) }
     var backupBusy by remember { mutableStateOf(false) }
     var restoreChoices by remember { mutableStateOf<List<BackupEntry>?>(null) }
-    val recorder by TrackRecorder.state.collectAsState()
+    // Reading the whole recorder state here made the entire (heavy) settings screen recompose on
+    // every GPS fix, which on this class of phone stalled input for seconds. Only two coarse
+    // values are taken, and they update only when they really change.
+    var recording by remember { mutableStateOf(false) }
+    var lastFixCoords by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    LaunchedEffect(Unit) {
+        TrackRecorder.state
+            .map { it.recording }
+            .distinctUntilChanged()
+            .collect { recording = it }
+    }
+    LaunchedEffect(Unit) {
+        TrackRecorder.state
+            .map { state ->
+                // ~100 m buckets: GPS jitter while standing still must not recompose this screen.
+                state.lastFix?.let { fix -> (fix.lat * 1000).toInt() to (fix.lon * 1000).toInt() }
+            }.distinctUntilChanged()
+            .collect { bucket ->
+                lastFixCoords =
+                    bucket?.let { (lat, lon) -> lat / 1000.0 to lon / 1000.0 }
+            }
+    }
     var showLog by remember { mutableStateOf(false) }
     var exportAllBusy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -166,7 +189,7 @@ fun SettingsScreen(
 
     val timeZone = TimeZone.currentSystemDefault()
     val daylightCoords =
-        recorder.lastFix?.let { it.lat to it.lon }
+        lastFixCoords
             ?: settings.basePoint?.let { it.lat to it.lon }
 
     // Компактный вид: только часто нужные секции; «Подробно» показывает все.
@@ -643,7 +666,7 @@ fun SettingsScreen(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
-                        val fix = recorder.lastFix
+                        val fix = TrackRecorder.state.value.lastFix
                         if (fix != null) {
                             onSettingsChange(settings.copy(rallyLat = fix.lat, rallyLon = fix.lon))
                             message = rallySavedMessage
@@ -652,7 +675,7 @@ fun SettingsScreen(
                         }
                     }) { Text(tr("Rally здесь", "Rally here")) }
                     OutlinedButton(onClick = {
-                        val fix = recorder.lastFix
+                        val fix = TrackRecorder.state.value.lastFix
                         if (fix != null) {
                             onSettingsChange(settings.copy(baseLat = fix.lat, baseLon = fix.lon))
                             message = baseSavedMessage
@@ -812,7 +835,7 @@ fun SettingsScreen(
                 onToggle = { setExpanded("data") },
                 onMessage = { message = it },
                 scope = scope,
-                recording = recorder.recording,
+                recording = recording,
                 importing = importing,
                 onImportingChange = { importing = it },
                 backupBusy = backupBusy,
@@ -901,7 +924,7 @@ fun SettingsScreen(
                     entries.forEach { entry ->
                         TextButton(
                             onClick = {
-                                if (recorder.recording) {
+                                if (recording) {
                                     restoreChoices = null
                                     message = restoreBlockedMessage
                                     return@TextButton
