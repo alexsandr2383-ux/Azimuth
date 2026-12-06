@@ -1,0 +1,61 @@
+package ru.azimut.app
+
+import ru.azimut.app.core.ai.VoiceCommand
+import ru.azimut.app.core.ai.VoiceCommands
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class VoiceCommandsTest {
+    @Test
+    fun recognizesRussianRecordingPhrases() {
+        assertEquals(VoiceCommand.START_RECORDING, VoiceCommands.parse("Начни запись!"))
+        assertEquals(VoiceCommand.START_RECORDING, VoiceCommands.parse("запиши трек"))
+        assertEquals(VoiceCommand.STOP_RECORDING, VoiceCommands.parse("останови запись"))
+        assertEquals(VoiceCommand.PAUSE_RECORDING, VoiceCommands.parse("Пауза"))
+        assertEquals(VoiceCommand.RESUME_RECORDING, VoiceCommands.parse("продолжи запись"))
+    }
+
+    @Test
+    fun stopIsNotConfusedWithStart() {
+        // "останови запись" contains "запись"; the stop rule must win.
+        assertEquals(VoiceCommand.STOP_RECORDING, VoiceCommands.parse("Останови запись, хватит"))
+        assertEquals(VoiceCommand.STOP_RECORDING, VoiceCommands.parse("stop recording"))
+    }
+
+    @Test
+    fun recognizesPlacesAndNavigation() {
+        assertEquals(VoiceCommand.ADD_POINT, VoiceCommands.parse("Поставь точку здесь"))
+        assertEquals(VoiceCommand.GO_TO_BASE, VoiceCommands.parse("веди к базе"))
+        assertEquals(VoiceCommand.GO_TO_RALLY, VoiceCommands.parse("на точку сбора"))
+    }
+
+    @Test
+    fun recognizesJournalAndMenu() {
+        assertEquals(VoiceCommand.SHOW_JOURNAL, VoiceCommands.parse("открой журнал"))
+        assertEquals(VoiceCommand.SHOW_MAP, VoiceCommands.parse("на карту"))
+        assertEquals(VoiceCommand.OPEN_MENU, VoiceCommands.parse("Меню"))
+        assertEquals(VoiceCommand.CANCEL, VoiceCommands.parse("отмена"))
+    }
+
+    @Test
+    fun ignoresPunctuationAndCase() {
+        assertEquals(VoiceCommand.START_RECORDING, VoiceCommands.parse("  НАЧНИ, ЗАПИСЬ! "))
+        assertEquals(VoiceCommand.ADD_POINT, VoiceCommands.parse("Поставь-точку."))
+    }
+
+    @Test
+    fun unknownPhrasesGiveNull() {
+        assertNull(VoiceCommands.parse(""))
+        assertNull(VoiceCommands.parse("погода на завтра"))
+        assertNull(VoiceCommands.parse("!!!"))
+    }
+
+    @Test
+    fun everyCommandHasPhrases() {
+        for (command in VoiceCommand.entries) {
+            assertTrue(VoiceCommands.phrasesFor(command).isNotEmpty(), "no phrases for $command")
+        }
+    }
+}

@@ -55,6 +55,13 @@ object TrackRecorder {
     private val _state = MutableStateFlow(TrackState())
     val state: StateFlow<TrackState> = _state.asStateFlow()
 
+    /**
+     * Optional smarter name for an otherwise unnamed track (set by the app from saved places).
+     * Returning null keeps the default «Трек dd.MM HH:mm · длина». No network or model involved.
+     */
+    @Volatile
+    var nameSuggester: ((Track) -> String?)? = null
+
     @Volatile private var intervalMs = 1_000L
 
     @Volatile private var batterySaver = false
@@ -364,14 +371,20 @@ private fun TrackState.toTrack(continueId: String?): Track {
         } else {
             name
         }
-    return Track(
-        // A continued recording overwrites the original journal file (same id).
-        id = continueId ?: "track-$startedAt-$profile",
-        name = resolvedName.ifBlank { trackWord },
-        profile = profile,
-        startedAt = if (startedAt > 0) startedAt else now,
-        points = points,
-        distanceMeters = distanceMeters,
-        susanin = susanin || points.any { it.susanin },
-    )
+    val track =
+        Track(
+            // A continued recording overwrites the original journal file (same id).
+            id = continueId ?: "track-$startedAt-$profile",
+            name = resolvedName.ifBlank { trackWord },
+            profile = profile,
+            startedAt = if (startedAt > 0) startedAt else now,
+            points = points,
+            distanceMeters = distanceMeters,
+            susanin = susanin || points.any { it.susanin },
+        )
+    if (!defaultName) return track
+    // Optional "smart" name from nearby saved places; null keeps the date-based one.
+    val suggested =
+        runCatching { TrackRecorder.nameSuggester?.invoke(track) }.getOrNull()
+    return if (suggested.isNullOrBlank()) track else track.copy(name = suggested)
 }

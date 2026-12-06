@@ -236,6 +236,25 @@ fun App() {
         }
     }
 
+    // Smart track names from saved places: offline, deterministic, only for unnamed tracks.
+    // Rebuilt when points or the UI language change; the recorder keeps its default name when
+    // nothing meaningful is nearby.
+    LaunchedEffect(points, settings.language) {
+        val places =
+            points.mapNotNull { point ->
+                point.name
+                    .takeIf { it.isNotBlank() }
+                    ?.let {
+                        ru.azimut.app.core.ai
+                            .NamedPlace(it, point.lat, point.lon)
+                    }
+            }
+        TrackRecorder.nameSuggester = { track ->
+            ru.azimut.app.core.ai.TrackNamer
+                .suggest(track, places)
+        }
+    }
+
     // Debounced async save: settings changes arrive in bursts (camera-pan interval,
     // slider drags) and the blocking settings.json write must not run on the UI thread.
     val appScope = rememberCoroutineScope()
