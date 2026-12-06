@@ -2,6 +2,6 @@ package ru.azimut.app
 
 /** Единственный источник версии. build.gradle.kts читает VERSION и VERSION_CODE отсюда. */
 object AppInfo {
-    const val VERSION = "0.9.2"
-    const val VERSION_CODE = 27
+    const val VERSION = "0.9.3"
+    const val VERSION_CODE = 28
 }
