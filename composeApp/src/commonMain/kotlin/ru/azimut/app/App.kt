@@ -59,10 +59,7 @@ import ru.azimut.app.ui.screens.AboutScreen
 import ru.azimut.app.ui.screens.HelpScreen
 import ru.azimut.app.ui.screens.JournalScreen
 import ru.azimut.app.ui.screens.MapScreen
-import ru.azimut.app.ui.screens.PlanPickHint
 import ru.azimut.app.ui.screens.PointsScreen
-import ru.azimut.app.ui.screens.RoutePlanDraft
-import ru.azimut.app.ui.screens.RoutePlannerScreen
 import ru.azimut.app.ui.screens.SettingsScreen
 import ru.azimut.app.ui.screens.ToolsScreen
 import ru.azimut.app.ui.theme.AzimutTheme
@@ -73,7 +70,6 @@ enum class Screen {
     Points,
     Journal,
     Routes,
-    RoutePlanner,
     Settings,
     Tools,
     Help,
@@ -806,16 +802,7 @@ fun App() {
                                         onAddPoint = addPoint,
                                         onDeletePoint = deletePoint,
                                         onOpenJournal = { navigate(Screen.Journal) },
-                                        onOpenPlanner = { screen = Screen.RoutePlanner },
                                         onFetchPointPhotos = importCommonsPhotos,
-                                        onExternalPick =
-                                            RoutePlanDraft.pick?.let { target ->
-                                                { point ->
-                                                    RoutePlanDraft.set(target, point)
-                                                    RoutePlanDraft.pick = null
-                                                    screen = Screen.RoutePlanner
-                                                }
-                                            },
                                         onShowAllTracks = {
                                             scope.launch {
                                                 // Never load the whole journal: dozens of long tracks would
@@ -836,19 +823,6 @@ fun App() {
                                             showTracks(emptyList())
                                         },
                                         trackSummaries = summaries,
-                                        onShowSaved = { summary, follow ->
-                                            scope.launch {
-                                                val track = withContext(Dispatchers.IO) { trackStore.load(summary.id) }
-                                                if (track != null) {
-                                                    shownTrack = track
-                                                    backgroundTracks = backgroundTracks.filterNot { it.id == track.id }
-                                                    following = follow
-                                                    followSetup =
-                                                        ru.azimut.app.core.routing
-                                                            .FollowSetup()
-                                                }
-                                            }
-                                        },
                                         onOpenSettings = { navigate(Screen.Settings) },
                                         onOpenHelp = { navigate(Screen.Help) },
                                         onOpenAbout = { navigate(Screen.About) },
@@ -974,36 +948,6 @@ fun App() {
                                         onBack = { goBack() },
                                     )
 
-                                Screen.RoutePlanner -> {
-                                    val savedMessage = tr("Маршрут сохранён в журнал", "Route saved to the journal")
-                                    val saveErrorMessage = tr("Не удалось сохранить маршрут", "Could not save the route")
-                                    RoutePlannerScreen(
-                                        points = points,
-                                        susanin = settings.susaninEnabled,
-                                        onPickOnMap = { target ->
-                                            RoutePlanDraft.pick = target
-                                            screen = Screen.Map
-                                        },
-                                        onShowOnMap = { track ->
-                                            shownTrack = track
-                                            following = false
-                                            showTracks(listOf(track))
-                                            screen = Screen.Map
-                                        },
-                                        onSave = { plan ->
-                                            appScope.launch {
-                                                val ok =
-                                                    runCatching {
-                                                        withContext(Dispatchers.IO) { trackStore.save(plan) }
-                                                    }.isSuccess
-                                                summaries = trackStore.list()
-                                                ShareFeedback.show(if (ok) savedMessage else saveErrorMessage)
-                                            }
-                                        },
-                                        onBack = { goBack() },
-                                    )
-                                }
-
                                 Screen.Settings ->
                                     SettingsScreen(
                                         settings = settings,
@@ -1065,14 +1009,6 @@ fun App() {
                     // on the map otherwise.
                     ru.azimut.app.ui.components.ShareNotice(
                         Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
-                    )
-                    PlanPickHint(
-                        pick = RoutePlanDraft.pick,
-                        onCancel = {
-                            RoutePlanDraft.pick = null
-                            screen = Screen.RoutePlanner
-                        },
-                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 96.dp),
                     )
                 }
             }

@@ -111,11 +111,8 @@ fun MapScreen(
     onAddPoint: (Waypoint) -> Unit,
     onDeletePoint: (Waypoint) -> Unit = {},
     onOpenJournal: () -> Unit,
-    onOpenPlanner: () -> Unit = {},
     /** Downloads Wikimedia Commons photos for a saved point (stored locally afterwards). */
     onFetchPointPhotos: (Waypoint) -> Unit = {},
-    /** Route planner asked for a point: every map tap goes there instead of opening the place card. */
-    onExternalPick: ((GeoPoint) -> Unit)? = null,
     /** Show/hide every saved track at once from the map menu. */
     onShowAllTracks: () -> Unit = {},
     onHideAllTracks: () -> Unit = {},
@@ -148,7 +145,6 @@ fun MapScreen(
     onDeleteTrack: (String) -> Unit = {},
     /** Journal contents for the route window's В«Tracks & plansВ» tab. */
     trackSummaries: List<ru.azimut.app.core.model.TrackSummary> = emptyList(),
-    onShowSaved: (ru.azimut.app.core.model.TrackSummary, Boolean) -> Unit = { _, _ -> },
 ) {
     val recorder by TrackRecorder.state.collectAsState()
     val locateRequest by AppCommands.locate.collectAsState()
@@ -240,7 +236,6 @@ fun MapScreen(
     var showStopRecording by remember { mutableStateOf(false) }
     var gotoTarget by remember { mutableStateOf<GeoPoint?>(null) }
     var gotoKey by remember { mutableStateOf(0) }
-    var routeDialogOpen by remember { mutableStateOf(false) }
     var routeFrom by remember { mutableStateOf<GeoPoint?>(null) }
     var routeTo by remember { mutableStateOf<GeoPoint?>(null) }
     var routeVia by remember { mutableStateOf(emptyList<GeoPoint>()) }
@@ -744,7 +739,6 @@ fun MapScreen(
             routeBusy = false
             if (result.ok) {
                 planSheetOpen = false
-                routeDialogOpen = false
                 pickTarget = null
             } else if (!settings.susaninEnabled || result.error == ru.azimut.app.core.routing.RouteError.NO_SEGMENTS) {
                 message =
@@ -764,7 +758,6 @@ fun MapScreen(
                     // The corridor is a route, not a background track: the route card offers
                     // «Очистить» and «Сохранить», and nothing is persisted in shownTrackIds.
                     routeResult = explorerRoute
-                    routeDialogOpen = false
                     pickTarget = null
                     planSheetOpen = false
                     routeCollapsed = false
@@ -1340,7 +1333,7 @@ fun MapScreen(
             shownTrackGaps = if (shownTrack != null) shownTrackGaps else emptyList(),
             shownTrackGrades = shownTrackGrades,
             routeStops =
-                if (routeResult != null || routeDialogOpen || pickTarget != null) {
+                if (routeResult != null || planSheetOpen || pickTarget != null) {
                     listOfNotNull(routeFrom) + routeVia + listOfNotNull(routeTo)
                 } else {
                     emptyList()
@@ -1424,11 +1417,8 @@ fun MapScreen(
             onWaypointTap = { wp -> selectedWaypoint = wp },
             onTap = { point ->
                 transientHint = null
-                val external = onExternalPick
                 val target = pickTarget
-                if (external != null) {
-                    external(point)
-                } else if (target == null) {
+                if (target == null) {
                     selectedWaypoint = null
                     if (routeFrom != null) {
                         // A route is being planned: ask whether the tap is the finish or a via.
@@ -1445,7 +1435,7 @@ fun MapScreen(
                         RouteTarget.TO -> routeTo = point
                     }
                     pickTarget = null
-                    routeDialogOpen = true
+                    planSheetOpen = true
                 }
             },
             onSecondaryTap = { point, offset ->
@@ -1815,14 +1805,14 @@ fun MapScreen(
                 screenHeight = screenHeight,
                 onRecPressed = { onRecPressed() },
                 onOpenRoute = {
-                    routeDialogOpen = true
+                    // The route sheet is the only route entry: no separate dialog or screen.
+                    planSheetOpen = true
                     secondaryMenu = null
                 },
                 onOrientationReset = { orientationReset++ },
                 onRecenter = { recenter++ },
                 onShowMenuChange = { showMenu = it },
                 onOpenJournal = onOpenJournal,
-                onOpenPlanner = onOpenPlanner,
                 onOpenSettings = onOpenSettings,
                 onOpenHelp = onOpenHelp,
                 onOpenTools = onOpenTools,
@@ -2015,79 +2005,6 @@ fun MapScreen(
         )
     }
 
-    if (routeDialogOpen) {
-        RouteDialog(
-            from = routeFrom,
-            to = routeTo,
-            profileId = routeProfile,
-            canUseCurrent = currentGeo != null,
-            busy = routeBusy,
-            result = routeResult,
-            onFromCurrent = { currentGeo?.let { routeFrom = it } },
-            onFromPick = {
-                pickTarget = RouteTarget.FROM
-                routeDialogOpen = false
-            },
-            onToCurrent = { currentGeo?.let { routeTo = it } },
-            onToPick = {
-                pickTarget = RouteTarget.TO
-                routeDialogOpen = false
-            },
-            onSwap = {
-                val from = routeFrom
-                routeFrom = routeTo
-                routeTo = from
-                routeVia = routeVia.reversed()
-            },
-            viaCount = routeVia.size,
-            onClearVia = { routeVia = emptyList() },
-            onClearAll = { clearRoute() },
-            onProfileChange = { routeProfile = it },
-            avoidTrails = routeAvoidTrails,
-            onAvoidTrailsChange = { next ->
-                routeAvoidTrails = next
-                onSettingsChange(settings.copy(avoidTrails = next))
-            },
-            susanin = settings.susaninEnabled,
-            onBuild = {
-                val from = routeFrom ?: currentGeo
-                val to = routeTo
-                if (from != null && to != null) {
-                    if (routeFrom == null) routeFrom = from
-                    buildRoute(from, to)
-                } else {
-                    message = noFixMessage
-                }
-            },
-            onDismiss = {
-                routeDialogOpen = false
-                pickTarget = null
-            },
-            segmentsProgress = segmentsProgress,
-            missingSegmentCount =
-                run {
-                    val from = routeFrom ?: currentGeo
-                    val to = routeTo
-                    if (routeResult?.error == RouteError.NO_SEGMENTS && from != null && to != null) {
-                        RouteData.missingSegments(listOf(from) + routeVia + listOf(to)).size
-                    } else {
-                        0
-                    }
-                },
-            onDownloadSegments = { downloadRoutingData() },
-            fuelText = fuelText.orEmpty(),
-            summaries = trackSummaries,
-            onShowSaved = { summary, follow ->
-                routeDialogOpen = false
-                onShowSaved(summary, follow)
-            },
-            onOpenJournal = {
-                routeDialogOpen = false
-                onOpenJournal()
-            },
-        )
-    }
-
     if (showPoiTypes) {
         PoiTypesDialog(
             selected = settings.poiTypes,
@@ -2208,7 +2125,37 @@ fun MapScreen(
             },
             from = routeFrom ?: currentGeo,
             to = routeTo,
+            canUseCurrent = currentGeo != null,
+            onFromCurrent = { currentGeo?.let { routeFrom = it } },
+            onFromPick = {
+                pickTarget = RouteTarget.FROM
+                planSheetOpen = false
+            },
+            onToCurrent = { currentGeo?.let { routeTo = it } },
+            onToPick = {
+                pickTarget = RouteTarget.TO
+                planSheetOpen = false
+            },
+            onSwap = {
+                val from = routeFrom
+                routeFrom = routeTo
+                routeTo = from
+                routeVia = routeVia.reversed()
+            },
             busy = routeBusy,
+            result = routeResult,
+            missingSegmentCount =
+                run {
+                    val start = routeFrom ?: currentGeo
+                    val finish = routeTo
+                    if (routeResult?.error == RouteError.NO_SEGMENTS && start != null && finish != null) {
+                        RouteData.missingSegments(listOf(start) + routeVia + listOf(finish)).size
+                    } else {
+                        0
+                    }
+                },
+            segmentsProgress = segmentsProgress,
+            onDownloadSegments = { downloadRoutingData() },
             onBuild = {
                 val start = routeFrom ?: currentGeo
                 val finish = routeTo
@@ -2218,7 +2165,10 @@ fun MapScreen(
                 clearRoute()
                 planSheetOpen = false
             },
-            onDismiss = { planSheetOpen = false },
+            onDismiss = {
+                planSheetOpen = false
+                pickTarget = null
+            },
         )
     }
 

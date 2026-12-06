@@ -5,14 +5,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.PinDrop
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
@@ -24,8 +32,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ru.azimut.app.core.model.GeoPoint
-import ru.azimut.app.core.model.coord6
 import ru.azimut.app.core.model.TransportProfile
+import ru.azimut.app.core.model.coord6
+import ru.azimut.app.core.routing.RouteError
+import ru.azimut.app.core.routing.RouteResult
 import ru.azimut.app.ui.components.PlatformBackHandler
 import ru.azimut.app.ui.tr
 
@@ -67,8 +77,11 @@ internal fun PlanPointDialog(
 }
 
 /**
- * Route settings that appear once the finish is chosen: transport, "no trails", Explorer mode and
- * the list of via points. Everything can be changed and the route rebuilt from here.
+ * The single route entry: start/finish (current position or a map tap), transport, "no trails",
+ * Explorer mode, via points and the build button.
+ *
+ * This sheet replaced both the old route dialog and the separate «Планирование маршрута» screen,
+ * so every route is built the same way.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,6 +100,17 @@ internal fun RouteSetupSheet(
     onBuild: () -> Unit,
     onClear: () -> Unit,
     onDismiss: () -> Unit,
+    canUseCurrent: Boolean = false,
+    onFromCurrent: () -> Unit = {},
+    onFromPick: () -> Unit = {},
+    onToCurrent: () -> Unit = {},
+    onToPick: () -> Unit = {},
+    onSwap: () -> Unit = {},
+    /** Result of the last build: shown here for errors (no routing data, no path). */
+    result: RouteResult? = null,
+    missingSegmentCount: Int = 0,
+    segmentsProgress: Pair<Int, Int>? = null,
+    onDownloadSegments: () -> Unit = {},
 ) {
     PlatformBackHandler(enabled = true) { onDismiss() }
     ModalBottomSheet(
@@ -101,14 +125,25 @@ internal fun RouteSetupSheet(
                 .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(tr("Маршрут", "Route"), style = MaterialTheme.typography.titleLarge)
-            Text(
-                tr("Откуда: ", "From: ") + (from?.let { coord6(it.lat) + ", " + coord6(it.lon) } ?: tr("не выбрано", "not set")),
-                style = MaterialTheme.typography.bodySmall,
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Маршрут", "Route"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                IconButton(onClick = onSwap) {
+                    Icon(Icons.Filled.SwapVert, contentDescription = tr("Поменять старт и финиш", "Swap start and finish"))
+                }
+            }
+            RouteEndpointRow(
+                label = tr("Откуда", "From"),
+                point = from,
+                canUseCurrent = canUseCurrent,
+                onCurrent = onFromCurrent,
+                onPick = onFromPick,
             )
-            Text(
-                tr("Куда: ", "To: ") + (to?.let { coord6(it.lat) + ", " + coord6(it.lon) } ?: tr("не выбрано", "not set")),
-                style = MaterialTheme.typography.bodySmall,
+            RouteEndpointRow(
+                label = tr("Куда", "To"),
+                point = to,
+                canUseCurrent = canUseCurrent,
+                onCurrent = onToCurrent,
+                onPick = onToPick,
             )
             HorizontalDivider()
             Text(tr("Транспорт", "Transport"), style = MaterialTheme.typography.labelLarge)
@@ -165,6 +200,13 @@ internal fun RouteSetupSheet(
                     }
                 }
             }
+            RouteBuildStatus(
+                result = result,
+                busy = busy,
+                missingSegmentCount = missingSegmentCount,
+                segmentsProgress = segmentsProgress,
+                onDownloadSegments = onDownloadSegments,
+            )
             Row(
                 Modifier.fillMaxWidth().padding(top = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -177,6 +219,98 @@ internal fun RouteSetupSheet(
                     Text(if (busy) tr("Строим…", "Building…") else tr("Построить", "Build"))
                 }
             }
+        }
+    }
+}
+
+/** Why the last build failed, with the routing-data download right here when segments are missing. */
+@Composable
+private fun RouteBuildStatus(
+    result: RouteResult?,
+    busy: Boolean,
+    missingSegmentCount: Int,
+    segmentsProgress: Pair<Int, Int>?,
+    onDownloadSegments: () -> Unit,
+) {
+    if (busy) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            Text(tr("Строим маршрут…", "Building route…"))
+        }
+        return
+    }
+    val failed = result ?: return
+    if (failed.ok) return
+    Text(
+        when (failed.error) {
+            RouteError.NO_SEGMENTS ->
+                tr(
+                    "Нет данных для роутинга в этом районе.",
+                    "No routing data for this area.",
+                )
+            RouteError.NO_ROUTE ->
+                tr(
+                    "Маршрут не найден: дороги между точками нет.",
+                    "No route: there is no road between the points.",
+                )
+            RouteError.FAILED -> tr("Ошибка офлайн-роутера.", "Offline router error.")
+            RouteError.NONE -> ""
+        },
+        color = MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.bodySmall,
+    )
+    if (failed.error != RouteError.NO_SEGMENTS) return
+    val progress = segmentsProgress
+    if (progress != null) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            Text(
+                tr(
+                    "Скачиваем данные: ${progress.first}/${progress.second}",
+                    "Downloading data: ${progress.first}/${progress.second}",
+                ),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    } else if (missingSegmentCount > 0) {
+        TextButton(onClick = onDownloadSegments) {
+            Text(
+                tr(
+                    "Скачать данные для роутинга ($missingSegmentCount)",
+                    "Download routing data ($missingSegmentCount)",
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RouteEndpointRow(
+    label: String,
+    point: GeoPoint?,
+    canUseCurrent: Boolean,
+    onCurrent: () -> Unit,
+    onPick: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 8.dp))
+        Text(
+            point?.let { coord6(it.lat) + ", " + coord6(it.lon) } ?: tr("не выбрано", "not set"),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1,
+        )
+        IconButton(onClick = onCurrent, enabled = canUseCurrent) {
+            Icon(Icons.Filled.MyLocation, contentDescription = tr("Моя позиция", "My location"))
+        }
+        IconButton(onClick = onPick) {
+            Icon(Icons.Filled.PinDrop, contentDescription = tr("На карте", "On map"))
         }
     }
 }
