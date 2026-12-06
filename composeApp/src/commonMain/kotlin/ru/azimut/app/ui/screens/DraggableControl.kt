@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -40,10 +41,13 @@ internal fun groupDragModifier(
     onOffsetChange: (String, Float, Float) -> Unit,
 ): Modifier {
     val stored = remember(offsets[id]) { parseControlOffset(offsets[id]) }
+    // pointerInput keeps its lambda for as long as its keys hold; without this the callback would
+    // still close over the settings snapshot from the first composition and drop earlier moves.
+    val latestOnOffsetChange = rememberUpdatedState(onOffsetChange)
     var dragX by remember(editLayout) { mutableStateOf(0f) }
     var dragY by remember(editLayout) { mutableStateOf(0f) }
     val commit: () -> Unit = {
-        onOffsetChange(
+        latestOnOffsetChange.value(
             id,
             (stored.first + dragX).coerceIn(-1_200f, 1_200f),
             (stored.second + dragY).coerceIn(-1_600f, 1_600f),
@@ -90,10 +94,11 @@ internal fun groupDragOnly(
     onOffsetChange: (String, Float, Float) -> Unit,
 ): Modifier {
     val stored = remember(offsets[id]) { parseControlOffset(offsets[id]) }
+    val latestOnOffsetChange = rememberUpdatedState(onOffsetChange)
     var dragX by remember(editLayout) { mutableStateOf(0f) }
     var dragY by remember(editLayout) { mutableStateOf(0f) }
     val commit: () -> Unit = {
-        onOffsetChange(
+        latestOnOffsetChange.value(
             id,
             (stored.first + dragX).coerceIn(-1_200f, 1_200f),
             (stored.second + dragY).coerceIn(-1_600f, 1_600f),
@@ -129,3 +134,11 @@ internal fun controlDragModifier(
     offsets: Map<String, String>,
     onOffsetChange: (String, Float, Float) -> Unit,
 ): Modifier = groupDragModifier(id, editLayout, offsets, onOffsetChange)
+
+/** Adds one moved control to the stored map, keeping every earlier move. */
+internal fun mergeControlOffset(
+    offsets: Map<String, String>,
+    id: String,
+    x: Float,
+    y: Float,
+): Map<String, String> = offsets + (id to formatControlOffset(x, y))

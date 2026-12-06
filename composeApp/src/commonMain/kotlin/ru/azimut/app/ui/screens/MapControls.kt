@@ -304,6 +304,11 @@ internal fun BoxScope.MapControlStack(
                 onToggleSlope = { onSettingsChange(settings.copy(slopeOverlay = !settings.slopeOverlay)) },
                 onFetchAreaData = onFetchAreaData,
                 onButtonsLayout = onButtonsLayout,
+                layoutEdit = editLayout,
+                onToggleLayoutEdit = {
+                    onShowMenuChange(false)
+                    onToggleLayoutEdit()
+                },
                 onVoiceNote = onVoiceNote,
                 onCorridor = onCorridor,
             )

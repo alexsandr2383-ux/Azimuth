@@ -1166,11 +1166,14 @@ fun MapScreen(
             x: Float,
             y: Float,
         ) {
-            onSettingsChange(
-                settings.copy(
-                    controlOffsets = settings.controlOffsets + (id to formatControlOffset(x, y)),
-                ),
+            // latestSettings: the drag callback may outlive the composition that created it.
+            val base = latestSettings
+            val merged = mergeControlOffset(base.controlOffsets, id, x, y)
+            ru.azimut.app.core.log.AppLog.debug(
+                "LAYOUT",
+                "move $id to ${merged[id]}; stored keys=${merged.keys.sorted()}",
             )
+            changeSettings(base.copy(controlOffsets = merged))
         }
 
         fun downloadPoiHere() {
