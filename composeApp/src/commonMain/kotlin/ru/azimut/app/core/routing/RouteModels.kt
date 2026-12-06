@@ -41,6 +41,11 @@ data class RouteResult(
     val trailCount: Int = 0,
     val restrictedMeters: Int = 0,
     val fordCount: Int = 0,
+    /**
+     * Built by Explorer («Сусанин») as a straight corridor because the router found no road at
+     * all: still a route on the map and in the route card, but there is no OSM way under it.
+     */
+    val experimental: Boolean = false,
 ) {
     val ok: Boolean
         get() = error == RouteError.NONE && points.size >= 2

@@ -176,7 +176,14 @@ internal fun BoxScope.MapBottomInfoColumn(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                color = Color(0xFF1565C0).copy(alpha = 0.94f),
+                // The Explorer corridor has no road under it: an amber card separates it from a
+                // regular built route at a glance.
+                color =
+                    if (result.experimental) {
+                        Color(0xFFB26A00).copy(alpha = 0.94f)
+                    } else {
+                        Color(0xFF1565C0).copy(alpha = 0.94f)
+                    },
                 contentColor = Color.White,
             ) {
                 Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {

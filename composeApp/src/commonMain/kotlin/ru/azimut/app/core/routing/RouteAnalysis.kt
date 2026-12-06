@@ -49,6 +49,8 @@ fun RouteResult.toPlannedTrack(
         distanceMeters = distanceMeters.toDouble(),
         kind = KIND_ROUTE,
         plannedTimeSeconds = timeSeconds.toDouble(),
+        // An Explorer corridor stays marked as «Сусанин» when saved to the journal.
+        susanin = experimental,
     )
 }
 

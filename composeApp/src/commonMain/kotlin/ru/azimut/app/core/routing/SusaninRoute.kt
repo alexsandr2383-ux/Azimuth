@@ -2,14 +2,12 @@ package ru.azimut.app.core.routing
 
 import ru.azimut.app.core.dem.DemStore
 import ru.azimut.app.core.model.GeoPoint
-import ru.azimut.app.core.model.Track
-import ru.azimut.app.core.model.TrackPoint
 import ru.azimut.app.core.model.distanceMeters
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
-import kotlin.time.Clock
 
 /**
  * Explorer («Сусанин») fallback: a straight experimental corridor when BRouter refuses to find a
@@ -19,16 +17,23 @@ import kotlin.time.Clock
  * route". This builds the direct line instead, but only after checking the DEM: if the corridor
  * climbs or drops steeper than [MAX_GRADE_PERCENT], the shortcut is treated as impassable and is
  * not offered.
+ *
+ * The result is a [RouteResult] with [RouteResult.experimental] set, not a track: it is drawn with
+ * the route line, gets the usual route card («Очистить», «Сохранить / GPX», «Вести по маршруту»)
+ * and is never added to the shown background tracks.
  */
 object SusaninRoute {
     const val MAX_GRADE_PERCENT = 30.0
     private const val STEP_METERS = 25.0
     private const val MAX_STEPS = 2_000
 
+    /** Time estimate for a straight off-road line: slower than any road on purpose. */
+    private const val CORRIDOR_SPEED_MPS = 4.0
+
     enum class Obstacle { NONE, STEEPER, NO_DEM }
 
     data class Result(
-        val track: Track?,
+        val route: RouteResult?,
         val obstacle: Obstacle,
         val maxGradePercent: Double,
         val lengthMeters: Double,
@@ -38,7 +43,6 @@ object SusaninRoute {
         from: GeoPoint,
         to: GeoPoint,
         dem: DemStore,
-        name: String = "Экспериментальный маршрут",
     ): Result {
         val total = distanceMeters(from, to)
         if (total < STEP_METERS) return Result(null, Obstacle.NONE, 0.0, total)
@@ -54,6 +58,8 @@ object SusaninRoute {
         }
         var worst = 0.0
         var length = 0.0
+        var ascend = 0.0
+        var descent = 0.0
         for (i in 1 until points.size) {
             val a = points[i - 1]
             val b = points[i]
@@ -61,6 +67,7 @@ object SusaninRoute {
             length += d
             val ha = heights[i - 1] ?: continue
             val hb = heights[i] ?: continue
+            if (hb > ha) ascend += hb - ha else descent += ha - hb
             if (d < 1.0) continue
             val grade = kotlin.math.abs(hb - ha) / d * 100.0
             if (grade > worst) worst = grade
@@ -68,28 +75,17 @@ object SusaninRoute {
         if (worst > MAX_GRADE_PERCENT) {
             return Result(null, Obstacle.STEEPER, worst, length)
         }
-        val now = Clock.System.now().toEpochMilliseconds()
-        val track =
-            Track(
-                id = "susanin-$now",
-                name = name,
-                profile = "enduro",
-                startedAt = now,
-                points =
-                    points.mapIndexed { index, point ->
-                        TrackPoint(
-                            lat = point.lat,
-                            lon = point.lon,
-                            altitude = heights[index],
-                            timeMillis = now + index * 1_000L,
-                            susanin = true,
-                        )
-                    },
-                distanceMeters = length,
-                susanin = true,
-                kind = ru.azimut.app.core.model.KIND_ROUTE,
+        val route =
+            RouteResult(
+                distanceMeters = length.roundToInt(),
+                ascendMeters = ascend.roundToInt(),
+                descentMeters = descent.roundToInt(),
+                timeSeconds = (length / CORRIDOR_SPEED_MPS).roundToInt(),
+                points = points.mapIndexed { index, point -> GeoPoint(point.lat, point.lon, heights[index]) },
+                maxGradePercent = worst.roundToInt(),
+                experimental = true,
             )
-        return Result(track, Obstacle.NONE, worst, length)
+        return Result(route, Obstacle.NONE, worst, length)
     }
 
     /** Great-circle interpolation (spherical linear interpolation on the unit sphere). */

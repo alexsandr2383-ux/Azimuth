@@ -397,6 +397,14 @@ private fun RouteEndpointRow(
 @Composable
 internal fun routeWarnings(result: RouteResult): List<String> =
     buildList {
+        if (result.experimental) {
+            add(
+                tr(
+                    "Экспериментальный прямой путь (Сусанин): дороги нет, проверьте проходимость",
+                    "Experimental straight line (Explorer): no road under it, check passability",
+                ),
+            )
+        }
         if (result.trailCount > 0) {
             add(
                 tr(

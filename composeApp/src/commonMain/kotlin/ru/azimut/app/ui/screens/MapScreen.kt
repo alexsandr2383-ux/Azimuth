@@ -759,12 +759,15 @@ fun MapScreen(
                 val explorer =
                     ru.azimut.app.core.routing.SusaninRoute
                         .build(from, to, demStore)
-                val explorerTrack = explorer.track
-                if (explorerTrack != null) {
+                val explorerRoute = explorer.route
+                if (explorerRoute != null) {
+                    // The corridor is a route, not a background track: the route card offers
+                    // «Очистить» and «Сохранить», and nothing is persisted in shownTrackIds.
+                    routeResult = explorerRoute
                     routeDialogOpen = false
                     pickTarget = null
-                    onToggleTrackShown(explorerTrack)
                     planSheetOpen = false
+                    routeCollapsed = false
                     message =
                         explorerMessagePrefix +
                         "%.1f ".format(explorer.lengthMeters / 1000.0) +
