@@ -693,6 +693,11 @@ fun MapScreen(
         }
     }
 
+    val explorerMessagePrefix = tr("Дорог нет — построен экспериментальный прямой маршрут, ", "No roads — an experimental straight route is built, ")
+    val explorerMessageSuffix = tr("км. Он помечен как «Сусанин»: проверьте проходимость сами.", "km. It is marked as Explorer: check passability yourself.")
+    val explorerSteeperMessage = tr("Прямой путь перекрыт: уклон до ", "The straight line is blocked by a slope up to ")
+    val explorerBlockedMessage = tr("Прямой путь не проверен: нет DEM для этого района.", "The straight line is unchecked: no DEM for this area.")
+
     fun buildRoute(
         from: GeoPoint,
         to: GeoPoint,
@@ -719,6 +724,29 @@ fun MapScreen(
             if (result.ok) {
                 routeDialogOpen = false
                 pickTarget = null
+            } else if (settings.susaninEnabled) {
+                // Explorer mode: BRouter found no way at all, so offer the straight corridor when
+                // the DEM shows nothing impassable between the two points.
+                val explorer =
+                    ru.azimut.app.core.routing.SusaninRoute
+                        .build(from, to, demStore)
+                val explorerTrack = explorer.track
+                if (explorerTrack != null) {
+                    routeDialogOpen = false
+                    pickTarget = null
+                    onToggleTrackShown(explorerTrack)
+                    message =
+                        explorerMessagePrefix +
+                        "%.1f ".format(explorer.lengthMeters / 1000.0) +
+                        explorerMessageSuffix
+                } else {
+                    message =
+                        if (explorer.obstacle == ru.azimut.app.core.routing.SusaninRoute.Obstacle.STEEPER) {
+                            explorerSteeperMessage + "%.0f%%".format(explorer.maxGradePercent)
+                        } else {
+                            explorerBlockedMessage
+                        }
+                }
             }
             // Shown once per built route, not on every redraw.
             if (result.ok && (result.trailCount > 0 || result.restrictedMeters > 0)) trailWarning = result
