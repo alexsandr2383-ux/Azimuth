@@ -1475,3 +1475,11 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
   на телефон поставлен release APK 0.9.3.
 - Итог сессии: релиз 0.9.3 закрыл пункт плана; остались разбор `MapScreen` (частично сделан) и
   полевые проверки.
+
+### Разбор MapScreen: подсказки выбора точки и плашка раскладки (2026-12-06, 21:00)
+
+- `MapPickPointHint` («Укажите точку „Откуда/Куда"») и `MapLayoutBanner` («Перетащите кнопки /
+  Сброс / Готово») переехали в `MapOverlayChips.kt`. `MapScreen.kt` — 2174 строки (было 2391).
+- Из `MapScreen` убраны ставшие неиспользуемыми импорты (`offset`, `size`).
+- Проверки: `desktopTest`, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
+  `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.

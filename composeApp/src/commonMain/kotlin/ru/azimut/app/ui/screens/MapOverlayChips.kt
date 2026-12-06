@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -15,6 +16,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +48,63 @@ internal fun BoxScope.MapHintChip(text: String) {
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             style = MaterialTheme.typography.labelLarge,
         )
+    }
+}
+
+/** Banner while the route waits for a point: «Укажите точку «Откуда/Куда»». */
+@Composable
+internal fun BoxScope.MapPickPointHint(target: RouteTarget?) {
+    if (target == null) return
+    Surface(
+        modifier =
+            Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 10.dp)
+                .gestureBarrier(),
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.94f),
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+    ) {
+        Text(
+            if (target == RouteTarget.FROM) {
+                tr("Укажите точку «Откуда» (клик по карте)", "Tap map for “From” point")
+            } else {
+                tr("Укажите точку «Куда» (клик по карте)", "Tap map for “To” point")
+            },
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.labelLarge,
+        )
+    }
+}
+
+/** Layout-edit banner: tap-and-drag hint plus Reset / Done. */
+@Composable
+internal fun BoxScope.MapLayoutBanner(
+    onReset: () -> Unit,
+    onDone: () -> Unit,
+) {
+    Surface(
+        modifier =
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 96.dp)
+                .widthIn(max = 320.dp)
+                .gestureBarrier(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Row(
+            Modifier.padding(start = 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                tr("Перетащите кнопки", "Drag buttons"),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            TextButton(onClick = onReset) { Text(tr("Сброс", "Reset")) }
+            TextButton(onClick = onDone) { Text(tr("Готово", "Done")) }
+        }
     }
 }
 

@@ -8,17 +8,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -1565,59 +1559,18 @@ fun MapScreen(
                 onRecPressed = { onRecPressed() },
             )
 
-            pickTarget?.let { target ->
-                Surface(
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 10.dp)
-                            .gestureBarrier(),
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.94f),
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ) {
-                    Text(
-                        if (target == RouteTarget.FROM) {
-                            tr("Укажите точку «Откуда» (клик по карте)", "Tap map for “From” point")
-                        } else {
-                            tr("Укажите точку «Куда» (клик по карте)", "Tap map for “To” point")
-                        },
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-            }
-
+            MapPickPointHint(pickTarget)
             if (layoutEdit) {
-                Surface(
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 96.dp)
-                            .widthIn(max = 320.dp)
-                            .gestureBarrier(),
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                ) {
-                    Row(
-                        Modifier.padding(start = 12.dp, end = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            tr("Перетащите кнопки", "Drag buttons"),
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                        TextButton(onClick = {
-                            liveGroupOffsets.clear()
-                            onSettingsChange(settings.copy(controlOffsets = emptyMap()))
-                        }) { Text(tr("Сброс", "Reset")) }
-                        TextButton(onClick = {
-                            layoutEdit = false
-                            liveGroupOffsets.clear()
-                        }) { Text(tr("Готово", "Done")) }
-                    }
-                }
+                MapLayoutBanner(
+                    onReset = {
+                        liveGroupOffsets.clear()
+                        onSettingsChange(settings.copy(controlOffsets = emptyMap()))
+                    },
+                    onDone = {
+                        layoutEdit = false
+                        liveGroupOffsets.clear()
+                    },
+                )
             }
 
             MapTopCluster(
