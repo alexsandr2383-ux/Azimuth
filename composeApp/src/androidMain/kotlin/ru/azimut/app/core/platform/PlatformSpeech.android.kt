@@ -12,7 +12,7 @@ actual object PlatformSpeech {
 
     private var recognizer: SpeechRecognizer? = null
 
-    actual fun listen(
+    actual fun start(
         language: String,
         onResult: (String) -> Unit,
         onError: (String) -> Unit,
@@ -84,5 +84,11 @@ actual object PlatformSpeech {
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }
         sr.startListening(intent)
+    }
+
+    actual fun stop() {
+        recognizer?.let {
+            runCatching { it.stopListening() }
+        }
     }
 }

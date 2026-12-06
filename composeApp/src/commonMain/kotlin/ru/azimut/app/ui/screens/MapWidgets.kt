@@ -88,12 +88,26 @@ internal fun MapControl(
     dragMode: Boolean = false,
     /** Long press (touch) or right click (desktop) opens a related sheet instead of toggling. */
     onLongPress: (() -> Unit)? = null,
+    /** Press-and-hold (push-to-talk): [onPress] fires on touch down, [onRelease] on touch up. */
+    onPress: (() -> Unit)? = null,
+    onRelease: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     HoverTooltip(contentDescription) {
         val gesture =
             when {
                 dragMode -> Modifier
+                onPress != null ->
+                    Modifier.pointerInput(onPress) {
+                        detectTapGestures(
+                            onPress = {
+                                onPress?.invoke()
+                                tryAwaitRelease()
+                                onRelease?.invoke()
+                                onClick()
+                            },
+                        )
+                    }
                 onLongPress != null ->
                     Modifier
                         .combinedClickable(onClick = onClick, onLongClick = onLongPress)

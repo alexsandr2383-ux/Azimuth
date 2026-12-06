@@ -35,6 +35,7 @@ import ru.azimut.app.core.model.TransportProfile
 import ru.azimut.app.core.model.Waypoint
 import ru.azimut.app.core.model.distanceMeters
 import ru.azimut.app.core.model.formatDistance
+import ru.azimut.app.core.platform.PlatformFeedback
 import ru.azimut.app.core.platform.PlatformInfo
 import ru.azimut.app.core.platform.PlatformSpeech
 import ru.azimut.app.core.ai.NamedPlace
@@ -1446,25 +1447,29 @@ fun MapScreen(
                     }
                 },
                 onExitHere = { showExit = true },
-                onVoice = {
+                onVoicePress = {
                     if (PlatformInfo.isDesktop) {
                         showVoiceText = true
-                    } else {
-                        if (!voiceListening) {
-                            voiceListening = true
-                            PlatformSpeech.listen(
-                                language = if (settings.language == "en") "en-US" else "ru-RU",
-                                onResult = { text ->
-                                    voiceListening = false
-                                    executeVoiceCommand(text)
-                                },
-                                onError = { error ->
-                                    voiceListening = false
-                                    message = error
-                                },
-                            )
-                        }
+                    } else if (!voiceListening) {
+                        voiceListening = true
+                        PlatformFeedback.beepStart()
+                        PlatformSpeech.start(
+                            language = if (settings.language == "en") "en-US" else "ru-RU",
+                            onResult = { text ->
+                                voiceListening = false
+                                PlatformFeedback.beepEnd()
+                                executeVoiceCommand(text)
+                            },
+                            onError = { error ->
+                                voiceListening = false
+                                PlatformFeedback.beepEnd()
+                                message = error
+                            },
+                        )
                     }
+                },
+                onVoiceRelease = {
+                    if (!PlatformInfo.isDesktop && voiceListening) PlatformSpeech.stop()
                 },
             )
 

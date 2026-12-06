@@ -72,8 +72,9 @@ internal fun BoxScope.MapControlStack(
     onOrientationReset: () -> Unit,
     onRecenter: () -> Unit,
     onShowMenuChange: (Boolean) -> Unit,
-    /** Voice command button, placed left of the menu; null hides it. */
-    onVoice: (() -> Unit)? = null,
+    /** Voice command button, placed left of the menu; null hides it. Press and release (PTT). */
+    onVoicePress: (() -> Unit)? = null,
+    onVoiceRelease: (() -> Unit)? = null,
     onOpenJournal: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenHelp: () -> Unit,
@@ -218,14 +219,16 @@ internal fun BoxScope.MapControlStack(
             horizontalArrangement = Arrangement.spacedBy(controlSpacing),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (onVoice != null && "voice" !in hiddenControls) {
+            if (onVoicePress != null && "voice" !in hiddenControls) {
                 MapControl(
                     Icons.Filled.Mic,
-                    tr("Голосовая команда", "Voice command"),
+                    tr("Голосовая команда (удерживать)", "Voice command (hold)"),
                     size = controlSize,
                     modifier = controlDragModifier("voice", editLayout, controlOffsets, onControlOffset),
                     dragMode = editLayout,
-                ) { onVoice() }
+                    onPress = onVoicePress,
+                    onRelease = onVoiceRelease,
+                ) {}
             }
             MapControl(
                 Icons.Filled.Menu,

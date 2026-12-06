@@ -12,9 +12,12 @@ expect object PlatformSpeech {
      * Starts a recognition session. [onResult] gets the best final phrase; [onError] a short
      * user-facing reason. Exactly one of them fires.
      */
-    fun listen(
+    fun start(
         language: String,
         onResult: (String) -> Unit,
         onError: (String) -> Unit,
     )
+
+    /** Ends the current session early (push-to-talk release): the final phrase is delivered. */
+    fun stop()
 }
