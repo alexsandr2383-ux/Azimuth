@@ -853,44 +853,6 @@ private fun ensureSources(
             )
         }
     }
-    // Planned route: start/finish flags and via dots, above the route line itself.
-    if (style.getSource("plan-start-src") == null) {
-        style.addImage("plan-start-flag", planFlagBitmap(finish = false))
-        style.addImage("plan-finish-flag", planFlagBitmap(finish = true))
-        style.addSource(GeoJsonSource("plan-start-src", FeatureCollection.fromFeatures(emptyArray())))
-        style.addSource(GeoJsonSource("plan-finish-src", FeatureCollection.fromFeatures(emptyArray())))
-        style.addSource(GeoJsonSource("plan-via-src", FeatureCollection.fromFeatures(emptyArray())))
-        style.addLayer(
-            org.maplibre.android.style.layers
-                .CircleLayer("plan-via-layer", "plan-via-src")
-                .withProperties(
-                    PropertyFactory.circleRadius(5f),
-                    PropertyFactory.circleColor("#FFEA00"),
-                    PropertyFactory.circleStrokeWidth(2f),
-                    PropertyFactory.circleStrokeColor("#1C1C1E"),
-                ),
-        )
-        style.addLayer(
-            org.maplibre.android.style.layers
-                .SymbolLayer("plan-start-layer", "plan-start-src")
-                .withProperties(
-                    PropertyFactory.iconImage("plan-start-flag"),
-                    PropertyFactory.iconAllowOverlap(true),
-                    PropertyFactory.iconIgnorePlacement(true),
-                    PropertyFactory.iconAnchor("bottom"),
-                ),
-        )
-        style.addLayer(
-            org.maplibre.android.style.layers
-                .SymbolLayer("plan-finish-layer", "plan-finish-src")
-                .withProperties(
-                    PropertyFactory.iconImage("plan-finish-flag"),
-                    PropertyFactory.iconAllowOverlap(true),
-                    PropertyFactory.iconIgnorePlacement(true),
-                    PropertyFactory.iconAnchor("bottom"),
-                ),
-        )
-    }
     if (style.getSource("protected-src") == null) {
         style.addSource(GeoJsonSource("protected-src", FeatureCollection.fromFeatures(emptyArray())))
         style.addLayer(
@@ -1069,6 +1031,44 @@ private fun ensureSources(
                 PropertyFactory.iconAllowOverlap(true),
                 PropertyFactory.iconIgnorePlacement(true),
             ),
+        )
+    }
+    // Planned route: start/finish flags and via dots, above the route line itself.
+    if (style.getSource("plan-start-src") == null) {
+        style.addImage("plan-start-flag", planFlagBitmap(finish = false))
+        style.addImage("plan-finish-flag", planFlagBitmap(finish = true))
+        style.addSource(GeoJsonSource("plan-start-src", FeatureCollection.fromFeatures(emptyArray())))
+        style.addSource(GeoJsonSource("plan-finish-src", FeatureCollection.fromFeatures(emptyArray())))
+        style.addSource(GeoJsonSource("plan-via-src", FeatureCollection.fromFeatures(emptyArray())))
+        style.addLayer(
+            org.maplibre.android.style.layers
+                .CircleLayer("plan-via-layer", "plan-via-src")
+                .withProperties(
+                    PropertyFactory.circleRadius(5f),
+                    PropertyFactory.circleColor("#FFEA00"),
+                    PropertyFactory.circleStrokeWidth(2f),
+                    PropertyFactory.circleStrokeColor("#1C1C1E"),
+                ),
+        )
+        style.addLayer(
+            org.maplibre.android.style.layers
+                .SymbolLayer("plan-start-layer", "plan-start-src")
+                .withProperties(
+                    PropertyFactory.iconImage("plan-start-flag"),
+                    PropertyFactory.iconAllowOverlap(true),
+                    PropertyFactory.iconIgnorePlacement(true),
+                    PropertyFactory.iconAnchor("bottom"),
+                ),
+        )
+        style.addLayer(
+            org.maplibre.android.style.layers
+                .SymbolLayer("plan-finish-layer", "plan-finish-src")
+                .withProperties(
+                    PropertyFactory.iconImage("plan-finish-flag"),
+                    PropertyFactory.iconAllowOverlap(true),
+                    PropertyFactory.iconIgnorePlacement(true),
+                    PropertyFactory.iconAnchor("bottom"),
+                ),
         )
     }
 }

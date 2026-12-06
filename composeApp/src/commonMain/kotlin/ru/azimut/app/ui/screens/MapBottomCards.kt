@@ -230,7 +230,7 @@ internal fun BoxScope.MapBottomInfoColumn(
                                 contentPadding = PaddingValues(horizontal = 8.dp),
                             ) {
                                 Text(
-                                    tr("Настройки", "Settings"),
+                                    tr("Параметры маршрута", "Route settings"),
                                     color = Color.White,
                                     style = MaterialTheme.typography.labelLarge,
                                 )

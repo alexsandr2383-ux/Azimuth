@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import ru.azimut.app.core.model.GeoPoint
 import ru.azimut.app.core.model.coord6
 import ru.azimut.app.core.model.TransportProfile
+import ru.azimut.app.ui.components.PlatformBackHandler
 import ru.azimut.app.ui.tr
 
 /** Small question after the second tap on the map: is this the finish or just a via point? */
@@ -86,6 +88,7 @@ internal fun RouteSetupSheet(
     onClear: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    PlatformBackHandler(enabled = true) { onDismiss() }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -134,11 +137,17 @@ internal fun RouteSetupSheet(
                 }
             }
             HorizontalDivider()
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().clickable { onAvoidTrails(!avoidTrails) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(tr("Без троп", "No trails"), modifier = Modifier.weight(1f))
                 Switch(checked = avoidTrails, onCheckedChange = onAvoidTrails)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().clickable { onSusanin(!susanin) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(tr("Режим Сусанина", "Explorer mode"), modifier = Modifier.weight(1f))
                 Switch(checked = susanin, onCheckedChange = onSusanin)
             }

@@ -144,31 +144,37 @@ fun HelpScreen(onBack: () -> Unit) {
             HelpSection(
                 tr("Маршруты и ведение", "Routes and navigation"),
                 tr(
-                    "Маршрут строится офлайн по данным BRouter. В диалоге задайте «Откуда» и «Куда» " +
-                        "(«Моя позиция» или «На карте»), профиль транспорта и при необходимости " +
-                        "«Избегать троп». Промежуточные точки: правый клик (Windows) или долгое нажатие " +
-                        "(Android) по карте → «Через эту точку».\n" +
-                        "Если для района нет данных, нажмите «Скачать данные для роутинга» — файлы " +
-                        "загрузятся с brouter.de, и маршрут построится сразу.\n" +
-                        "Тропы показаны оранжевым пунктиром и помечены «ТРОПА (не дорога)»: возможны " +
-                        "сложные участки и запрет для мото. В предупреждении также указываются броды и " +
-                        "запреты для мото по OSM.\n" +
-                        "Результат: расстояние, время, набор и сброс высоты, максимальный уклон. " +
-                        "Кнопки «Сохранить / GPX» и «Вести по маршруту». При ведении уход с линии более " +
-                        "чем на 50 м даёт сигнал; возврат ближе 30 м снимает тревогу.\n" +
+                    "Как построить: нажмите точку на карте → «Отсюда» (старт, зелёный флажок), затем " +
+                        "вторую точку → «Сюда» (финиш, клетчатый флажок). Между ними появится вопрос " +
+                        "«куда едем или просто по пути?»: «Сюда» открывает настройки маршрута, «Через эту " +
+                        "точку» добавляет промежуточную точку (жёлтый кружок).\n" +
+                        "В настройках: транспорт, «Без троп», «Режим Сусанина», список промежуточных точек " +
+                        "(кнопка «Убрать») и «Построить». Эти же настройки открываются кнопкой «Параметры " +
+                        "маршрута» на карточке маршрута и меняются с перестроением.\n" +
+                        "Маршрут строится офлайн по данным BRouter. Если данных для района нет, приложение " +
+                        "сообщит об этом; сегменты загружаются в Настройках. Тропы показаны оранжевым " +
+                        "пунктиром с пометкой «ТРОПА»: возможны сложные участки и запрет для мото, в " +
+                        "предупреждении также броды и ограничения по OSM.\n" +
+                        "Результат: расстояние, время, набор и сброс высоты, максимальный уклон. Кнопки " +
+                        "«Сохранить / GPX» и «Вести по маршруту»; при ведении уход с линии более чем на " +
+                        "50 м даёт сигнал, возврат ближе 30 м его снимает. «Очистить» убирает точки и линию.\n" +
                         "Windows: «Карты вдоль маршрута» скачивают коридор шириной 1 км вдоль линии.",
-                    "Routes are built offline from BRouter data. In the dialog set From and To " +
-                        "(My location or On map), the transport profile and optionally Avoid trails. " +
-                        "Via points: right-click (Windows) or long press (Android) on the map → Via this point.\n" +
-                        "If the area has no routing data, press Download routing data; files come from " +
-                        "brouter.de and the route is built automatically afterwards.\n" +
-                        "Trails are drawn as an orange dashed line and labelled TRAIL (not a road): " +
-                        "expect technical sections and possible bans on motor vehicles. Warnings also list " +
-                        "fords and OSM motor-vehicle restrictions.\n" +
-                        "The result shows distance, time, ascent, descent and maximum grade. " +
-                        "Use Save / GPX and Navigate. While following, leaving the line by more than 50 m " +
-                        "raises an alarm; returning within 30 m clears it.\n" +
-                        "Windows: Maps along route downloads a 1 km corridor along the line.",
+                    "How to build: tap a point → «From here» (start, green flag), then the second point → " +
+                        "«To here» (finish, checkered flag). The app asks whether the point is the " +
+                        "destination or just a waypoint: «To here» opens route settings, «Via this point» " +
+                        "adds an intermediate point (yellow dot).\n" +
+                        "In the settings: transport, «No trails», «Explorer mode», the list of via points " +
+                        "and «Build». The same sheet is reopened by «Route settings» on the route card; " +
+                        "changes are applied by rebuilding.\n" +
+                        "Routes are built offline from BRouter data; if the area has no data the app says " +
+                        "so and segments are downloaded in Settings. Trails are an orange dashed line " +
+                        "labelled TRAIL: technical sections and motor bans are possible, warnings also " +
+                        "list fords and OSM restrictions.\n" +
+                        "The result shows distance, time, ascent, descent and maximum grade. Buttons: " +
+                        "«Save / GPX» and «Navigate»; while following, leaving the line by more than 50 m " +
+                        "raises an alarm and returning within 30 m clears it. «Clear» removes the points " +
+                        "and the line.\n" +
+                        "Windows: «Maps along route» downloads a 1 km corridor along the line.",
                 ),
             )
             HelpSection(

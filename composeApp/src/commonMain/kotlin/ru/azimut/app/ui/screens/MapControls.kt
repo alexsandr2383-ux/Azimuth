@@ -3,7 +3,6 @@ package ru.azimut.app.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -96,19 +95,15 @@ internal fun BoxScope.MapControlStack(
     val stopRecordingTooltip = tr("Остановить запись трека (Ctrl+R)", "Stop track recording (Ctrl+R)")
 
     // Right side controls; the strip swallows taps so misses hit nothing.
-    // In landscape (~390 dp high) the centred strip used to run into «Поиск» above and
-    // the menu button below. Keep it between those corners and scroll when it does not
-    // fit, so the buttons never overlap whatever the screen height is.
-    val railReserve = controlSize * 2 + controlSpacing + 16.dp
-    val railMaxHeight = (screenHeight - railReserve * 2).coerceAtLeast(controlSize * 2 + controlSpacing)
+    // No height cap and no scrolling: a cap made the Column measure the last buttons with zero
+    // space (they vanished in landscape), while scrolling clipped a button the user had moved
+    // outside the rail. The strip is short enough to fit any phone in portrait or landscape.
     if ("rail" !in hiddenControls) {
         Column(
             modifier =
                 Modifier
                     .align(Alignment.CenterEnd)
-                    .heightIn(max = railMaxHeight)
                     .padding(top = 10.dp, end = 10.dp, bottom = 10.dp)
-                    // No scrolling here: it clips a button that the user moved outside the rail.
                     .gestureBarrier(),
             verticalArrangement = Arrangement.spacedBy(controlSpacing),
             horizontalAlignment = Alignment.End,

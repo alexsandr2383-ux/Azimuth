@@ -23,6 +23,7 @@ import kotlin.time.Clock
 object SusaninRoute {
     const val MAX_GRADE_PERCENT = 30.0
     private const val STEP_METERS = 25.0
+    private const val MAX_STEPS = 2_000
 
     enum class Obstacle { NONE, STEEPER, NO_DEM }
 
@@ -41,7 +42,7 @@ object SusaninRoute {
     ): Result {
         val total = distanceMeters(from, to)
         if (total < STEP_METERS) return Result(null, Obstacle.NONE, 0.0, total)
-        val steps = (total / STEP_METERS).toInt().coerceAtLeast(1)
+        val steps = (total / STEP_METERS).toInt().coerceIn(1, MAX_STEPS)
         val points = ArrayList<GeoPoint>(steps + 1)
         for (i in 0..steps) {
             val t = i.toDouble() / steps
@@ -84,7 +85,9 @@ object SusaninRoute {
                             susanin = true,
                         )
                     },
+                distanceMeters = length,
                 susanin = true,
+                kind = ru.azimut.app.core.model.KIND_ROUTE,
             )
         return Result(track, Obstacle.NONE, worst, length)
     }
@@ -107,7 +110,7 @@ object SusaninRoute {
                             cos(lat1) * cos(lat2) * sin((lon2 - lon1) / 2).let { it * it },
                     ),
                 )
-        if (d < 1e-9) return from
+        if (d < 1e-9 || d > Math.PI - 1e-9) return to
         val a = sin((1 - t) * d) / sin(d)
         val b = sin(t * d) / sin(d)
         val x = a * cos(lat1) * cos(lon1) + b * cos(lat2) * cos(lon2)
