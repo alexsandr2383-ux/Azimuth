@@ -8,7 +8,7 @@
 - Последний релиз: **0.9.3** (versionCode 28), tag `v0.9.3`; артефакты в `dist/`, релиз на GitHub.
 - Версия в коде: `AppInfo.kt` = 0.9.3/28. Для следующего релиза поднять до 0.9.4/29.
 - ПК `D:\Azimut\app\Azimuth` и телефон — 0.9.3.
-- Тесты: 228 `desktopTest` + 4 Android, `ktlintCheck`, `detekt` — зелёные.
+- Тесты: 231 `desktopTest` + 4 Android, `ktlintCheck`, `detekt` — зелёные.
 - Коридор Сусанина теперь `RouteResult` с флагом `experimental` (янтарная карточка маршрута,
   «Очистить»/«Сохранить»/«Вести», в `shownTrackIds` не попадает).
 - Маршрут строится только из листа «Маршрут»: старый диалог и экран «Планирование маршрута»
@@ -59,8 +59,9 @@
 
 ## Открытые вопросы (по приоритету)
 
-1. `MapScreen.kt` ~1971 строка (было 2391); вынесены `MapTopCluster.kt`, `MapOverlayChips.kt`,
-   `MapSettingsDialogs.kt`, `MapDataEffects.kt`, `MapRecordingEffects.kt` — продолжать разбор.
+1. `MapScreen.kt` ~1957 строк (было 2391); вынесены `MapTopCluster.kt`, `MapOverlayChips.kt`,
+   `MapSettingsDialogs.kt`, `MapDataEffects.kt`, `MapRecordingEffects.kt`, `MapPlanNaming.kt` —
+   продолжать разбор.
 2. Проверить руками «Готово» в режиме раскладки на ПК: в maximized-окне нижние клики частично
    уходят в панель задач (автоматизация достаёт плохо).
 3. Поле: прогнать коридор Сусанина на устройстве (район с данными BRouter, но без пути) —
