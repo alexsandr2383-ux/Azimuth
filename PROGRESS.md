@@ -1448,3 +1448,11 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
 - Проверено на ПК скриншотами: зелёный флажок на старте, чёрно-белая шахматная доска на финише.
 - Проверки: `desktopTest` 228, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
   `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
+
+### Разбор MapScreen: верхний кластер вынесен (2026-12-06, 20:05)
+
+- Из `MapScreen.kt` вынесен верхний правый кластер (треки/POI/слои/поиск + ручка ⠿ + листы
+  слоёв и поиска) в `MapTopCluster.kt` (`BoxScope.MapTopCluster`). Файл уменьшился с 2391 до
+  2292 строк, блок стал самостоятельным и параметризованным.
+- Проверки: `desktopTest`, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
+  `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.

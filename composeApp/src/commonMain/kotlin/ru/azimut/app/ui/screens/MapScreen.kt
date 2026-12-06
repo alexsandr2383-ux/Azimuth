@@ -16,9 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -30,8 +28,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -57,8 +53,6 @@ import kotlinx.datetime.toLocalDateTime
 import ru.azimut.app.core.location.RecordingControl
 import ru.azimut.app.core.location.TrackRecorder
 import ru.azimut.app.core.platform.AppCommands
-import ru.azimut.app.core.map.MapStyles
-import ru.azimut.app.core.map.UserMaps
 import ru.azimut.app.core.model.AppSettings
 import ru.azimut.app.core.model.GeoPoint
 import ru.azimut.app.core.model.PoiTypes
@@ -1693,126 +1687,27 @@ fun MapScreen(
                 }
             }
 
-            // POI toggle + Layers, with Search right under Layers: top-right corner.
-            Column(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 10.dp, end = 10.dp)
-                    .then(groupOffsetModifier("top", settings.controlOffsets, liveGroupOffsets))
-                    .gestureBarrier(),
-                verticalArrangement = Arrangement.spacedBy(controlSpacing),
-                horizontalAlignment = Alignment.End,
-            ) {
-                if (layoutEdit) {
-                    // The buttons themselves swallow drags on some devices, so the cluster is moved
-                    // by this small grip (the whole group follows it).
-                    Surface(
-                        modifier =
-                            Modifier
-                                .size(28.dp)
-                                .then(groupDragOnly("top", layoutEdit, settings.controlOffsets, ::onControlMoved, liveGroupOffsets)),
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                    ) {
-                        Text("⠿", modifier = Modifier.padding(4.dp), style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-                Row(
-                    Modifier,
-                    horizontalArrangement = Arrangement.spacedBy(controlSpacing),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                }
-                if ("tracks" !in settings.hiddenControls) {
-                    MapControl(
-                        // Eye = journal tracks sheet: which tracks are drawn and in which colour.
-                        Icons.Filled.Visibility,
-                        tr("Треки на карте", "Tracks on the map"),
-                        true,
-                        size = controlSize,
-                        modifier = controlDragModifier("tracks", layoutEdit, settings.controlOffsets, ::onControlMoved),
-                        dragMode = layoutEdit,
-                    ) {
-                        showTrackPicker = true
-                    }
-                }
-                // POI next to the eye: tap toggles the layer, long press picks the types.
-                if ("poi" !in settings.hiddenControls) {
-                    MapControl(
-                        Icons.Filled.Place,
-                        tr("Точки POI: вкл/выкл (долгий тап — типы)", "POI points: on/off (long press for types)"),
-                        settings.showPois,
-                        size = controlSize,
-                        modifier = controlDragModifier("poi", layoutEdit, settings.controlOffsets, ::onControlMoved),
-                        dragMode = layoutEdit,
-                        onLongPress = { showPoiTypes = true },
-                    ) {
-                        onSettingsChange(settings.copy(showPois = !settings.showPois))
-                    }
-                    if ("layers" !in settings.hiddenControls) {
-                        Box {
-                            MapControl(
-                                Icons.Filled.Layers,
-                                tr("Слои", "Layers"),
-                                settings.mapLayer == "satellite" || settings.overlayEnabled,
-                                size = controlSize,
-                                modifier = controlDragModifier("layers", layoutEdit, settings.controlOffsets, ::onControlMoved),
-                                dragMode = layoutEdit,
-                            ) {
-                                showLayers = true
-                            }
-                            if (showLayers) {
-                                MapLayersSheet(
-                                    settings = settings,
-                                    onSettingsChange = onSettingsChange,
-                                    allStyles =
-                                        MapStyles.all +
-                                            ru.azimut.app.core.map.UserXyz
-                                                .asStyles(),
-                                    overlayOptions =
-                                        MapStyles.satelliteOptions +
-                                            MapStyles.overlayStyles.map {
-                                                it.cacheLayer to Pair(it.titleRu, it.titleEn)
-                                            } +
-                                            ru.azimut.app.core.map.UserXyz.asStyles().map {
-                                                it.cacheLayer to Pair(it.titleRu, it.titleEn)
-                                            } +
-                                            UserMaps.stylesFlow
-                                                .collectAsState()
-                                                .value
-                                                .map { it.cacheLayer to Pair(it.titleRu, it.titleEn) },
-                                    onPoiTypes = { showPoiTypes = true },
-                                    onDismiss = { showLayers = false },
-                                )
-                            }
-                        }
-                    }
-                }
-                if ("search" !in settings.hiddenControls) {
-                    MapControl(
-                        Icons.Filled.Search,
-                        tr("Поиск", "Search"),
-                        size = controlSize,
-                        modifier = controlDragModifier("search", layoutEdit, settings.controlOffsets, ::onControlMoved),
-                        dragMode = layoutEdit,
-                    ) { showSearch = true }
-                }
-                if (showSearch) {
-                    MapSearchSheet(
-                        points =
-                            points +
-                                remember(poiVersion) {
-                                    ru.azimut.app.core.poi.PoiCache
-                                        .asWaypoints()
-                                },
-                        onGo = {
-                            gotoTarget = it
-                            gotoKey++
-                        },
-                        onDismiss = { showSearch = false },
-                    )
-                }
-            }
+            MapTopCluster(
+                settings = settings,
+                onSettingsChange = onSettingsChange,
+                layoutEdit = layoutEdit,
+                liveGroupOffsets = liveGroupOffsets,
+                onControlMoved = ::onControlMoved,
+                controlSize = controlSize,
+                controlSpacing = controlSpacing,
+                points = points,
+                poiVersion = poiVersion,
+                onShowTrackPicker = { showTrackPicker = true },
+                onShowPoiTypes = { showPoiTypes = true },
+                showLayers = showLayers,
+                onShowLayers = { showLayers = it },
+                showSearch = showSearch,
+                onShowSearch = { showSearch = it },
+                onGo = {
+                    gotoTarget = it
+                    gotoKey++
+                },
+            )
 
             // Shared caption: the В«РњР°СЂС€СЂСѓС‚В» control and the route card below.
             val routeLabel = tr("Маршрут", "Route")
