@@ -1195,100 +1195,29 @@ fun MapScreen(
                     }
             }
         }
-        LaunchedEffect(areaDownload) {
-            if (areaDownload > 0 && latestSettings.poiAutoLoad) downloadPoiHere()
-        }
-        LaunchedEffect(photoFetchTick) {
-            if (photoFetchTick == 0) return@LaunchedEffect
-            val center = currentGeo ?: camera?.let { GeoPoint(it.lat, it.lon) }
-            if (center == null) {
-                message = noFixMessage
-                return@LaunchedEffect
-            }
-            photoFetchBusy = true
-            val found =
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                        ru.azimut.app.core.photo.AreaPhotos
-                            .fetchAround(center.lat, center.lon)
-                    }.getOrDefault(emptyList())
-                }
-            photoFetchBusy = false
-            var added = 0
-            found.forEach { photo ->
-                onAddPoint(
-                    Waypoint(
-                        id = "photo-${Clock.System.now().toEpochMilliseconds()}-$added",
-                        name = photo.title,
-                        description = photo.credit,
-                        lat = photo.lat,
-                        lon = photo.lon,
-                        createdAt = Clock.System.now().toEpochMilliseconds(),
-                        category = ru.azimut.app.core.model.PoiTypes.SIGHT,
-                        photos = listOf(photo.fileName),
-                        source = "Wikimedia Commons",
-                    ),
-                )
-                added++
-            }
-            message = if (added == 0) photosNoneMessage else photosAddedPrefix + added
-        }
-        LaunchedEffect(poiFetchTick) {
-            if (poiFetchTick > 0) downloadPoiHere()
-        }
-        LaunchedEffect(roadSearchTick) {
-            if (roadSearchTick == 0) return@LaunchedEffect
-            val here = currentGeo ?: recorder.points.lastOrNull()?.let { GeoPoint(it.lat, it.lon) }
-            if (here == null) {
-                message = noFixMessage
-                return@LaunchedEffect
-            }
-            roadSearchBusy = true
-            val result =
-                withContext(Dispatchers.IO) {
-                    ru.azimut.app.core.routing.NearestRoad
-                        .find(here.lat, here.lon)
-                }
-            roadSearchBusy = false
-            val target = result.point
-            if (result.outcome == ru.azimut.app.core.routing.NearestRoad.Outcome.OK && target != null) {
-                routeFrom = here
-                routeTo = target
-                buildRoute(here, target)
-                message =
-                    roadFoundPrefix +
-                    result.name.ifBlank { roadUnnamed } +
-                    " · ${formatDistance(result.distanceMeters)}"
-            } else {
-                message =
-                    if (result.outcome == ru.azimut.app.core.routing.NearestRoad.Outcome.NO_NET) {
-                        roadNoNetMessage
-                    } else {
-                        roadNotFoundMessage
-                    }
-            }
-        }
-        LaunchedEffect(zonesFetchTick) {
-            if (zonesFetchTick == 0) return@LaunchedEffect
-            val center = currentGeo ?: camera?.let { GeoPoint(it.lat, it.lon) } ?: return@LaunchedEffect
-            zonesFetchBusy = true
-            val result =
-                withContext(Dispatchers.IO) {
-                    ru.azimut.app.core.protected
-                        .OverpassZones
-                        .fetchAround(center.lat, center.lon, 0.5)
-                }
-            zonesFetchBusy = false
-            localZonesReload++
-            message =
-                when (result.outcome) {
-                    ru.azimut.app.core.protected.OverpassZones.Outcome.OK -> zonesOkMessage + result.zones
-                    ru.azimut.app.core.protected.OverpassZones.Outcome.EMPTY -> zonesEmptyMessage
-                    ru.azimut.app.core.protected.OverpassZones.Outcome.NO_NET -> zonesNoNetMessage
-                    ru.azimut.app.core.protected.OverpassZones.Outcome.SERVER_BUSY -> zonesBusyMessage
-                    ru.azimut.app.core.protected.OverpassZones.Outcome.FAILED -> zonesFailedMessage
-                }
-        }
+        MapDataEffects(
+            currentGeo = currentGeo,
+            camera = camera,
+            recorderLastPoint = recorder.points.lastOrNull()?.let { GeoPoint(it.lat, it.lon) },
+            areaDownload = areaDownload,
+            poiAutoLoad = latestSettings.poiAutoLoad,
+            poiFetchTick = poiFetchTick,
+            photoFetchTick = photoFetchTick,
+            zonesFetchTick = zonesFetchTick,
+            roadSearchTick = roadSearchTick,
+            onPoiDownload = { downloadPoiHere() },
+            onAddPoint = onAddPoint,
+            onPhotoBusy = { photoFetchBusy = it },
+            onZonesBusy = { zonesFetchBusy = it },
+            onRoadBusy = { roadSearchBusy = it },
+            onZonesReload = { localZonesReload++ },
+            onMessage = { message = it },
+            onRouteToRoad = { from, road ->
+                routeFrom = from
+                routeTo = road
+                buildRoute(from, road)
+            },
+        )
         LaunchedEffect(camera) {
             val c = camera ?: return@LaunchedEffect
             if (PlatformInfo.isDesktop) return@LaunchedEffect

@@ -1492,3 +1492,12 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
 - `MapScreen.kt` — 2069 строк (в начале разбора было 2391).
 - Проверки: `desktopTest`, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
   `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
+
+### Разбор MapScreen: сетевые эффекты вынесены (2026-12-06, 21:25)
+
+- POI области, фото Wikimedia, зоны ООПТ и поиск ближайшей дороги переехали в
+  `MapDataEffects.kt` (5 эффектов, все сообщения строятся там же). `MapScreen` отдаёт состояние и
+  получает результат через колбэки; логика и ключи эффектов не менялись.
+- `MapScreen.kt` — 1988 строк (в начале разбора 2391).
+- Проверки: `desktopTest`, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
+  `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
