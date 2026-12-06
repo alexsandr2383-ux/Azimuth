@@ -1571,3 +1571,12 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
 - `MapScreen.kt` — 1810 строк (в начале разбора 2391).
 - Проверки: `desktopTest` 231, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
   `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
+
+### Разбор MapScreen: воронка «Загрузить данные района?» (2026-12-06, 22:55)
+
+- Решение «пора предложить загрузку DEM/зон» (первый фикс в записи, включённый хиллшейд,
+  открытый трек без DEM) вынесено в `MapDataOfferFunnel.kt`. Логика и ключи эффектов те же,
+  диалог и загрузка остались в `MapScreen`.
+- `MapScreen.kt` — 1790 строк (в начале разбора 2391).
+- Проверки: `desktopTest` 231, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
+  `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.

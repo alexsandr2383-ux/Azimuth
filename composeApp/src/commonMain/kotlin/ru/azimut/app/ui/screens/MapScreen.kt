@@ -371,38 +371,17 @@ fun MapScreen(
             }
     }
 
-    fun offerFor(
-        lat: Double,
-        lon: Double,
-    ) {
-        val needs =
-            ru.azimut.app.core.dem.DataNeeds
-                .missing(demStore, lat, lon, zoneFilesLoaded)
-        // Only nag about terrain: missing restriction zones alone are not worth a dialog on
-        // every launch (they can be fetched from "Данные района" when the user wants them).
-        if (ru.azimut.app.core.dem.DataNeed.DEM in needs) dataOfferNeeds = needs
-    }
-    LaunchedEffect(currentGeo, recorder.recording) {
-        val fixNow = currentGeo ?: return@LaunchedEffect
-        if (!recorder.recording || dataOfferShown) return@LaunchedEffect
-        dataOfferShown = true
-        offerFor(fixNow.lat, fixNow.lon)
-    }
-    // Hillshade switched on without DEM around the fix.
-    LaunchedEffect(settings.hillshade, currentGeo) {
-        if (settings.hillshade && currentGeo != null && !dataOfferShown) {
-            offerFor(currentGeo.lat, currentGeo.lon)
-            dataOfferShown = true
-        }
-    }
-    // A track opened on the map in a district without DEM.
-    LaunchedEffect(shownTrack?.id) {
-        val start = shownTrack?.points?.firstOrNull() ?: return@LaunchedEffect
-        if (!dataOfferShown && !demStore.hasTileFor(start.lat, start.lon)) {
-            offerFor(start.lat, start.lon)
-            dataOfferShown = true
-        }
-    }
+    MapDataOfferFunnel(
+        currentGeo = currentGeo,
+        recording = recorder.recording,
+        hillshade = settings.hillshade,
+        shownTrackStart = shownTrack?.points?.firstOrNull()?.let { GeoPoint(it.lat, it.lon) },
+        demStore = demStore,
+        zoneFilesLoaded = zoneFilesLoaded,
+        offerShown = dataOfferShown,
+        onOfferShown = { dataOfferShown = true },
+        onOffer = { dataOfferNeeds = it },
+    )
     val offerTitle = tr("Загрузить данные района?", "Fetch district data?")
     val offerText =
         tr(
