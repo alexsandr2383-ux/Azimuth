@@ -1,20 +1,11 @@
 package ru.azimut.app.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,7 +19,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -2012,145 +2002,42 @@ fun MapScreen(
     }
 
     if (showButtonsDialog) {
-        val items =
-            listOf(
-                "poi" to tr("Точки POI", "POI points"),
-                "tracks" to tr("Треки на карте", "Tracks on the map"),
-                "layers" to tr("Слои", "Layers"),
-                "search" to tr("Поиск", "Search"),
-                "rail" to tr("Запись и маршрут", "Recording and route"),
-                "recenter" to tr("К текущему месту", "Back to location"),
-            )
-        AlertDialog(
-            onDismissRequest = { showButtonsDialog = false },
-            title = { Text(tr("Кнопки на экране", "Buttons on screen")) },
-            text = {
-                Column {
-                    items.forEach { (id, label) ->
-                        val visible = id !in settings.hiddenControls
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    val next =
-                                        if (visible) {
-                                            settings.hiddenControls + id
-                                        } else {
-                                            settings.hiddenControls - id
-                                        }
-                                    onSettingsChange(settings.copy(hiddenControls = next))
-                                },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(
-                                checked = visible,
-                                onCheckedChange = {
-                                    val next =
-                                        if (it) settings.hiddenControls - id else settings.hiddenControls + id
-                                    onSettingsChange(settings.copy(hiddenControls = next))
-                                },
-                            )
-                            Text(label)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showButtonsDialog = false }) { Text(tr("Готово", "Done")) }
-            },
+        MapButtonsDialog(
+            settings = settings,
+            onSettingsChange = onSettingsChange,
+            onDismiss = { showButtonsDialog = false },
         )
     }
 
-    if (areaDataDialog) {
+    fun requestAreaData() {
         val center =
             currentGeo
                 ?: settings.mapCenterLat?.let { lat -> GeoPoint(lat, settings.mapCenterLon ?: lat) }
-
-        fun requestAreaData() {
-            if (center == null) {
-                message = noFixMessage
-                return
-            }
-            val missing =
-                ru.azimut.app.core.dem.DataNeeds
-                    .missing(demStore, center.lat, center.lon, zoneFilesLoaded)
-            if (missing.isEmpty()) {
-                message = areaDataUpToDateMessage
-            } else {
-                dataOfferNeeds = missing
-            }
+        if (center == null) {
+            message = noFixMessage
+            return
         }
-        AlertDialog(
-            onDismissRequest = { areaDataDialog = false },
-            title = { Text(tr("Данные района", "District data")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TextButton(onClick = { requestAreaData() }) {
-                        Text(tr("Загрузить рельеф (DEM) и зоны запретов", "Download terrain (DEM) and restriction zones"))
-                    }
-                    TextButton(onClick = { poiFetchTick++ }) {
-                        Text(tr("POI этой области (OpenStreetMap)", "POI of this area (OpenStreetMap)"))
-                    }
-                    TextButton(enabled = !photoFetchBusy, onClick = { photoFetchTick++ }) {
-                        Text(
-                            if (photoFetchBusy) {
-                                tr("Загрузка фото…", "Fetching photos…")
-                            } else {
-                                tr("Фото Wikimedia этой области", "Wikimedia photos of this area")
-                            },
-                        )
-                    }
-                    TextButton(enabled = !zonesFetchBusy, onClick = { zonesFetchTick++ }) {
-                        Text(
-                            if (zonesFetchBusy) {
-                                tr("Загрузка зон ООПТ…", "Fetching protected zones…")
-                            } else {
-                                tr("Зоны ООПТ этой области (OSM)", "Protected zones here (OSM)")
-                            },
-                        )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr("Рельеф (тени и уклоны)", "Terrain (hillshade and slopes)"), modifier = Modifier.weight(1f))
-                        Switch(
-                            checked = settings.hillshade || settings.slopeOverlay,
-                            onCheckedChange = { on ->
-                                onSettingsChange(settings.copy(hillshade = on, slopeOverlay = on))
-                            },
-                        )
-                    }
-                    Text(
-                        tr("Видимость рельефа: ", "Terrain visibility: ") +
-                            "${(settings.demOpacity * 100).roundToInt()}%",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Slider(
-                        value = settings.demOpacity,
-                        // Moving the slider implies "show me the relief" вЂ” otherwise it looks broken.
-                        onValueChange = {
-                            onSettingsChange(settings.copy(demOpacity = it, hillshade = true, slopeOverlay = true))
-                        },
-                        valueRange = 0.1f..1f,
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr("Особые зоны (ООПТ)", "Special zones (protected)"), modifier = Modifier.weight(1f))
-                        Switch(
-                            checked = settings.showProtected,
-                            onCheckedChange = { onSettingsChange(settings.copy(showProtected = it)) },
-                        )
-                    }
-                    Text(
-                        tr("Видимость зон: ", "Zone visibility: ") +
-                            "${(settings.zoneOpacity * 100).roundToInt()}%",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Slider(
-                        value = settings.zoneOpacity,
-                        onValueChange = { onSettingsChange(settings.copy(zoneOpacity = it, showProtected = true)) },
-                        valueRange = 0.1f..1f,
-                    )
-                }
-            },
-            confirmButton = { TextButton(onClick = { areaDataDialog = false }) { Text(tr("Закрыть", "Close")) } },
+        val missing =
+            ru.azimut.app.core.dem.DataNeeds
+                .missing(demStore, center.lat, center.lon, zoneFilesLoaded)
+        if (missing.isEmpty()) {
+            message = areaDataUpToDateMessage
+        } else {
+            dataOfferNeeds = missing
+        }
+    }
+
+    if (areaDataDialog) {
+        MapAreaDataDialog(
+            settings = settings,
+            onSettingsChange = onSettingsChange,
+            onRequestData = ::requestAreaData,
+            onPoiFetch = { poiFetchTick++ },
+            onPhotoFetch = { photoFetchTick++ },
+            onZonesFetch = { zonesFetchTick++ },
+            photoFetchBusy = photoFetchBusy,
+            zonesFetchBusy = zonesFetchBusy,
+            onDismiss = { areaDataDialog = false },
         )
     }
 

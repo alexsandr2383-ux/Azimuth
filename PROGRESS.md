@@ -1483,3 +1483,12 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
 - Из `MapScreen` убраны ставшие неиспользуемыми импорты (`offset`, `size`).
 - Проверки: `desktopTest`, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
   `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
+
+### Разбор MapScreen: диалоги кнопок и «Данные района» (2026-12-06, 21:15)
+
+- `MapButtonsDialog` («Кнопки на экране») и `MapAreaDataDialog` («Данные района»: DEM/POI/фото/зоны,
+  ползунки рельефа и зон) вынесены в `MapSettingsDialogs.kt`; загрузка данных осталась локальной
+  функцией `requestAreaData()` в `MapScreen`.
+- `MapScreen.kt` — 2069 строк (в начале разбора было 2391).
+- Проверки: `desktopTest`, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
+  `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
