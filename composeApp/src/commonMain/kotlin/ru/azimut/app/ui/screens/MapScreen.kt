@@ -43,6 +43,7 @@ import ru.azimut.app.core.ai.PlaceMatcher
 import ru.azimut.app.core.ai.VoiceCommand
 import ru.azimut.app.core.ai.VoiceCommands
 import ru.azimut.app.core.ai.VoiceIntent
+import ru.azimut.app.core.geocode.Geocoder
 import ru.azimut.app.core.log.AppLog
 import ru.azimut.app.core.platform.PlatformLocation
 import ru.azimut.app.core.fuel.FuelRangeResult
@@ -764,6 +765,35 @@ fun MapScreen(
         return PlaceMatcher.find(query, places)
     }
 
+    val voiceSearchingPrefix = tr("Ищу: ", "Searching: ")
+
+    /** Local saved-point match first, then an online Nominatim search. */
+    fun geoResolve(
+        query: String,
+        onFound: (NamedPlace) -> Unit,
+    ) {
+        val local = findPlaceByName(query)
+        if (local != null) {
+            onFound(local)
+            return
+        }
+        transientHint = voiceSearchingPrefix + query
+        routeScope.launch {
+            val hits =
+                Geocoder.search(
+                    query,
+                    lang = if (settings.language == "en") "en" else "ru",
+                    limit = 3,
+                )
+            if (hits.isEmpty()) {
+                transientHint = voicePlaceNotFound + query + "»"
+            } else {
+                val hit = hits.first()
+                onFound(NamedPlace(hit.name, hit.lat, hit.lon))
+            }
+        }
+    }
+
     fun executeVoiceCommand(text: String) {
         val intent = VoiceCommands.parseIntent(text)
         AppLog.debug("VOICE", "recognized=\"" + text + "\" intent=" + intent)
@@ -799,38 +829,33 @@ fun MapScreen(
                     VoiceCommand.CANCEL -> Unit
                 }
             is VoiceIntent.RouteTo -> {
-                val place = findPlaceByName(intent.place)
                 val from = currentGeo
                 if (from == null) {
                     transientHint = noFixMessage
-                } else if (place == null) {
-                    transientHint = voicePlaceNotFound + intent.place + "»"
                 } else {
-                    val target = GeoPoint(place.lat, place.lon)
-                    route.from = from
-                    route.to = target
-                    route.via = emptyList()
-                    buildRoute(from, target)
+                    geoResolve(intent.place) { place ->
+                        val target = GeoPoint(place.lat, place.lon)
+                        route.from = from
+                        route.to = target
+                        route.via = emptyList()
+                        buildRoute(from, target)
+                    }
                 }
             }
             is VoiceIntent.DistanceTo -> {
-                val place = findPlaceByName(intent.place)
                 val from = currentGeo
                 if (from == null) {
                     transientHint = noFixMessage
-                } else if (place == null) {
-                    transientHint = voicePlaceNotFound + intent.place + "»"
                 } else {
-                    transientHint =
-                        voiceToPrefix + place.name + ": " +
-                        formatDistance(distanceMeters(from, GeoPoint(place.lat, place.lon)))
+                    geoResolve(intent.place) { place ->
+                        transientHint =
+                            voiceToPrefix + place.name + ": " +
+                            formatDistance(distanceMeters(from, GeoPoint(place.lat, place.lon)))
+                    }
                 }
             }
             is VoiceIntent.ShowPlace -> {
-                val place = findPlaceByName(intent.place)
-                if (place == null) {
-                    transientHint = voicePlaceNotFound + intent.place + "»"
-                } else {
+                geoResolve(intent.place) { place ->
                     gotoTarget = GeoPoint(place.lat, place.lon)
                     gotoKey++
                     transientHint = voiceFoundPrefix + place.name
