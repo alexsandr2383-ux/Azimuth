@@ -1414,7 +1414,22 @@ fun MapScreen(
             followLocation = orientation == "course",
             downloadCorridor = corridorRequest,
             onDownloadCorridorDone = { corridorRequest = null },
-            onWaypointTap = { wp -> selectedWaypoint = wp },
+            onWaypointTap = { wp ->
+                // While the route asks for a point, a marker tap picks that waypoint instead of
+                // opening its card: otherwise the choice mode stayed on with nothing picked.
+                val target = pickTarget
+                if (target != null) {
+                    val point = GeoPoint(wp.lat, wp.lon, wp.altitude)
+                    when (target) {
+                        RouteTarget.FROM -> routeFrom = point
+                        RouteTarget.TO -> routeTo = point
+                    }
+                    pickTarget = null
+                    planSheetOpen = true
+                } else {
+                    selectedWaypoint = wp
+                }
+            },
             onTap = { point ->
                 transientHint = null
                 val target = pickTarget
@@ -1807,11 +1822,17 @@ fun MapScreen(
                 onOpenRoute = {
                     // The route sheet is the only route entry: no separate dialog or screen.
                     planSheetOpen = true
+                    // A stale "pick a point" mode must not survive entering the scenario.
+                    pickTarget = null
                     secondaryMenu = null
                 },
                 onOrientationReset = { orientationReset++ },
                 onRecenter = { recenter++ },
-                onShowMenuChange = { showMenu = it },
+                onShowMenuChange = { open ->
+                    showMenu = open
+                    // The menu is a new intent: drop any half-finished "pick a point" mode.
+                    if (open) pickTarget = null
+                },
                 onOpenJournal = onOpenJournal,
                 onOpenSettings = onOpenSettings,
                 onOpenHelp = onOpenHelp,
@@ -1869,7 +1890,10 @@ fun MapScreen(
                 onRouteCollapsedChange = { routeCollapsed = it },
                 fuelText = fuelText,
                 onClearRoute = { clearRoute() },
-                onRouteSettings = { planSheetOpen = true },
+                onRouteSettings = {
+                    pickTarget = null
+                    planSheetOpen = true
+                },
                 onSaveRoute = { planNameFor = it },
                 onFollowRoute = { result ->
                     onShowTrack(
