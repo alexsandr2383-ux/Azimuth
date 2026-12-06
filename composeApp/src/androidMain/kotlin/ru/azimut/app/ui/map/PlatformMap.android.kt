@@ -207,6 +207,23 @@ actual fun PlatformMap(
                         }
                         mapLibreMap.addOnMapClickListener { latLng ->
                             val screen = mapLibreMap.projection.toScreenLocation(latLng)
+                            // A tap on a cluster zooms into it (OsmAnd-style); single points open
+                            // their card instead.
+                            val cluster = mapLibreMap.queryRenderedFeatures(screen, "waypoints-cluster")
+                            if (cluster.isNotEmpty()) {
+                                val centre = cluster.firstOrNull()?.geometry() as? Point
+                                if (centre != null) {
+                                    val nextZoom = (mapLibreMap.cameraPosition.zoom + 2.0).coerceAtMost(18.0)
+                                    mapLibreMap.easeCamera(
+                                        CameraUpdateFactory.newLatLngZoom(
+                                            LatLng(centre.latitude(), centre.longitude()),
+                                            nextZoom,
+                                        ),
+                                        250,
+                                    )
+                                }
+                                return@addOnMapClickListener true
+                            }
                             val features = mapLibreMap.queryRenderedFeatures(screen, "waypoints-layer")
                             val wpId = features.firstOrNull()?.getStringProperty("id")
                             val wp = wpId?.let { id -> waypointsState.firstOrNull { it.id == id } }
