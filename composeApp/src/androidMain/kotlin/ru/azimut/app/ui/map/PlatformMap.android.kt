@@ -995,19 +995,21 @@ private fun ensureSources(
                 .CircleLayer("waypoints-cluster", "waypoints-src")
                 .withProperties(
                     PropertyFactory.circleColor("#1E88E5"),
-                    PropertyFactory.circleOpacity(0.9f),
+                    // Semi-transparent and screen-size stable: at a distance the circles used to
+                    // grow with point_count (more merged points) and cover the whole map.
+                    PropertyFactory.circleOpacity(0.7f),
                     PropertyFactory.circleRadius(
                         Expression.interpolate(
                             Expression.linear(),
-                            Expression.get("point_count"),
-                            Expression.stop(2f, 14f),
-                            Expression.stop(50f, 20f),
-                            Expression.stop(500f, 28f),
+                            Expression.zoom(),
+                            Expression.stop(13f, 11f),
+                            Expression.stop(14f, 14f),
                         ),
                     ),
-                    PropertyFactory.circleStrokeWidth(2f),
+                    PropertyFactory.circleStrokeWidth(1.5f),
                     PropertyFactory.circleStrokeColor("#FFFFFF"),
-                ).withFilter(Expression.has("point_count")),
+                ).withFilter(Expression.has("point_count"))
+                .apply { minZoom = 13f },
         )
         style.addLayer(
             org.maplibre.android.style.layers
@@ -1018,15 +1020,16 @@ private fun ensureSources(
                     PropertyFactory.textSize(
                         Expression.interpolate(
                             Expression.linear(),
-                            Expression.get("point_count"),
-                            Expression.stop(2f, 12f),
-                            Expression.stop(500f, 15f),
+                            Expression.zoom(),
+                            Expression.stop(13f, 10f),
+                            Expression.stop(14f, 11.5f),
                         ),
                     ),
                     PropertyFactory.textColor("#FFFFFF"),
                     PropertyFactory.textAllowOverlap(true),
                     PropertyFactory.textIgnorePlacement(true),
-                ).withFilter(Expression.has("point_count")),
+                ).withFilter(Expression.has("point_count"))
+                .apply { minZoom = 13f },
         )
         style.addLayer(
             org.maplibre.android.style.layers
