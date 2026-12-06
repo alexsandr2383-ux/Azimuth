@@ -9,7 +9,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -331,22 +330,7 @@ fun MapScreen(
     val nearPointPrefix = tr("Точка рядом: ", "Waypoint nearby: ")
     val heading by ru.azimut.app.core.platform.PlatformHeading.heading
         .collectAsState()
-    DisposableEffect(settings.headingSmoothing) {
-        // Compass runs whenever the map is open: the location arrow needs it even
-        // when just turning in place, not only during navigation.
-        if (ru.azimut.app.core.platform.PlatformHeading.available) {
-            ru.azimut.app.core.platform.PlatformHeading
-                .start(settings.headingSmoothing)
-        } else {
-            ru.azimut.app.core.platform.PlatformHeading
-                .stop()
-        }
-        // Leaving the map screen must release the compass sensor too.
-        onDispose {
-            ru.azimut.app.core.platform.PlatformHeading
-                .stop()
-        }
-    }
+    HeadingEffect(settings.headingSmoothing)
 
     // --- Unified "Загрузить?" funnel: one scanner, one dialog, one downloader ---
     var dataOfferShown by rememberSaveable { mutableStateOf(false) }
@@ -1001,20 +985,8 @@ fun MapScreen(
                 buildRoute(from, road)
             },
         )
-        LaunchedEffect(camera) {
-            val c = camera ?: return@LaunchedEffect
-            if (PlatformInfo.isDesktop) return@LaunchedEffect
-            delay(1_000)
+        CameraPersistenceEffect(camera) { c ->
             changeSettings(latestSettings.copy(mapCenterLat = c.lat, mapCenterLon = c.lon, mapZoom = c.zoom))
-        }
-        DisposableEffect(Unit) {
-            onDispose {
-                if (!PlatformInfo.isDesktop) {
-                    camera?.let { c ->
-                        changeSettings(latestSettings.copy(mapCenterLat = c.lat, mapCenterLon = c.lon, mapZoom = c.zoom))
-                    }
-                }
-            }
         }
         PlatformMap(
             modifier = Modifier.fillMaxSize(),

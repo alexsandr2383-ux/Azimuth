@@ -1598,3 +1598,12 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
 - `MapScreen.kt` — 1736 строк (в начале разбора 2391).
 - Проверки: `desktopTest` 231, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
   `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
+
+### Разбор MapScreen: компас и сохранение позиции карты (2026-12-06, 23:25)
+
+- Жизненный цикл компаса (`HeadingEffect`) и сохранение позиции карты на телефоне
+  (`CameraPersistenceEffect`: дебаунс 1 с + сохранение на dispose) вынесены в
+  `MapEnvironmentEffects.kt`; на `PlatformInfo.isDesktop` поведение прежнее.
+- `MapScreen.kt` — 1709 строк (в начале разбора 2391).
+- Проверки: `desktopTest` 231, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
+  `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
