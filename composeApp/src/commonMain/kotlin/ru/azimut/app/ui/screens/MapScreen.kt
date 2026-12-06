@@ -1590,82 +1590,47 @@ fun MapScreen(
         }
     }
 
-    if (showStartRecording) {
-        StartRecordingDialog(
-            settings = settings,
-            onSettingsChange = onSettingsChange,
-            onStart = {
-                showStartRecording = false
-                startRecordingOrExplain()
-            },
-            onDismiss = { showStartRecording = false },
-        )
-    }
-    continueCandidate?.let { last ->
-        ContinueOrNewDialog(
-            lastTrackName = last.name,
-            onContinue = {
-                continueCandidate = null
-                startRecordingOrExplain(last)
-            },
-            onNew = {
-                continueCandidate = null
-                showStartRecording = true
-            },
-            onDismiss = { continueCandidate = null },
-        )
-    }
-    if (showStopRecording) {
-        StopRecordingDialog(
-            onStop = {
-                showStopRecording = false
-                RecordingControl.stop()
-            },
-            onDismiss = { showStopRecording = false },
-        )
-    }
+    MapRecordingDialogs(
+        settings = settings,
+        onSettingsChange = onSettingsChange,
+        showStart = showStartRecording,
+        continueCandidate = continueCandidate,
+        showStop = showStopRecording,
+        onStart = {
+            showStartRecording = false
+            startRecordingOrExplain()
+        },
+        onContinue = { last ->
+            continueCandidate = null
+            startRecordingOrExplain(last)
+        },
+        onNew = {
+            continueCandidate = null
+            showStartRecording = true
+        },
+        onDismissStart = { showStartRecording = false },
+        onDismissContinue = { continueCandidate = null },
+        onDismissStop = { showStopRecording = false },
+    )
 
-    picked?.let { point ->
-        AddPointDialog(
-            point = point,
-            photoQuality = settings.photoQuality,
-            voiceEnabled = settings.voiceNotes,
-            onDismiss = { picked = null },
-            onConfirm = { name, description, photos, voiceNotes, type ->
-                onAddPoint(
-                    Waypoint(
-                        id = "wp-${Clock.System.now().toEpochMilliseconds()}",
-                        name = name.ifBlank { waypointName },
-                        description = description,
-                        lat = point.lat,
-                        lon = point.lon,
-                        altitude = point.altitude,
-                        createdAt = Clock.System.now().toEpochMilliseconds(),
-                        category = type,
-                        photos = photos,
-                        voiceNotes = voiceNotes,
-                    ),
-                )
-                picked = null
-                message = waypointSavedMessage
-            },
-        )
-    }
-
-    selectedWaypoint?.let { wp ->
-        WaypointInfoDialog(
-            waypoint = wp,
-            onDismiss = { selectedWaypoint = null },
-            onDelete = {
-                onDeletePoint(wp)
-                selectedWaypoint = null
-            },
-            onNavigate = {
-                navTarget.value = wp
-                selectedWaypoint = null
-            },
-        )
-    }
+    MapPointDialogs(
+        settings = settings,
+        picked = picked,
+        waypointName = waypointName,
+        selectedWaypoint = selectedWaypoint,
+        onAddPoint = onAddPoint,
+        onDismissPicked = { picked = null },
+        onSaved = { message = waypointSavedMessage },
+        onDeletePoint = { wp ->
+            onDeletePoint(wp)
+            selectedWaypoint = null
+        },
+        onNavigate = { wp ->
+            navTarget.value = wp
+            selectedWaypoint = null
+        },
+        onDismissWaypoint = { selectedWaypoint = null },
+    )
 
     if (exitArmed) ExitHintOverlay(exitHint)
     message?.let { text ->

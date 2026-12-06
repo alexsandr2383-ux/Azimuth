@@ -1534,3 +1534,14 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
   на месте.
 - Проверки: `desktopTest` 231, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
   `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
+
+### Разбор MapScreen: диалоги записи и точек (2026-12-06, 22:15)
+
+- `StartRecordingDialog`/`ContinueOrNewDialog`/`StopRecordingDialog` собраны в `MapRecordingDialogs`,
+  `AddPointDialog`/`WaypointInfoDialog` — в `MapPointDialogs` (новый `MapDialogHosts.kt`);
+  `MapScreen` только передаёт состояние и колбэки.
+- `MapScreen.kt` — 1900 строк (в начале разбора 2391).
+- Проверено на ПК: кнопка REC открывает диалог «Запись трека» (Экономно/Хорошая точность/Быстрая
+  запись), «Отмена» закрывает.
+- Проверки: `desktopTest` 231, `ktlintCheck`, `detekt`, `:androidApp:testDebugUnitTest`,
+  `assembleDebug`, `createDistributable` — BUILD SUCCESSFUL.
