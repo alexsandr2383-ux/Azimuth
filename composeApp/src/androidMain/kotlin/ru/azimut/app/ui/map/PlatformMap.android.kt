@@ -986,6 +986,8 @@ private fun ensureSources(
                 GeoJsonOptions()
                     .withCluster(true)
                     .withClusterRadius(50)
+                    // Clusters live up to z14 and break at z15, where single icons and names
+                    // take over (waypoints-layer minZoom = 15).
                     .withClusterMaxZoom(14),
             ),
         )
@@ -1002,14 +1004,14 @@ private fun ensureSources(
                         Expression.interpolate(
                             Expression.linear(),
                             Expression.zoom(),
-                            Expression.stop(13f, 11f),
-                            Expression.stop(14f, 14f),
+                            Expression.stop(10f, 10f),
+                            Expression.stop(13f, 11.5f),
+                            Expression.stop(15f, 13f),
                         ),
                     ),
                     PropertyFactory.circleStrokeWidth(1.5f),
                     PropertyFactory.circleStrokeColor("#FFFFFF"),
-                ).withFilter(Expression.has("point_count"))
-                .apply { minZoom = 13f },
+                ).withFilter(Expression.has("point_count")),
         )
         style.addLayer(
             org.maplibre.android.style.layers
@@ -1021,15 +1023,14 @@ private fun ensureSources(
                         Expression.interpolate(
                             Expression.linear(),
                             Expression.zoom(),
-                            Expression.stop(13f, 10f),
-                            Expression.stop(14f, 11.5f),
+                            Expression.stop(10f, 9.5f),
+                            Expression.stop(15f, 11.5f),
                         ),
                     ),
                     PropertyFactory.textColor("#FFFFFF"),
                     PropertyFactory.textAllowOverlap(true),
                     PropertyFactory.textIgnorePlacement(true),
-                ).withFilter(Expression.has("point_count"))
-                .apply { minZoom = 13f },
+                ).withFilter(Expression.has("point_count")),
         )
         style.addLayer(
             org.maplibre.android.style.layers
@@ -1067,7 +1068,9 @@ private fun ensureSources(
                     PropertyFactory.textAllowOverlap(false),
                     PropertyFactory.textIgnorePlacement(false),
                 ).withFilter(Expression.not(Expression.has("point_count")))
-                .apply { minZoom = 10f },
+                // Single points and names appear only when clusters end at z15; below that the
+                // numbered circles carry the overview and stray labels do not clutter the map.
+                .apply { minZoom = 15f },
         )
     }
     if (style.getSource("location-src") == null) {
