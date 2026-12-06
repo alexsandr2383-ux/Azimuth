@@ -43,6 +43,7 @@ import ru.azimut.app.core.ai.PlaceMatcher
 import ru.azimut.app.core.ai.VoiceCommand
 import ru.azimut.app.core.ai.VoiceCommands
 import ru.azimut.app.core.ai.VoiceIntent
+import ru.azimut.app.core.log.AppLog
 import ru.azimut.app.core.platform.PlatformLocation
 import ru.azimut.app.core.fuel.FuelRangeResult
 import ru.azimut.app.core.fuel.fuelRange
@@ -764,8 +765,9 @@ fun MapScreen(
 
     fun executeVoiceCommand(text: String) {
         val intent = VoiceCommands.parseIntent(text)
+        AppLog.debug("VOICE", "recognized=\"" + text + "\" intent=" + intent)
         when (intent) {
-            null -> transientHint = voiceUnknownMessage
+            null -> transientHint = voiceUnknownMessage + " «" + text + "»"
             is VoiceIntent.Simple ->
                 when (intent.command) {
                     VoiceCommand.START_RECORDING -> onRecPressed()

@@ -67,23 +67,32 @@ object VoiceCommands {
     private val routePrefixes =
         listOf(
             "построй маршрут до",
+            "покажи маршрут до",
             "маршрут до",
             "проложи маршрут до",
             "проложи до",
             "веди до",
+            "маршрут в",
+            "веди в",
             "построй до",
             "route to",
             "navigate to",
             "build route to",
+            "show route to",
         )
     private val distancePrefixes =
         listOf(
             "какое расстояние до",
+            "покажи расстояние до",
             "расстояние до",
+            "сколько километров до",
             "сколько до",
+            "далеко ли до",
+            "как далеко до",
             "далеко до",
             "distance to",
             "how far to",
+            "how far is",
         )
 
     /** Structured parse: route/distance intents first, then the fixed actions. */
