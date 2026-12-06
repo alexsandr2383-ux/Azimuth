@@ -65,8 +65,9 @@
    `MapDataOfferFunnel`, `MapRecordingEffects`, `MapTrackGradesEffects`, `MapTerrainEffects`,
    `MapTripWarningsEffects`, `MapPoiDownload`, `MapEnvironmentEffects`, `MapPlanNaming`,
    `RoutePlanState`, `RouteCardTexts`). Дальше — только через holder состояния, отдельная задача.
-2. Поле: прогнать коридор Сусанина на устройстве (район с данными BRouter, но без пути) —
-   янтарная карточка, via-точки, сообщение «слишком близко».
+2. Поле: прогнать коридор Сусанина на устройстве — пошаговый чек-лист и признаки в
+   `SUSANIN-CHECK.md` (район с данными BRouter, но без пути; янтарная карточка, via-точки,
+   «слишком близко»).
 3. Поле: проверить импорт фото Wikimedia в городе (на телефоне запрос проходит, в лесной точке
    Commons честно пуст). Зоны ООПТ уже проверены: грузятся, крэшей нет.
 
