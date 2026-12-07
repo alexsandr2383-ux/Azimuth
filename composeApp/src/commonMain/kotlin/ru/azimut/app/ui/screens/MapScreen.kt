@@ -2,6 +2,7 @@ package ru.azimut.app.ui.screens
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.filled.List
@@ -19,6 +20,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -220,6 +222,8 @@ fun MapScreen(
     var voiceHint by remember { mutableStateOf<String?>(null) }
     var showVoiceText by remember { mutableStateOf(false) }
     var showVoiceTraining by remember { mutableStateOf(false) }
+    var showDeveloper by remember { mutableStateOf(false) }
+    var debugBadgeText by remember { mutableStateOf<String?>(null) }
     // Leaving the map (journal/menu) must close the microphone session: a late recognition
     // result would otherwise execute a command on a screen the user already left.
     DisposableEffect(Unit) {
@@ -1045,6 +1049,26 @@ fun MapScreen(
         var camera by remember { mutableStateOf<MapCamera?>(null) }
         var recenter by remember { mutableStateOf(0) }
         var handledLocate by remember { mutableStateOf(0L) }
+        // Debug zoom badge: appears when the zoom changes (or the centre moves, if enabled),
+        // then hides itself 3 s after the last change.
+        val badgeKey: Any? = if (settings.debugCenterBadge) camera else camera?.zoom
+        LaunchedEffect(badgeKey, settings.debugZoomBadge, settings.debugCenterBadge) {
+            val c = camera
+            if (c == null || !settings.debugZoomBadge) {
+                debugBadgeText = null
+                return@LaunchedEffect
+            }
+            debugBadgeText =
+                buildString {
+                    append(formatZoom(c.zoom))
+                    if (settings.debugCenterBadge) {
+                        append(" · ")
+                        append(formatCenter(c.lat, c.lon))
+                    }
+                }
+            delay(3000)
+            if (camera == c) debugBadgeText = null
+        }
         LaunchedEffect(locateRequest, currentGeo) {
             if (locateRequest > handledLocate && currentGeo != null) {
                 handledLocate = locateRequest
@@ -1363,6 +1387,21 @@ fun MapScreen(
             // Small self-hiding hint (no dialog): disappears on its own or on the next interaction.
             transientHint?.let { MapHintChip(it) }
             voiceHint?.let { MapHintChip(it) }
+            debugBadgeText?.let {
+                ZoomDebugChip(
+                    it,
+                    Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
+                )
+            }
+            if (showDeveloper) {
+                DeveloperDialog(
+                    settings = settings,
+                    onSettingsChange = onSettingsChange,
+                    zoom = camera?.zoom,
+                    center = camera,
+                    onDismiss = { showDeveloper = false },
+                )
+            }
             WaypointCompassChip(
                 target = navTarget.value,
                 currentGeo = currentGeo,
@@ -1610,6 +1649,7 @@ fun MapScreen(
                     if (!PlatformInfo.isDesktop && voiceListening) PlatformSpeech.stop()
                 },
                 onVoiceTraining = { showVoiceTraining = true },
+                onDeveloper = { showDeveloper = true },
             )
 
             // Bottom info

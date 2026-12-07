@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Download
@@ -105,6 +106,8 @@ internal fun MapMenuSheet(
     onButtonsLayout: () -> Unit = {},
     /** Opens the voice-command training dialog; null hides the row. */
     onVoiceTraining: (() -> Unit)? = null,
+    /** Opens the developer tools dialog; null hides the row. */
+    onDeveloper: (() -> Unit)? = null,
     /** Records a voice note as a new point at the current position; null hides the row. */
     onVoiceNote: (() -> Unit)? = null,
     /** Downloads map tiles along the shown track/route; null hides the row. */
@@ -228,6 +231,16 @@ internal fun MapMenuSheet(
                 subtitle = tr("что показывать поверх карты", "what to show over the map"),
             )
             MenuDivider()
+            if (onDeveloper != null) {
+                MenuRow(
+                    Icons.Filled.BugReport,
+                    Color(0xFFB91C1C),
+                    tr("Для разработчиков", "Developer tools"),
+                    onDeveloper,
+                    subtitle = tr("зум и экспериментальные инструменты", "zoom and experimental tools"),
+                )
+                MenuDivider()
+            }
             if (onVoiceTraining != null) {
                 MenuRow(
                     Icons.Filled.RecordVoiceOver,

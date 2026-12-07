@@ -77,6 +77,8 @@ internal fun BoxScope.MapControlStack(
     onVoiceRelease: (() -> Unit)? = null,
     /** Menu row that opens the voice-command training dialog. */
     onVoiceTraining: (() -> Unit)? = null,
+    /** Menu row that opens the developer tools dialog. */
+    onDeveloper: (() -> Unit)? = null,
     onOpenJournal: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenHelp: () -> Unit,
@@ -325,6 +327,13 @@ internal fun BoxScope.MapControlStack(
                 onButtonsLayout = onButtonsLayout,
                 onVoiceTraining =
                     onVoiceTraining?.let { open ->
+                        {
+                            onShowMenuChange(false)
+                            open()
+                        }
+                    },
+                onDeveloper =
+                    onDeveloper?.let { open ->
                         {
                             onShowMenuChange(false)
                             open()

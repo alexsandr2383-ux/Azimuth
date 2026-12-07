@@ -1,0 +1,143 @@
+package ru.azimut.app.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import ru.azimut.app.core.model.AppSettings
+import ru.azimut.app.ui.map.MapCamera
+import ru.azimut.app.ui.tr
+
+/**
+ * Developer tools: experimental switches that are too rough for the normal settings screen.
+ * Everything here is opt-in and safe to toggle; the zoom badge is the first tool.
+ */
+@Composable
+internal fun DeveloperDialog(
+    settings: AppSettings,
+    onSettingsChange: (AppSettings) -> Unit,
+    zoom: Double?,
+    center: MapCamera?,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("Для разработчиков", "Developer tools")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    tr(
+                        "Экспериментальные инструменты. Здесь будем добавлять то, что нужно для отладки.",
+                        "Experimental tools. Debug-only helpers will be added here.",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                DeveloperSwitch(
+                    title = tr("Показывать зум карты", "Show map zoom"),
+                    subtitle = tr("на 3 секунды после изменения", "for 3 seconds after it changes"),
+                    checked = settings.debugZoomBadge,
+                ) { onSettingsChange(settings.copy(debugZoomBadge = it)) }
+                DeveloperSwitch(
+                    title = tr("Показывать координаты центра", "Show centre coordinates"),
+                    subtitle = tr("координаты в той же плашке", "coordinates in the same badge"),
+                    checked = settings.debugCenterBadge,
+                ) { onSettingsChange(settings.copy(debugCenterBadge = it)) }
+                HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                Text(
+                    buildString {
+                        append(tr("Сейчас: зум ", "Now: zoom "))
+                        append(zoom?.let(::formatZoom) ?: "—")
+                        if (settings.debugCenterBadge) {
+                            append(" · ")
+                            append(center?.let { formatCenter(it.lat, it.lon) } ?: "—")
+                        }
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(tr("Закрыть", "Close")) }
+        },
+    )
+}
+
+@Composable
+private fun DeveloperSwitch(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { onChange(!checked) }
+            .padding(vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/** One decimal is enough to see 9.4 vs 9.6 while debugging zoom thresholds. */
+internal fun formatZoom(zoom: Double): String = "z " + (kotlin.math.round(zoom * 10.0) / 10.0)
+
+internal fun formatCenter(
+    lat: Double,
+    lon: Double,
+): String = fixed4(lat) + ", " + fixed4(lon)
+
+private fun fixed4(value: Double): String {
+    val scaled = kotlin.math.round(value * 10_000).toLong()
+    val sign = if (scaled < 0) "-" else ""
+    val abs = kotlin.math.abs(scaled)
+    val frac = (abs % 10_000).toString().padStart(4, '0')
+    return "$sign${abs / 10_000}.$frac"
+}
+
+/** Small transient chip; the caller controls when it appears and disappears. */
+@Composable
+internal fun ZoomDebugChip(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = MapPanelColor.copy(alpha = 0.88f),
+        contentColor = MapPanelContent,
+        shadowElevation = 3.dp,
+    ) {
+        Text(
+            text,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.Center,
+        )
+    }
+}

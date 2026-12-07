@@ -245,6 +245,10 @@ data class AppSettings(
     val proximityAlerts: Boolean = false,
     /** Map menu shows every item; compact shows only the frequent ones. */
     val menuDetailed: Boolean = false,
+    /** Developer tools: transient zoom badge while the map is zoomed (auto-hides in 3 s). */
+    val debugZoomBadge: Boolean = true,
+    /** Developer tools: also show the map centre coordinates in the same badge. */
+    val debugCenterBadge: Boolean = false,
     /** Settings screen shows every section; compact hides the rarely used ones. */
     val detailedSettings: Boolean = false,
     /** Optional AI advisor (cloud LLM) — off by default, key entered by the user. */
