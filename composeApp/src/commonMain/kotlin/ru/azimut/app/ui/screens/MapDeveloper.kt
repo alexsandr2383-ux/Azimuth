@@ -58,6 +58,11 @@ internal fun DeveloperDialog(
                     subtitle = tr("координаты в той же плашке", "coordinates in the same badge"),
                     checked = settings.debugCenterBadge,
                 ) { onSettingsChange(settings.copy(debugCenterBadge = it)) }
+                DeveloperSwitch(
+                    title = tr("Показывать вершины", "Show peaks"),
+                    subtitle = tr("пики OSM с высотой, с z11.4", "OSM peaks with elevation, from z11.4"),
+                    checked = settings.debugShowPeaks,
+                ) { onSettingsChange(settings.copy(debugShowPeaks = it)) }
                 HorizontalDivider(Modifier.padding(vertical = 6.dp))
                 Text(
                     buildString {

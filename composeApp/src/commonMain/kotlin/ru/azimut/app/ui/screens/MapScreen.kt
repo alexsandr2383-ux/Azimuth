@@ -1269,6 +1269,7 @@ fun MapScreen(
             overlayOpacity = settings.overlayOpacity,
             cacheOnly = settings.cacheOnly,
             showPois = settings.showPois,
+            showPeaks = settings.debugShowPeaks,
             mapBearing = mapBearing,
             orientationResetKey = orientationReset,
             onCameraBearingChange = { cameraBearing = it },

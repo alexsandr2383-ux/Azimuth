@@ -141,6 +141,7 @@ actual fun PlatformMap(
     shownTrackGaps: List<Pair<GeoPoint, GeoPoint>>,
     shownTrackGrades: List<Float>?,
     showPois: Boolean,
+    showPeaks: Boolean,
     mapBearing: Float,
     orientationResetKey: Int,
     onCameraBearingChange: (Float) -> Unit,

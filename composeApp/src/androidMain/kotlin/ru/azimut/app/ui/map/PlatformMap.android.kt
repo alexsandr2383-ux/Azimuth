@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -26,6 +27,7 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.net.ConnectivityReceiver
 import ru.azimut.app.core.model.ZoneStyle
+import ru.azimut.app.core.poi.Peaks
 import ru.azimut.app.ui.components.BG_TRACK_HEX_COLORS
 import ru.azimut.app.ui.components.GRADE_COLORS
 import ru.azimut.app.ui.components.LIVE_TRACK_HEX
@@ -46,7 +48,6 @@ import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PropertyFactory
-import org.maplibre.android.style.sources.GeoJsonOptions
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
@@ -83,6 +84,7 @@ actual fun PlatformMap(
     shownTrackGaps: List<Pair<GeoPoint, GeoPoint>>,
     shownTrackGrades: List<Float>?,
     showPois: Boolean,
+    showPeaks: Boolean,
     mapBearing: Float,
     orientationResetKey: Int,
     onCameraBearingChange: (Float) -> Unit,
@@ -197,23 +199,6 @@ actual fun PlatformMap(
                         }
                         mapLibreMap.addOnMapClickListener { latLng ->
                             val screen = mapLibreMap.projection.toScreenLocation(latLng)
-                            // A tap on a cluster zooms into it (OsmAnd-style); single points open
-                            // their card instead.
-                            val cluster = mapLibreMap.queryRenderedFeatures(screen, "waypoints-cluster")
-                            if (cluster.isNotEmpty()) {
-                                val centre = cluster.firstOrNull()?.geometry() as? Point
-                                if (centre != null) {
-                                    val nextZoom = (mapLibreMap.cameraPosition.zoom + 2.0).coerceAtMost(18.0)
-                                    mapLibreMap.easeCamera(
-                                        CameraUpdateFactory.newLatLngZoom(
-                                            LatLng(centre.latitude(), centre.longitude()),
-                                            nextZoom,
-                                        ),
-                                        250,
-                                    )
-                                }
-                                return@addOnMapClickListener true
-                            }
                             val features =
                                 mapLibreMap
                                     .queryRenderedFeatures(screen, "waypoints-layer")
@@ -495,7 +480,7 @@ actual fun PlatformMap(
     // Saved points: one GeoJSON source, clustered and collided by MapLibre itself. This replaces
     // a per-point Compose overlay: 7–8k points no longer cost the UI thread anything per frame.
     LaunchedEffect(waypoints, styleVersion) {
-        val source = map?.style?.getSourceAs<GeoJsonSource>("waypoints-src") ?: return@LaunchedEffect
+        val source = map?.style?.getSourceAs<GeoJsonSource>("waypoints-plain-src") ?: return@LaunchedEffect
         val fallbackIcon =
             "poi-" +
                 ru.azimut.app.core.model.PoiTypes.ALL
@@ -518,7 +503,6 @@ actual fun PlatformMap(
             }
         val collection = FeatureCollection.fromFeatures(features.toTypedArray())
         source.setGeoJson(collection)
-        map?.style?.getSourceAs<GeoJsonSource>("waypoints-plain-src")?.setGeoJson(collection)
     }
 
     // POI toggle used to be stored but never applied on Android: every layer stayed visible.
@@ -530,8 +514,34 @@ actual fun PlatformMap(
             } else {
                 org.maplibre.android.style.layers.Property.NONE
             }
-        listOf("waypoints-low", "waypoints-cluster", "waypoints-cluster-count", "waypoints-layer")
+        listOf("waypoints-low", "waypoints-layer")
             .forEach { id -> style.getLayer(id)?.setProperties(PropertyFactory.visibility(visibility)) }
+    }
+
+    // OSM peaks: cached regions are drawn immediately, missing areas are fetched as the map moves.
+    LaunchedEffect(styleVersion) {
+        map?.style?.let { fillPeaks(it) }
+    }
+    LaunchedEffect(showPeaks, styleVersion) {
+        val style = map?.style ?: return@LaunchedEffect
+        val visibility =
+            if (showPeaks) {
+                org.maplibre.android.style.layers.Property.VISIBLE
+            } else {
+                org.maplibre.android.style.layers.Property.NONE
+            }
+        style.getLayer("peaks-layer")?.setProperties(PropertyFactory.visibility(visibility))
+        if (!showPeaks) return@LaunchedEffect
+        while (true) {
+            val pos = map?.cameraPosition
+            val target = pos?.target
+            if (pos != null && target != null && pos.zoom >= 10.5) {
+                if (Peaks.ensureAround(target.latitude, target.longitude)) {
+                    fillPeaks(style)
+                }
+            }
+            delay(5000)
+        }
     }
 
     LaunchedEffect(currentLocation, headingDegrees, styleVersion) {
@@ -1111,83 +1121,17 @@ private fun ensureSources(
             ),
         )
     }
-    if (style.getSource("waypoints-src") == null) {
-        // Thousands of saved points: let MapLibre cluster and collide them natively (OsmAnd-style)
-        // instead of drawing one Compose marker per point.
-        style.addSource(
-            GeoJsonSource(
-                "waypoints-src",
-                FeatureCollection.fromFeatures(emptyArray()),
-                GeoJsonOptions()
-                    .withCluster(true)
-                    .withClusterRadius(50)
-                    // Clusters are a single zoom band: circles appear at z15 and break at z16,
-                    // where single icons and names take over (waypoints-layer minZoom = 16).
-                    .withClusterMaxZoom(12),
-            ),
-        )
+    if (style.getSource("waypoints-plain-src") == null) {
+        // Blue cluster circles were removed: they hid individual peaks and did not make the
+        // map cheaper. Every saved point is drawn from one unclustered source.
         ensurePoiIcons(style)
-        style.addLayer(
-            org.maplibre.android.style.layers
-                .CircleLayer("waypoints-cluster", "waypoints-src")
-                .withProperties(
-                    PropertyFactory.circleColor("#1E88E5"),
-                    // Semi-transparent and screen-size stable: at a distance the circles used to
-                    // grow with point_count (more merged points) and cover the whole map.
-                    PropertyFactory.circleOpacity(0.7f),
-                    PropertyFactory.circleRadius(
-                        Expression.interpolate(
-                            Expression.linear(),
-                            Expression.zoom(),
-                            Expression.stop(10f, 10f),
-                            Expression.stop(13f, 11.5f),
-                            Expression.stop(15f, 13f),
-                        ),
-                    ),
-                    PropertyFactory.circleStrokeWidth(1.5f),
-                    PropertyFactory.circleStrokeColor("#FFFFFF"),
-                ).withFilter(Expression.has("point_count"))
-                .apply {
-                    // District clusters: z8..11.6, then compact icons, then full icons.
-                    minZoom = 8f
-                    maxZoom = 11.6f
-                },
-        )
-        style.addLayer(
-            org.maplibre.android.style.layers
-                .SymbolLayer("waypoints-cluster-count", "waypoints-src")
-                .withProperties(
-                    PropertyFactory.textField(Expression.get("point_count")),
-                    PropertyFactory.textFont(arrayOf(POI_FONT)),
-                    PropertyFactory.textSize(
-                        Expression.interpolate(
-                            Expression.linear(),
-                            Expression.zoom(),
-                            Expression.stop(10f, 9.5f),
-                            Expression.stop(15f, 11.5f),
-                        ),
-                    ),
-                    PropertyFactory.textColor("#FFFFFF"),
-                    PropertyFactory.textAllowOverlap(true),
-                    PropertyFactory.textIgnorePlacement(true),
-                ).withFilter(Expression.has("point_count"))
-                .apply {
-                    // District clusters: z8..11.6, then compact icons, then full icons.
-                    minZoom = 8f
-                    maxZoom = 11.6f
-                },
-        )
-        // A second, unclustered copy for overview zooms: a clustered source emits only cluster
-        // features below maxZoom, so the low-zoom icon layer had nothing to draw.
         style.addSource(
             GeoJsonSource("waypoints-plain-src", FeatureCollection.fromFeatures(emptyArray())),
         )
-        style.addLayerBelow(
+        style.addLayer(
             org.maplibre.android.style.layers
                 .SymbolLayer("waypoints-low", "waypoints-plain-src")
                 .withProperties(
-                    // Individual points stay visible under the cluster circles: peaks and other
-                    // precise waypoints must not disappear just because they were grouped.
                     PropertyFactory.iconImage(Expression.get("icon")),
                     PropertyFactory.iconSize(0.5f),
                     PropertyFactory.iconAllowOverlap(false),
@@ -1196,7 +1140,6 @@ private fun ensureSources(
                     minZoom = 8f
                     maxZoom = 12f
                 },
-            "waypoints-cluster",
         )
         style.addLayer(
             org.maplibre.android.style.layers
@@ -1213,8 +1156,8 @@ private fun ensureSources(
                     ),
                     PropertyFactory.iconAllowOverlap(false),
                     PropertyFactory.iconIgnorePlacement(false),
-                    // Names are drawn by the engine with native collision handling (OsmAnd-style)
-                    // instead of a per-point Compose overlay. They start at z13 so z12 stays compact.
+                    // Names are drawn by the engine with native collision handling (OsmAnd-style).
+                    // They start at z13 so z12 stays compact.
                     PropertyFactory.textField(Expression.get("name")),
                     PropertyFactory.textFont(arrayOf(POI_FONT)),
                     PropertyFactory.textSize(
@@ -1233,9 +1176,30 @@ private fun ensureSources(
                     PropertyFactory.textOffset(arrayOf(0f, 1.1f)),
                     PropertyFactory.textAllowOverlap(false),
                     PropertyFactory.textIgnorePlacement(false),
-                )
-                // Full icons from z12; the clustered source only feeds the z8..11.6 circles.
-                .apply { minZoom = 12f },
+                ).apply { minZoom = 12f },
+        )
+    }
+    if (style.getSource("peaks-src") == null) {
+        style.addImage("peak-triangle", peakBitmap())
+        style.addSource(GeoJsonSource("peaks-src", FeatureCollection.fromFeatures(emptyArray())))
+        style.addLayer(
+            org.maplibre.android.style.layers
+                .SymbolLayer("peaks-layer", "peaks-src")
+                .withProperties(
+                    PropertyFactory.iconImage("peak-triangle"),
+                    PropertyFactory.iconSize(0.55f),
+                    PropertyFactory.iconAnchor(org.maplibre.android.style.layers.Property.ICON_ANCHOR_BOTTOM),
+                    PropertyFactory.textField(Expression.get("label")),
+                    PropertyFactory.textFont(arrayOf(POI_FONT)),
+                    PropertyFactory.textSize(11f),
+                    PropertyFactory.textColor("#4E342E"),
+                    PropertyFactory.textHaloColor("#FFF8E1"),
+                    PropertyFactory.textHaloWidth(1.5f),
+                    PropertyFactory.textAnchor(org.maplibre.android.style.layers.Property.TEXT_ANCHOR_TOP),
+                    PropertyFactory.textOffset(arrayOf(0f, 0.3f)),
+                    PropertyFactory.textAllowOverlap(false),
+                    PropertyFactory.textIgnorePlacement(false),
+                ).apply { minZoom = 11.4f },
         )
     }
     if (style.getSource("location-src") == null) {
@@ -1664,6 +1628,46 @@ internal fun locationArrowBitmap(): android.graphics.Bitmap {
     paint.style = android.graphics.Paint.Style.FILL
     paint.color = android.graphics.Color.parseColor("#1565C0")
     canvas.drawPath(arrow, paint)
+    return bmp
+}
+
+/** Loads cached peaks off the main thread and swaps them into the map source. */
+private suspend fun fillPeaks(style: org.maplibre.android.maps.Style) {
+    val features =
+        withContext(Dispatchers.Default) {
+            Peaks.all().map { peak ->
+                Feature.fromGeometry(Point.fromLngLat(peak.lon, peak.lat)).apply {
+                    addStringProperty(
+                        "label",
+                        if (peak.ele != null) "${peak.name}\n${peak.ele} м" else peak.name,
+                    )
+                }
+            }
+        }
+    style
+        .getSourceAs<GeoJsonSource>("peaks-src")
+        ?.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
+}
+
+/** A small brown triangle with a white rim, readable on both light and satellite bases. */
+internal fun peakBitmap(): android.graphics.Bitmap {
+    val size = 64
+    val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bmp)
+    val triangle = android.graphics.Path()
+    triangle.moveTo(size / 2f, size * 0.10f)
+    triangle.lineTo(size * 0.90f, size * 0.84f)
+    triangle.lineTo(size * 0.10f, size * 0.84f)
+    triangle.close()
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    paint.style = android.graphics.Paint.Style.STROKE
+    paint.strokeWidth = 6f
+    paint.strokeJoin = android.graphics.Paint.Join.ROUND
+    paint.color = android.graphics.Color.WHITE
+    canvas.drawPath(triangle, paint)
+    paint.style = android.graphics.Paint.Style.FILL
+    paint.color = android.graphics.Color.parseColor("#6D4C41")
+    canvas.drawPath(triangle, paint)
     return bmp
 }
 

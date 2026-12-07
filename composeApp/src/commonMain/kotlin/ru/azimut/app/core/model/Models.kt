@@ -249,6 +249,8 @@ data class AppSettings(
     val debugZoomBadge: Boolean = true,
     /** Developer tools: also show the map centre coordinates in the same badge. */
     val debugCenterBadge: Boolean = false,
+    /** OSM peaks (natural=peak) with elevation, shown from z11.4. */
+    val debugShowPeaks: Boolean = true,
     /** Settings screen shows every section; compact hides the rarely used ones. */
     val detailedSettings: Boolean = false,
     /** Optional AI advisor (cloud LLM) — off by default, key entered by the user. */
