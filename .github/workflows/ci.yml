@@ -21,7 +21,7 @@ jobs:
       # licences instead (gradle needs them for the SDK packages present).
       - name: Accept Android SDK licences
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Style and static analysis
         run: ./gradlew :composeApp:ktlintCheck :composeApp:detekt :androidApp:ktlintCheck :androidApp:detekt --console=plain
       - name: Desktop tests
@@ -57,7 +57,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Accept Android SDK licences
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
       - name: Decode keystore
