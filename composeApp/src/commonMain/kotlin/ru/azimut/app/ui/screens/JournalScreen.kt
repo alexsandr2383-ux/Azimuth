@@ -509,7 +509,14 @@ fun JournalScreen(
                                             val last = t.points.lastOrNull()?.timeMillis ?: 0
                                             (last - t.startedAt).coerceAtLeast(0)
                                         }
-                                    Stat(tr("Время", "Time"), formatDuration(durationMs))
+                                    Stat(
+                                        tr("Время", "Time"),
+                                        if (durationMs > 0) {
+                                            formatDuration(durationMs)
+                                        } else {
+                                            tr("нет в GPX", "none in GPX")
+                                        },
+                                    )
                                     if (data.second.hasData) {
                                         Stat(tr("Набор", "Ascend"), "↑ ${data.second.ascendMeters.toInt()} м")
                                         Stat(tr("Сброс", "Descend"), "↓ ${data.second.descendMeters.toInt()} м")
