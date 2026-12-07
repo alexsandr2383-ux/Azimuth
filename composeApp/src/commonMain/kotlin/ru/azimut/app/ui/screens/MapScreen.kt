@@ -46,9 +46,12 @@ import ru.azimut.app.core.ai.PlaceMatcher
 import ru.azimut.app.core.ai.VoiceCommand
 import ru.azimut.app.core.ai.VoiceCommands
 import ru.azimut.app.core.ai.VoiceIntent
+import ru.azimut.app.core.ai.AI_API_KEY_SECRET
 import ru.azimut.app.core.ai.AiConfig
+import ru.azimut.app.core.ai.AiProviders
 import ru.azimut.app.core.ai.AdvisorSource
 import ru.azimut.app.core.ai.RouteAdvisor
+import ru.azimut.app.core.sync.SecretStore
 import ru.azimut.app.core.geocode.Geocoder
 import ru.azimut.app.core.log.AppLog
 import ru.azimut.app.core.platform.PlatformLocation
@@ -936,10 +939,11 @@ fun MapScreen(
         routeScope.launch {
             val config =
                 if (settings.aiEnabled) {
-                    val key =
-                        ru.azimut.app.core.sync.SecretStore
-                            .loadSecret(ru.azimut.app.core.ai.AI_API_KEY_SECRET)
-                            .orEmpty()
+                    val provider = AiProviders.byId(settings.aiProvider)
+                    val slotKey = SecretStore.loadSecret(provider.secretSlot())
+                    val legacyKey = SecretStore.loadSecret(AI_API_KEY_SECRET)
+                    val stored = slotKey ?: legacyKey
+                    val key = AiProviders.keyFor(provider, stored)
                     if (key.isBlank()) {
                         null
                     } else {

@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import ru.azimut.app.core.ai.AI_API_KEY_SECRET
+import ru.azimut.app.core.ai.AiProviders
 import ru.azimut.app.core.gpx.Gpx
 import ru.azimut.app.core.log.AppLog
 import ru.azimut.app.core.model.AppSettings
@@ -53,6 +54,27 @@ class SettingsStore {
             next = next.copy(aiApiKey = "", aiKeySet = true)
             runCatching { save(next) }
                 .onFailure { AppLog.error("STORE", "settings key migration write failed", it) }
+        }
+        // Old installs only knew YandexGPT and have aiProvider absent (default "gemini"),
+        // while settings.json still points at the Yandex endpoint. Keep a configured Yandex
+        // account as-is; otherwise switch to the free default so no key is demanded.
+        if (next.aiProvider == AiProviders.gemini.id && next.aiBaseUrl.contains("yandex")) {
+            val yandexConfigured =
+                next.aiKeySet ||
+                    next.aiFolderId.isNotBlank() ||
+                    !SecretStore.loadSecret(AI_API_KEY_SECRET).isNullOrBlank()
+            next =
+                if (yandexConfigured) {
+                    next.copy(aiProvider = AiProviders.yandex.id)
+                } else {
+                    next.copy(
+                        aiBaseUrl = AiProviders.gemini.baseUrl,
+                        aiModel = AiProviders.gemini.model,
+                        aiFolderId = "",
+                    )
+                }
+            runCatching { save(next) }
+                .onFailure { AppLog.error("STORE", "AI provider migration write failed", it) }
         }
         if (next.poiTypesVersion < 1) {
             next =

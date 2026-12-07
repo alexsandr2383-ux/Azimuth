@@ -265,8 +265,10 @@ data class AppSettings(
     val aiKeySet: Boolean = false,
     /** Yandex Cloud folder: YandexGPT requires it in the model URI (gpt://<folder>/...). */
     val aiFolderId: String = "",
-    val aiBaseUrl: String = "https://ai.api.cloud.yandex.net/v1",
-    val aiModel: String = "yandexgpt/latest",
+    /** OpenAI-compatible provider preset: gemini (default), groq, openrouter, github, ollama, yandex, custom. */
+    val aiProvider: String = "gemini",
+    val aiBaseUrl: String = "https://generativelanguage.googleapis.com/v1beta/openai/",
+    val aiModel: String = "gemini-2.5-flash",
 ) {
     val basePoint: GeoPoint?
         get() = if (baseLat != null && baseLon != null) GeoPoint(baseLat, baseLon) else null
