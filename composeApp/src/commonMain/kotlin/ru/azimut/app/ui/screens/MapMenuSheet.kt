@@ -93,8 +93,6 @@ internal fun MapMenuSheet(
     onVoiceTraining: (() -> Unit)? = null,
     /** Opens the developer tools dialog; null hides the row. */
     onDeveloper: (() -> Unit)? = null,
-    /** Records a voice note as a new point at the current position; null hides the row. */
-    onVoiceNote: (() -> Unit)? = null,
     /** Downloads map tiles along the shown track/route; null hides the row. */
     onCorridor: (() -> Unit)? = null,
 ) {
@@ -123,17 +121,6 @@ internal fun MapMenuSheet(
         }
         MenuSectionLabel(tr("Навигация", "Navigation"))
         MenuGroup {
-            if (onVoiceNote != null) {
-                MenuRow(
-                    Icons.Filled.Mic,
-                    Color(0xFF0D9488),
-                    tr("Голосовая заметка", "Voice note"),
-                    onVoiceNote,
-                    subtitle = tr("точка со звуком здесь", "a point with audio right here"),
-                    showChevron = false,
-                )
-                MenuDivider()
-            }
             MenuRow(
                 Icons.Filled.Home,
                 Color(0xFF2E7D32),

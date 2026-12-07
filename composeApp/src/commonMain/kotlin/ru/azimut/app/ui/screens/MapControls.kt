@@ -88,7 +88,6 @@ internal fun BoxScope.MapControlStack(
     controlOffsets: Map<String, String> = emptyMap(),
     onControlOffset: (String, Float, Float) -> Unit = { _, _, _ -> },
     onToggleLayoutEdit: () -> Unit = {},
-    onVoiceNote: (() -> Unit)? = null,
     onCorridor: (() -> Unit)? = null,
     onExitHere: () -> Unit,
 ) {
@@ -331,7 +330,6 @@ internal fun BoxScope.MapControlStack(
                             open()
                         }
                     },
-                onVoiceNote = onVoiceNote,
                 onCorridor = onCorridor,
             )
         }

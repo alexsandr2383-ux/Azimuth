@@ -34,6 +34,7 @@ import ru.azimut.app.ui.components.PhotoStrip
 import ru.azimut.app.ui.components.PlatformBackHandler
 import ru.azimut.app.ui.components.PoiTypePicker
 import ru.azimut.app.ui.components.plainTextClipEntry
+import ru.azimut.app.ui.components.rememberSpeechInput
 import ru.azimut.app.ui.components.VoiceEditor
 import ru.azimut.app.ui.components.deletePhoto
 import ru.azimut.app.ui.components.deleteVoice
@@ -53,6 +54,19 @@ internal fun AddPointDialog(
     var photos by remember { mutableStateOf(emptyList<String>()) }
     var voiceNotes by remember { mutableStateOf(emptyList<String>()) }
     var type by remember { mutableStateOf(PoiTypes.OWN) }
+    var speechTarget by remember { mutableStateOf<((String) -> Unit)?>(null) }
+    var speechError by remember { mutableStateOf(false) }
+    val speech =
+        rememberSpeechInput(
+            onResult = { spoken ->
+                speechTarget?.invoke(spoken)
+                speechTarget = null
+            },
+            onError = { speechError = true },
+        )
+    val appendSpeech: (String, String) -> String = { existing, spoken ->
+        if (existing.isBlank()) spoken else existing.trimEnd() + " " + spoken
+    }
     val cancel = {
         photos.forEach(::deletePhoto)
         voiceNotes.forEach(::deleteVoice)
@@ -96,13 +110,49 @@ internal fun AddPointDialog(
                     onValueChange = { name = it },
                     label = { Text(tr("Название", "Name")) },
                     singleLine = true,
+                    trailingIcon = {
+                        if (speech.available) {
+                            IconButton(
+                                onClick = {
+                                    speechError = false
+                                    speechTarget = { spoken -> name = appendSpeech(name, spoken) }
+                                    speech.listen()
+                                },
+                            ) {
+                                Icon(Icons.Filled.Mic, contentDescription = tr("Название голосом", "Name by voice"))
+                            }
+                        }
+                    },
                 )
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
                     label = { Text(tr("Описание", "Description")) },
                     minLines = 2,
+                    trailingIcon = {
+                        if (speech.available) {
+                            IconButton(
+                                onClick = {
+                                    speechError = false
+                                    speechTarget = { spoken -> description = appendSpeech(description, spoken) }
+                                    speech.listen()
+                                },
+                            ) {
+                                Icon(Icons.Filled.Mic, contentDescription = tr("Описание голосом", "Description by voice"))
+                            }
+                        }
+                    },
                 )
+                if (speechError) {
+                    Text(
+                        tr(
+                            "Не удалось распознать речь. Проверь микрофон и сервис распознавания.",
+                            "Could not recognize speech. Check the microphone and the speech service.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 PoiTypePicker(selected = type, onSelect = { type = it })
                 PhotoEditor(
                     photos = photos,

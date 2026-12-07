@@ -1599,10 +1599,6 @@ fun MapScreen(
                     // A pending live offset belongs to the mode that is ending.
                     liveGroupOffsets.clear()
                 },
-                onVoiceNote = {
-                    val here = currentGeo
-                    if (here == null) message = noFixMessage else picked = here
-                },
                 onCorridor = corridor@{
                     val track = shownTrack ?: backgroundTracks.lastOrNull()
                     if (track == null) {

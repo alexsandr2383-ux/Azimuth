@@ -123,16 +123,25 @@ internal fun DeveloperDialog(
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { showAi = !showAi }) {
-                        Text(if (showAi) tr("Скрыть ИИ", "Hide AI") else tr("ИИ / Советник", "AI advisor"))
-                    }
+                OutlinedButton(
+                    onClick = { showAi = !showAi },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Text(
-                        if (settings.aiEnabled) tr("вкл", "on") else tr("выкл", "off"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        if (showAi) {
+                            tr("Скрыть ИИ / Советник", "Hide AI advisor")
+                        } else {
+                            tr("Настроить ИИ / Советник", "Configure AI advisor")
+                        },
                     )
                 }
+                Text(
+                    tr("Облачный советник: ", "Cloud advisor: ") +
+                        if (settings.aiEnabled) tr("вкл", "on") else tr("выкл", "off"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
                 if (showAi) {
                     AiSettingsSection(settings, onSettingsChange)
                 }
