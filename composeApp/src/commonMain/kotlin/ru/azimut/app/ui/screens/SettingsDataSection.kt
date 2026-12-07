@@ -27,6 +27,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ru.azimut.app.core.export.ExportCleanup
+import ru.azimut.app.core.export.ExportScan
 import ru.azimut.app.core.gpx.GpxImportOutcome
 import ru.azimut.app.core.model.AppSettings
 import ru.azimut.app.core.platform.PlatformFiles
@@ -194,6 +196,17 @@ private fun StorageBlock(
     val restoreEmptyMessage = tr("Резервных копий пока нет.", "No backups yet.")
     val importButtonLabel = tr("Импорт GPX", "Import GPX")
     val importingLabel = tr("Импорт…", "Importing…")
+    var exportBusy by remember { mutableStateOf(false) }
+    var exportScan by remember { mutableStateOf<ExportScan?>(null) }
+    var confirmExportDelete by remember { mutableStateOf(false) }
+    val exportNoDuplicates = tr("Дублей экспорта нет — лишних копий карт не найдено.", "No export duplicates — no extra map copies found.")
+    val exportChecking = tr("Проверяю…", "Checking…")
+    val exportCheckLabel = tr("Проверить дубли экспорта", "Check export duplicates")
+    val exportDeletedLabel = tr("Удалено дублей: ", "Deleted duplicates: ")
+    val exportFreedLabel = tr(", освобождено ", ", freed ")
+    val exportMbSuffix = tr(" МБ.", " MB.")
+    val exportFailedLabel = tr("Удалено: ", "Deleted: ")
+    val exportFailedMiddle = tr(", не удалось: ", ", failed: ")
 
     InfoRow(tr("Общее хранилище", "Shared storage"), PlatformFiles.navDataRoot())
     InfoRow(tr("Структура", "Structure"), "maps/ · tracks/ · dem/ · routing/")
@@ -201,6 +214,81 @@ private fun StorageBlock(
         tr("Сегменты BRouter", "BRouter segments"),
         tr("$routeSegments файлов .rd5", "$routeSegments .rd5 files"),
     )
+    OutlinedButton(
+        onClick = {
+            if (exportBusy) return@OutlinedButton
+            exportBusy = true
+            exportScan = null
+            scope.launch {
+                val scan = withContext(Dispatchers.IO) { ExportCleanup.scan() }
+                exportBusy = false
+                exportScan = scan
+                if (scan.duplicates.isEmpty()) onMessage(exportNoDuplicates)
+            }
+        },
+        enabled = !exportBusy && !backupBusy,
+    ) {
+        Text(if (exportBusy) exportChecking else exportCheckLabel)
+    }
+    exportScan?.let { scan ->
+        if (scan.duplicates.isNotEmpty()) {
+            val mb = (scan.totalBytes / (1024 * 1024)).coerceAtLeast(1)
+            Text(
+                tr(
+                    "Найдено ${scan.duplicates.size} дублей карт на $mb МБ. Это точные копии файлов из maps/.",
+                    "Found ${scan.duplicates.size} duplicate maps, $mb MB. They are exact copies of files in maps/.",
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(onClick = { confirmExportDelete = true }) {
+                Text(tr("Удалить дубли", "Delete duplicates"))
+            }
+        }
+    }
+    if (confirmExportDelete) {
+        val scan = exportScan
+        AlertDialog(
+            onDismissRequest = { confirmExportDelete = false },
+            title = { Text(tr("Удалить дубликаты карт?", "Delete duplicate maps?")) },
+            text = {
+                Text(
+                    tr(
+                        "Будут удалены только .mbtiles из export, у которых SHA-256 совпадает с файлом " +
+                            "в maps. GPX и уникальные файлы останутся. Карты в maps не затрагиваются.",
+                        "Only .mbtiles in export whose SHA-256 matches a file in maps will be removed. " +
+                            "GPX and unique files stay. Maps in maps are not touched.",
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = scan != null,
+                    onClick = {
+                        val current = scan ?: return@TextButton
+                        confirmExportDelete = false
+                        exportBusy = true
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) { ExportCleanup.delete(current) }
+                            exportBusy = false
+                            exportScan = null
+                            val mb = (result.bytes / (1024 * 1024)).coerceAtLeast(0)
+                            onMessage(
+                                if (result.failed == 0) {
+                                    "$exportDeletedLabel${result.deleted}$exportFreedLabel$mb$exportMbSuffix"
+                                } else {
+                                    "$exportFailedLabel${result.deleted}$exportFailedMiddle${result.failed}."
+                                },
+                            )
+                        }
+                    },
+                ) { Text(tr("Удалить", "Delete")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmExportDelete = false }) { Text(tr("Отмена", "Cancel")) }
+            },
+        )
+    }
     DropdownRow(
         tr("Хранить копий", "Keep backups"),
         listOf("5" to "5", "10" to "10", "20" to "20", "50" to "50", "100" to "100"),

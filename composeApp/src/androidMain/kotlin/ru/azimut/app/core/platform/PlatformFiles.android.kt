@@ -1,6 +1,7 @@
 package ru.azimut.app.core.platform
 
 import java.io.File
+import java.security.MessageDigest
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -42,6 +43,22 @@ actual object PlatformFiles {
         runCatching {
             val file = File(root, relativePath)
             if (file.exists()) file.readBytes() else null
+        }.getOrNull()
+
+    actual fun sha256(relativePath: String): String? =
+        runCatching {
+            val file = File(root, relativePath)
+            if (!file.isFile) return@runCatching null
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    digest.update(buffer, 0, read)
+                }
+            }
+            digest.digest().joinToString("") { "%02x".format(it) }
         }.getOrNull()
 
     actual fun writeText(

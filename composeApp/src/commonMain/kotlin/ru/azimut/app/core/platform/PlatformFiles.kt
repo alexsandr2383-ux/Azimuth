@@ -13,6 +13,9 @@ expect object PlatformFiles {
 
     fun readBytes(relativePath: String): ByteArray?
 
+    /** SHA-256 of a NavData file, streamed (no full-file buffer); null when unreadable. */
+    fun sha256(relativePath: String): String?
+
     fun writeText(
         relativePath: String,
         text: String,
