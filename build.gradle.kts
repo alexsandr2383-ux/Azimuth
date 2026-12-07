@@ -10,10 +10,7 @@ plugins {
     alias(libs.plugins.detekt) apply false
 }
 
-// Dependency lockfiles pin every resolved artifact; regenerate with `gradlew --write-locks`.
-allprojects {
-    dependencyLocking {
-        lockAllConfigurations()
-    }
-}
+// Dependency lockfiles are not enabled: Compose Desktop resolves an OS-specific artifact
+// (desktop-jvm-<os>-<arch>), so one lockfile cannot cover Windows and Linux CI. Artifact
+// checksums in gradle/verification-metadata.xml pin the supply chain on every platform instead.
 
