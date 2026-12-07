@@ -45,7 +45,7 @@ def field(paragraph, code):
 def add_page_numbers(section):
     p = section.footer.paragraphs[0]
     p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    p.add_run('Азимут 0.10.0 · стр. ').font.size = Pt(8)
+    p.add_run('Азимут 0.10.1 · стр. ').font.size = Pt(8)
     p.runs[-1].font.color.rgb = MUTED
     field(p, 'PAGE')
     p.add_run(' из ').font.size = Pt(8)
@@ -140,7 +140,7 @@ def add_bullets(doc, items):
 
 
 doc = Document()
-doc.core_properties.title = 'Азимут 0.10.0 — полевой чек-лист'
+doc.core_properties.title = 'Азимут 0.10.1 — полевой чек-лист'
 doc.core_properties.subject = 'Что проверить на телефоне и ПК перед выездом'
 doc.core_properties.author = 'Азимут'
 
@@ -175,14 +175,14 @@ r.font.color.rgb = DARK
 
 p = doc.add_paragraph()
 p.paragraph_format.space_after = Pt(2)
-r = p.add_run('Азимут 0.10.0 · что проверить перед выездом')
+r = p.add_run('Азимут 0.10.1 · что проверить перед выездом')
 r.font.size = Pt(12)
 r.font.color.rgb = ACCENT
 
 p = doc.add_paragraph()
 p.paragraph_format.space_after = Pt(8)
 r = p.add_run(
-    'Для release-сборки 0.10.0 (versionCode 29). Проверяй на телефоне с GPS и, где указано, '
+    'Для release-сборки 0.10.1 (versionCode 30). Проверяй на телефоне с GPS и, где указано, '
     'на ПК с Windows. Заполняй квадраты: «✓» — работает, «✗» — проблема, «—» — неприменимо. '
     'Проблемы записывай в конце, с моделью телефона и версией Android.'
 )
@@ -194,7 +194,7 @@ info = doc.add_table(rows=2, cols=4)
 info.style = 'Table Grid'
 info.alignment = WD_TABLE_ALIGNMENT.CENTER
 cell_margins(info, top=50, bottom=50)
-labels = [('Сборка', '0.10.0 / 29'), ('Дата проверки', '____.__.2026'), ('Телефон / Android', '________________'), ('Проверял', '________________')]
+labels = [('Сборка', '0.10.1 / 29'), ('Дата проверки', '____.__.2026'), ('Телефон / Android', '________________'), ('Проверял', '________________')]
 for i, (label, value) in enumerate(labels):
     c = info.rows[0].cells[i]
     c.text = ''
@@ -214,8 +214,8 @@ doc.add_paragraph().paragraph_format.space_after = Pt(0)
 heading(doc, '1. Установка, данные и разрешения', first=True)
 note(doc, 'Проверять после установки APK поверх прошлой версии. Данные должны остаться на месте.')
 checklist(doc, [
-    ('Версия и подпись', 'Настройки → О приложении: 0.10.0; установка поверх 0.9.3 без удаления данных.',
-     'Версия 0.10.0, точки/треки/настройки на месте, приложение не просит «удалить старую версию».'),
+    ('Версия и подпись', 'Настройки → О приложении: 0.10.1; установка поверх 0.9.3 без удаления данных.',
+     'Версия 0.10.1, точки/треки/настройки на месте, приложение не просит «удалить старую версию».'),
     ('Разрешения', 'Первый запуск: геолокация, уведомления, микрофон (при записи голоса), камера/фото.',
      'Разрешения выданы; отказ не роняет приложение, функция объясняет причину.'),
     ('Резервная копия', 'Данные → «Создать резервную копию»; дождаться завершения.',
@@ -386,12 +386,12 @@ for _ in range(4):
         c.paragraphs[0].runs[0].font.size = Pt(9)
 
 note(doc, 'Скриншоты и лог: Настройки → Данные → «Открыть лог»; файл NavData/logs/azimut.log. '
-           'Для релиза 0.10.0 подпись APK должна быть b372bcde…ffa7.', RED)
+           'Для релиза 0.10.1 подпись APK должна быть b372bcde…ffa7.', RED)
 
 # Final signature
 p = doc.add_paragraph()
 p.paragraph_format.space_before = Pt(12)
 p.add_run('Проверил: ____________________     Дата: ____.__.2026     Подпись: ____________________').font.size = Pt(9)
 
-doc.save(r'D:\1_My_Project\Azimut\Source\docs\Полевой-чеклист-0.10.0.docx')
+doc.save(r'D:\1_My_Project\Azimut\Source\docs\Полевой-чеклист-0.10.1.docx')
 print('saved docx')
