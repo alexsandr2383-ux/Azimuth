@@ -1123,7 +1123,7 @@ private fun ensureSources(
                     .withClusterRadius(50)
                     // Clusters are a single zoom band: circles appear at z15 and break at z16,
                     // where single icons and names take over (waypoints-layer minZoom = 16).
-                    .withClusterMaxZoom(15),
+                    .withClusterMaxZoom(12),
             ),
         )
         ensurePoiIcons(style)
@@ -1147,7 +1147,11 @@ private fun ensureSources(
                     PropertyFactory.circleStrokeWidth(1.5f),
                     PropertyFactory.circleStrokeColor("#FFFFFF"),
                 ).withFilter(Expression.has("point_count"))
-                .apply { minZoom = 14.5f },
+                .apply {
+                    // District clusters: z8..11.6, then compact icons, then full icons.
+                    minZoom = 8f
+                    maxZoom = 11.6f
+                },
         )
         style.addLayer(
             org.maplibre.android.style.layers
@@ -1167,7 +1171,11 @@ private fun ensureSources(
                     PropertyFactory.textAllowOverlap(true),
                     PropertyFactory.textIgnorePlacement(true),
                 ).withFilter(Expression.has("point_count"))
-                .apply { minZoom = 14.5f },
+                .apply {
+                    // District clusters: z8..11.6, then compact icons, then full icons.
+                    minZoom = 8f
+                    maxZoom = 11.6f
+                },
         )
         // A second, unclustered copy for overview zooms: a clustered source emits only cluster
         // features below maxZoom, so the low-zoom icon layer had nothing to draw.
@@ -1178,44 +1186,41 @@ private fun ensureSources(
             org.maplibre.android.style.layers
                 .SymbolLayer("waypoints-low", "waypoints-plain-src")
                 .withProperties(
-                    // Overview zooms: small POI icons without names, so the map still shows
-                    // where things are below the z15 cluster band.
+                    // Compact overview icons: z11.6..12 only, no names yet.
                     PropertyFactory.iconImage(Expression.get("icon")),
                     PropertyFactory.iconSize(0.55f),
                     PropertyFactory.iconAllowOverlap(false),
                     PropertyFactory.iconIgnorePlacement(false),
                 ).apply {
-                    // Overview icons are useful down to a district view; at country/region
-                    // scale they only add work and clutter.
-                    minZoom = 9f
-                    maxZoom = 15f
+                    minZoom = 11.6f
+                    maxZoom = 12f
                 },
         )
         style.addLayer(
             org.maplibre.android.style.layers
-                .SymbolLayer("waypoints-layer", "waypoints-src")
+                .SymbolLayer("waypoints-layer", "waypoints-plain-src")
                 .withProperties(
                     PropertyFactory.iconImage(Expression.get("icon")),
                     PropertyFactory.iconSize(
                         Expression.interpolate(
                             Expression.linear(),
                             Expression.zoom(),
-                            Expression.stop(10f, 0.72f),
-                            Expression.stop(13f, 1.0f),
+                            Expression.stop(12f, 0.8f),
                             Expression.stop(16f, 1.25f),
                         ),
                     ),
                     PropertyFactory.iconAllowOverlap(false),
                     PropertyFactory.iconIgnorePlacement(false),
                     // Names are drawn by the engine with native collision handling (OsmAnd-style)
-                    // instead of a per-point Compose overlay.
+                    // instead of a per-point Compose overlay. They start at z13 so z12 stays compact.
                     PropertyFactory.textField(Expression.get("name")),
                     PropertyFactory.textFont(arrayOf(POI_FONT)),
                     PropertyFactory.textSize(
                         Expression.interpolate(
                             Expression.linear(),
                             Expression.zoom(),
-                            Expression.stop(12f, 10f),
+                            Expression.stop(12f, 0f),
+                            Expression.stop(13f, 10f),
                             Expression.stop(16f, 13f),
                         ),
                     ),
@@ -1226,9 +1231,9 @@ private fun ensureSources(
                     PropertyFactory.textOffset(arrayOf(0f, 1.1f)),
                     PropertyFactory.textAllowOverlap(false),
                     PropertyFactory.textIgnorePlacement(false),
-                ).withFilter(Expression.not(Expression.has("point_count")))
-                // Single points and names appear only from z16, after the z15 cluster band.
-                .apply { minZoom = 16f },
+                )
+                // Full icons from z12; the clustered source only feeds the z8..11.6 circles.
+                .apply { minZoom = 12f },
         )
     }
     if (style.getSource("location-src") == null) {
