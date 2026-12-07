@@ -91,7 +91,7 @@ def checklist(doc, rows):
     table = doc.add_table(rows=1, cols=5)
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
     table.style = 'Table Grid'
-    cell_margins(table)
+    cell_margins(table, top=30, bottom=30)
     hdr = table.rows[0]
     set_repeat_header(hdr)
     for i, (text, width) in enumerate(zip(['№', 'Проверка', 'Как проверить', 'Ожидаемый результат', 'OK?'], widths)):
@@ -102,7 +102,7 @@ def checklist(doc, rows):
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         r = p.add_run(text)
         r.bold = True
-        r.font.size = Pt(8.5)
+        r.font.size = Pt(8.2)
         r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
         shade(cell, '1F3D33')
     for index, row in enumerate(rows, start=1):
@@ -123,7 +123,7 @@ def checklist(doc, rows):
             else:
                 text = row[i - 1]
             r = p.add_run(text)
-            r.font.size = Pt(8.5)
+            r.font.size = Pt(8.2)
         if index % 2 == 0:
             for c in cells:
                 shade(c, 'F2F7F4')
@@ -259,8 +259,6 @@ checklist(doc, [
      'Расход батареи предсказуемый, телефон не перегревается, ANR/крэшей нет.'),
 ])
 
-doc.add_page_break()
-
 # 4
 heading(doc, '4. Точки, фото и голос', first=True)
 checklist(doc, [
@@ -312,8 +310,6 @@ checklist(doc, [
      'Данные восстановлены, при ошибке старые данные целы, .tmp не остаётся.'),
 ])
 
-doc.add_page_break()
-
 # 7
 heading(doc, '7. ИИ / Советник (бесплатные пресеты)', first=True)
 note(doc, 'Ключи не входят в APK: нужен свой ключ Gemini, Groq, OpenRouter или GitHub Models. Без ключа — офлайн-шаблон.')
@@ -344,6 +340,8 @@ checklist(doc, [
     ('Хранилище', 'Данные → «Хранилище и синхронизация».',
      'Открывается отдельный экран, бэкапы/конфликты не тормозят общие настройки.'),
 ])
+
+doc.add_page_break()
 
 # 9
 heading(doc, '9. Стабильность и мелочи')
