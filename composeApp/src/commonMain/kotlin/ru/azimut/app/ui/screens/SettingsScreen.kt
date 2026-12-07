@@ -2,8 +2,6 @@ package ru.azimut.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.Icons
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,8 +39,6 @@ import kotlin.time.Instant
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import ru.azimut.app.core.ai.AiProvider
-import ru.azimut.app.core.ai.AiProviders
 import ru.azimut.app.core.gpx.GpxImportOutcome
 import ru.azimut.app.core.location.TrackRecorder
 import ru.azimut.app.core.map.MapImportResult
@@ -50,7 +46,6 @@ import ru.azimut.app.core.map.MapStyles
 import ru.azimut.app.core.map.UserMaps
 import ru.azimut.app.core.model.AppSettings
 import ru.azimut.app.core.model.TransportProfile
-import ru.azimut.app.core.sync.SecretStore
 import ru.azimut.app.core.model.formatCoord
 import ru.azimut.app.core.platform.PlatformFiles
 import ru.azimut.app.core.platform.PlatformLocation
@@ -176,13 +171,15 @@ fun SettingsScreen(
             onError = { message = mapImportFailedMessage },
         )
 
+    // Expansion is screen-local: persisting it in settings.json made every reopen eagerly
+    // compose the heavy Data/AI/Interface blocks (file scans, lists) and feel slow.
+    var expandedIds by remember { mutableStateOf(emptySet<String>()) }
+
     fun setExpanded(id: String) {
-        val set = settings.expandedCategories.toMutableSet()
-        if (!set.add(id)) set.remove(id)
-        onSettingsChange(settings.copy(expandedCategories = set.toList()))
+        expandedIds = if (id in expandedIds) expandedIds - id else expandedIds + id
     }
 
-    fun expanded(id: String) = settings.expandedCategories.contains(id)
+    fun expanded(id: String) = id in expandedIds
 
     val timeZone = TimeZone.currentSystemDefault()
     val daylightCoords =
@@ -863,143 +860,6 @@ fun SettingsScreen(
             )
 
             SettingsGroupLabel(tr("Приложение", "App"))
-            AccordionSection(
-                tr("ИИ / Советник", "AI advisor"),
-                expanded("ai"),
-                { setExpanded("ai") },
-                icon = Icons.Filled.Mic,
-                iconTint = Color(0xFF7C3AED),
-                summary = if (settings.aiEnabled) tr("вкл", "on") else tr("выкл", "off"),
-            ) {
-                val provider = AiProviders.byId(settings.aiProvider)
-                var keyDialogProvider by remember { mutableStateOf<AiProvider?>(null) }
-                DropdownRow(
-                    tr("Сервис", "Provider"),
-                    AiProviders.all.map { it.id to it.title(settings.language) },
-                    provider.id,
-                ) { id ->
-                    val next = AiProviders.byId(id)
-                    onSettingsChange(
-                        settings.copy(
-                            aiProvider = id,
-                            aiBaseUrl = next.baseUrl,
-                            aiModel = next.model,
-                            aiFolderId = if (next.needsFolder) settings.aiFolderId else "",
-                        ),
-                    )
-                    // First connection: ask for the key right away instead of leaving the user
-                    // to guess where it goes. Ollama needs no key.
-                    if (next.id != AiProviders.ollama.id && SecretStore.loadSecret(next.secretSlot()).isNullOrBlank()) {
-                        keyDialogProvider = next
-                    }
-                }
-                SwitchRow(
-                    tr("Облачный советник", "Cloud advisor"),
-                    settings.aiEnabled,
-                    { onSettingsChange(settings.copy(aiEnabled = it)) },
-                    tr("облако по ключу; без ключа — офлайн-шаблон", "cloud via key; else offline template"),
-                )
-                Text(
-                    provider.keyHint(settings.language),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                val uriHandler = LocalUriHandler.current
-                if (provider.keyUrl.isNotBlank()) {
-                    TextButton(onClick = { runCatching { uriHandler.openUri(provider.keyUrl) } }) {
-                        Text(tr("Получить ключ →", "Get key →"))
-                    }
-                }
-                var keyDraft by remember(provider.id) { mutableStateOf("") }
-                var keyVersion by remember { mutableStateOf(0) }
-                var keySetForProvider by remember(provider.id, keyVersion) {
-                    mutableStateOf(!SecretStore.loadSecret(provider.secretSlot()).isNullOrBlank())
-                }
-                if (provider.id == AiProviders.ollama.id) {
-                    Text(
-                        tr("Локальной Ollama ключ не нужен — только адрес ПК.", "Local Ollama needs no key, only the PC address."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    OutlinedTextField(
-                        value = keyDraft,
-                        onValueChange = { keyDraft = it },
-                        label = { Text(tr("API-ключ (${provider.title(settings.language)})", "API key (${provider.title(settings.language)})")) },
-                        placeholder = {
-                            if (keySetForProvider) Text(tr("ключ уже задан", "a key is already set"))
-                        },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(
-                            onClick = {
-                                SecretStore.saveSecret(provider.secretSlot(), keyDraft.trim())
-                                keyDraft = ""
-                                keySetForProvider = true
-                                onSettingsChange(settings.copy(aiKeySet = true))
-                            },
-                            enabled = keyDraft.isNotBlank(),
-                        ) { Text(tr("Сохранить ключ", "Save key")) }
-                        if (keySetForProvider) {
-                            TextButton(
-                                onClick = {
-                                    SecretStore.deleteSecret(provider.secretSlot())
-                                    keySetForProvider = false
-                                    onSettingsChange(settings.copy(aiKeySet = false))
-                                },
-                            ) { Text(tr("Удалить ключ", "Delete key")) }
-                        }
-                    }
-                }
-                OutlinedTextField(
-                    value = settings.aiBaseUrl,
-                    onValueChange = { onSettingsChange(settings.copy(aiBaseUrl = it)) },
-                    label = { Text(tr("Base URL (OpenAI-совместимый)", "Base URL (OpenAI-compatible)")) },
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    value = settings.aiModel,
-                    onValueChange = { onSettingsChange(settings.copy(aiModel = it)) },
-                    label = { Text(tr("Модель", "Model")) },
-                    singleLine = true,
-                )
-                if (provider.needsFolder) {
-                    OutlinedTextField(
-                        value = settings.aiFolderId,
-                        onValueChange = { onSettingsChange(settings.copy(aiFolderId = it)) },
-                        label = { Text(tr("Folder ID (Yandex Cloud)", "Folder ID (Yandex Cloud)")) },
-                        singleLine = true,
-                    )
-                }
-                Text(
-                    tr(
-                        "Бесплатные пресеты уже выбраны по умолчанию: Gemini, Groq, OpenRouter, GitHub Models. " +
-                            "Ключ хранится отдельно для каждого сервиса, так что можно переключаться и пробовать. " +
-                            "Без ключа советник работает офлайн-шаблоном.",
-                        "Free presets are selected by default: Gemini, Groq, OpenRouter, GitHub Models. " +
-                            "The key is stored per service, so you can switch and try. Without a key the " +
-                            "advisor uses the offline template.",
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                keyDialogProvider?.let { pending ->
-                    ProviderKeyDialog(
-                        provider = pending,
-                        language = settings.language,
-                        onSave = { key ->
-                            SecretStore.saveSecret(pending.secretSlot(), key)
-                            keyVersion++
-                            keyDialogProvider = null
-                            onSettingsChange(settings.copy(aiKeySet = true, aiEnabled = true))
-                        },
-                        onDismiss = { keyDialogProvider = null },
-                    )
-                }
-            }
-
             InterfaceSection(settings, onSettingsChange, { expanded(it) }, { setExpanded(it) })
 
             AboutSection({ expanded(it) }, { setExpanded(it) }, onOpenHelp, onOpenAbout)
@@ -1102,57 +962,4 @@ internal fun formatStamp(
 ): String {
     val local = Instant.fromEpochMilliseconds(epochMillis).toLocalDateTime(timeZone)
     return "${formatClock(local.time)} ${local.date}"
-}
-
-/** First-connection prompt: link to the provider's key page, key field and save in one place. */
-@Composable
-private fun ProviderKeyDialog(
-    provider: AiProvider,
-    language: String,
-    onSave: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var draft by remember(provider.id) { mutableStateOf("") }
-    val uriHandler = LocalUriHandler.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(tr("Ключ для ", "Key for ") + provider.title(language)) },
-        text = {
-            Column {
-                Text(
-                    provider.keyHint(language),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (provider.keyUrl.isNotBlank()) {
-                    TextButton(onClick = { runCatching { uriHandler.openUri(provider.keyUrl) } }) {
-                        Text(tr("Открыть сайт с ключом →", "Open the key page →"))
-                    }
-                }
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    label = { Text(tr("API-ключ", "API key")) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                )
-                Text(
-                    tr(
-                        "Ключ сохранится только на этом устройстве.",
-                        "The key is stored on this device only.",
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = draft.isNotBlank(), onClick = { onSave(draft.trim()) }) {
-                Text(tr("Сохранить", "Save"))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(tr("Позже", "Later")) }
-        },
-    )
 }

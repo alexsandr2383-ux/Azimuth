@@ -49,6 +49,7 @@ internal fun DeveloperDialog(
         title = { Text(tr("Для разработчиков", "Developer tools")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                var showAi by remember { mutableStateOf(false) }
                 Text(
                     tr(
                         "Экспериментальные инструменты. Здесь будем добавлять то, что нужно для отладки.",
@@ -115,6 +116,23 @@ internal fun DeveloperDialog(
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showAi = true }) {
+                        Text(tr("ИИ / Советник", "AI advisor"))
+                    }
+                    Text(
+                        if (settings.aiEnabled) tr("вкл", "on") else tr("выкл", "off"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (showAi) {
+                    AiSettingsDialog(
+                        settings = settings,
+                        onSettingsChange = onSettingsChange,
+                        onDismiss = { showAi = false },
+                    )
+                }
                 Text(
                     buildString {
                         append(tr("Сейчас: зум ", "Now: zoom "))

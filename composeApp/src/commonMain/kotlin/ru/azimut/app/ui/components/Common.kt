@@ -58,11 +58,16 @@ fun AccordionSection(
             if (icon != null) {
                 androidx.compose.material3.Surface(
                     shape = MaterialTheme.shapes.small,
-                    color = iconTint.copy(alpha = 0.16f),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                     modifier = Modifier.size(36.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))
+                        Icon(
+                            icon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
+                        )
                     }
                 }
                 Spacer(Modifier.width(12.dp))
