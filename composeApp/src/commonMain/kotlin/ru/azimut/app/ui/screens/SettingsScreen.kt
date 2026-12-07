@@ -2,13 +2,6 @@ package ru.azimut.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.LocalGasStation
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.GppGood
-import androidx.compose.material.icons.filled.Public
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column

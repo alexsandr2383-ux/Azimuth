@@ -24,3 +24,7 @@ ktlint_standard_if-else-wrapping = disabled
 
 [*.yml]
 indent_size = 2
+
+[**/androidx/compose/material/icons/**]
+# Generated Material icon paths: keep the source compact, not ktlint-wrapped.
+ktlint = disabled
