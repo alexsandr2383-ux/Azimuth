@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ru.azimut.app.ui.tr
 
@@ -147,6 +148,10 @@ fun InfoRow(
             value,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // Without a weight a long value (e.g. the NavData path) takes the whole row and
+            // squeezes the label to one character per line.
+            modifier = Modifier.weight(1f),
+            textAlign = TextAlign.End,
         )
     }
 }

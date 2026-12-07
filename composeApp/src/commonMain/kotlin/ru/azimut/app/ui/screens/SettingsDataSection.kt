@@ -463,7 +463,17 @@ private fun SyncBlock(
         onClick = {
             syncBusy = true
             scope.launch {
-                val name = withContext(Dispatchers.IO) { Backup.create() }
+                val name =
+                    withContext(Dispatchers.IO) {
+                        // A full zip includes maps (gigabytes). Reuse a recent snapshot instead of
+                        // archiving the whole NavData on every sync.
+                        val recent = Backup.list().maxByOrNull { it.modifiedAt }
+                        if (recent != null && System.currentTimeMillis() - recent.modifiedAt < 15 * 60_000L) {
+                            recent.name
+                        } else {
+                            Backup.create()
+                        }
+                    }
                 if (name == null) {
                     syncBusy = false
                     onMessage(backupFailedMessage)

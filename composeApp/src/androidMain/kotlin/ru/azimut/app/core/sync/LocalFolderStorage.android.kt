@@ -46,7 +46,16 @@ actual class LocalFolderStorage actual constructor(
 
     private fun exists(docUri: Uri): Boolean =
         runCatching {
-            context.contentResolver.openFileDescriptor(docUri, "r")?.use { it.statSize >= 0 } ?: false
+            // openFileDescriptor() fails for directories, which made childUri() "create" an
+            // existing folder again ("maps (1)"); a metadata query works for files and dirs.
+            context.contentResolver
+                .query(
+                    docUri,
+                    arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID),
+                    null,
+                    null,
+                    null,
+                )?.use { it.count > 0 } ?: false
         }.getOrDefault(false)
 
     private fun create(
