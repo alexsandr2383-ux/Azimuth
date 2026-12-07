@@ -1182,19 +1182,21 @@ private fun ensureSources(
         style.addSource(
             GeoJsonSource("waypoints-plain-src", FeatureCollection.fromFeatures(emptyArray())),
         )
-        style.addLayer(
+        style.addLayerBelow(
             org.maplibre.android.style.layers
                 .SymbolLayer("waypoints-low", "waypoints-plain-src")
                 .withProperties(
-                    // Compact overview icons: z11.6..12 only, no names yet.
+                    // Individual points stay visible under the cluster circles: peaks and other
+                    // precise waypoints must not disappear just because they were grouped.
                     PropertyFactory.iconImage(Expression.get("icon")),
-                    PropertyFactory.iconSize(0.55f),
+                    PropertyFactory.iconSize(0.5f),
                     PropertyFactory.iconAllowOverlap(false),
                     PropertyFactory.iconIgnorePlacement(false),
                 ).apply {
-                    minZoom = 11.6f
+                    minZoom = 8f
                     maxZoom = 12f
                 },
+            "waypoints-cluster",
         )
         style.addLayer(
             org.maplibre.android.style.layers
