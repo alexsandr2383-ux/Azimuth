@@ -142,6 +142,7 @@ actual fun PlatformMap(
     shownTrackGrades: List<Float>?,
     showPois: Boolean,
     showPeaks: Boolean,
+    peaksMinZoom: Float,
     mapBearing: Float,
     orientationResetKey: Int,
     onCameraBearingChange: (Float) -> Unit,

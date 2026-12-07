@@ -85,6 +85,7 @@ actual fun PlatformMap(
     shownTrackGrades: List<Float>?,
     showPois: Boolean,
     showPeaks: Boolean,
+    peaksMinZoom: Float,
     mapBearing: Float,
     orientationResetKey: Int,
     onCameraBearingChange: (Float) -> Unit,
@@ -521,6 +522,9 @@ actual fun PlatformMap(
     // OSM peaks: cached regions are drawn immediately, missing areas are fetched as the map moves.
     LaunchedEffect(styleVersion) {
         map?.style?.let { fillPeaks(it) }
+    }
+    LaunchedEffect(peaksMinZoom, styleVersion) {
+        map?.style?.getLayer("peaks-layer")?.minZoom = peaksMinZoom
     }
     LaunchedEffect(showPeaks, styleVersion) {
         val style = map?.style ?: return@LaunchedEffect
@@ -1191,7 +1195,7 @@ private fun ensureSources(
                     PropertyFactory.iconAnchor(org.maplibre.android.style.layers.Property.ICON_ANCHOR_BOTTOM),
                     PropertyFactory.textField(Expression.get("label")),
                     PropertyFactory.textFont(arrayOf(POI_FONT)),
-                    PropertyFactory.textSize(11f),
+                    PropertyFactory.textSize(6.6f),
                     PropertyFactory.textColor("#4E342E"),
                     PropertyFactory.textHaloColor("#FFF8E1"),
                     PropertyFactory.textHaloWidth(1.5f),
@@ -1635,12 +1639,18 @@ internal fun locationArrowBitmap(): android.graphics.Bitmap {
 private suspend fun fillPeaks(style: org.maplibre.android.maps.Style) {
     val features =
         withContext(Dispatchers.Default) {
-            Peaks.all().map { peak ->
+            Peaks.all().mapNotNull { peak ->
+                // Old cache files may still say "Вершина"; show only the elevation for unnamed ones.
+                val name = peak.name.takeUnless { it == "Вершина" }.orEmpty()
+                val label =
+                    when {
+                        name.isNotBlank() && peak.ele != null -> "$name\n${peak.ele} м"
+                        name.isNotBlank() -> name
+                        peak.ele != null -> "${peak.ele} м"
+                        else -> return@mapNotNull null
+                    }
                 Feature.fromGeometry(Point.fromLngLat(peak.lon, peak.lat)).apply {
-                    addStringProperty(
-                        "label",
-                        if (peak.ele != null) "${peak.name}\n${peak.ele} м" else peak.name,
-                    )
+                    addStringProperty("label", label)
                 }
             }
         }

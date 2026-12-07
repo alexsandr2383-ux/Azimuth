@@ -251,6 +251,8 @@ data class AppSettings(
     val debugCenterBadge: Boolean = false,
     /** OSM peaks (natural=peak) with elevation, shown from z11.4. */
     val debugShowPeaks: Boolean = true,
+    /** Peaks disappear below this zoom; adjustable in the developer dialog. */
+    val debugPeaksMinZoom: Float = 11.4f,
     /** Settings screen shows every section; compact hides the rarely used ones. */
     val detailedSettings: Boolean = false,
     /** Optional AI advisor (cloud LLM) — off by default, key entered by the user. */

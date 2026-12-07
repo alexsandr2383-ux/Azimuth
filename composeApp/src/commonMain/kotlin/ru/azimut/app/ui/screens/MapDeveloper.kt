@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -63,6 +64,23 @@ internal fun DeveloperDialog(
                     subtitle = tr("пики OSM с высотой, с z11.4", "OSM peaks with elevation, from z11.4"),
                     checked = settings.debugShowPeaks,
                 ) { onSettingsChange(settings.copy(debugShowPeaks = it)) }
+                Text(
+                    tr(
+                        "Вершины скрывать ниже z ${formatZoom(settings.debugPeaksMinZoom.toDouble()).removePrefix("z ")}",
+                        "Hide peaks below z ${formatZoom(settings.debugPeaksMinZoom.toDouble()).removePrefix("z ")}",
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                Slider(
+                    value = settings.debugPeaksMinZoom,
+                    onValueChange = { raw ->
+                        val snapped = kotlin.math.round(raw * 5f) / 5f
+                        onSettingsChange(settings.copy(debugPeaksMinZoom = snapped))
+                    },
+                    valueRange = 8f..14f,
+                    steps = 29,
+                )
                 HorizontalDivider(Modifier.padding(vertical = 6.dp))
                 Text(
                     buildString {

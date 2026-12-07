@@ -167,7 +167,7 @@ object Peaks {
             val lat = o["lat"]?.jsonPrimitive?.doubleOrNull ?: continue
             val lon = o["lon"]?.jsonPrimitive?.doubleOrNull ?: continue
             val id = o["id"]?.jsonPrimitive?.longOrNull ?: continue
-            val name = tags["name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: "Вершина"
+            val name = tags["name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: ""
             val rawEle = tags["ele"]?.jsonPrimitive?.contentOrNull
             val ele = rawEle?.let(::parseEle)
             result.add(Peak("peak-$id", name, lat, lon, ele))
