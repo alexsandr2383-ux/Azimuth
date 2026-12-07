@@ -3,6 +3,8 @@ package ru.azimut.app.core.sync
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import ru.azimut.app.core.platform.AndroidApp
 
 /**
@@ -77,6 +79,37 @@ actual class LocalFolderStorage actual constructor(
             context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } ?: return false
             true
         }.getOrDefault(false)
+
+    override suspend fun downloadTo(
+        relativePath: String,
+        absolutePath: String,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val input = context.contentResolver.openInputStream(childUri(treeDocUri(), relativePath))
+                if (input == null) return@runCatching false
+                input.use { source ->
+                    val target = java.io.File(absolutePath).outputStream()
+                    target.use { source.copyTo(it) }
+                }
+                true
+            }.getOrDefault(false)
+        }
+
+    override suspend fun uploadFrom(
+        relativePath: String,
+        absolutePath: String,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val uri = childUri(treeDocUri(), relativePath)
+                val output = context.contentResolver.openOutputStream(uri, "wt")
+                if (output == null) return@runCatching false
+                val source = java.io.File(absolutePath).inputStream()
+                source.use { input -> output.use { input.copyTo(it) } }
+                true
+            }.getOrDefault(false)
+        }
 
     override suspend fun delete(relativePath: String): Boolean =
         runCatching {

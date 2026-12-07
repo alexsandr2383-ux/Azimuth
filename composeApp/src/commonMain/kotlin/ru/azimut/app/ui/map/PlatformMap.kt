@@ -37,6 +37,7 @@ expect fun PlatformMap(
     showPois: Boolean = true,
     showPeaks: Boolean = true,
     peaksMinZoom: Float = 11.4f,
+    peaksRefreshKey: Int = 0,
     /** Map rotation in degrees from true north (0 = north up). */
     mapBearing: Float = 0f,
     /** Re-applies [mapBearing] even when it did not change (snap back after manual rotation). */

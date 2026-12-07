@@ -10,17 +10,25 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import ru.azimut.app.core.model.AppSettings
+import ru.azimut.app.core.poi.Peaks
 import ru.azimut.app.ui.map.MapCamera
 import ru.azimut.app.ui.tr
 
@@ -81,6 +89,31 @@ internal fun DeveloperDialog(
                     valueRange = 8f..14f,
                     steps = 29,
                 )
+                var refreshStatus by remember { mutableStateOf<String?>(null) }
+                val scope = rememberCoroutineScope()
+                val updatingText = tr("обновляю…", "updating…")
+                val peaksPrefix = tr("вершин: ", "peaks: ")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(
+                        onClick = {
+                            val position = center ?: return@OutlinedButton
+                            refreshStatus = updatingText
+                            scope.launch {
+                                val count = Peaks.refreshAround(position.lat, position.lon)
+                                refreshStatus = "$peaksPrefix$count"
+                                onSettingsChange(settings.copy(peaksRefreshKey = settings.peaksRefreshKey + 1))
+                            }
+                        },
+                    ) { Text(tr("Обновить вершины", "Refresh peaks")) }
+                    refreshStatus?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 10.dp),
+                        )
+                    }
+                }
                 HorizontalDivider(Modifier.padding(vertical = 6.dp))
                 Text(
                     buildString {

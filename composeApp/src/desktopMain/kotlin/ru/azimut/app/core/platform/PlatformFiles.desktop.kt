@@ -92,6 +92,60 @@ actual object PlatformFiles {
 
     actual fun exists(relativePath: String): Boolean = File(root, relativePath).exists()
 
+    actual fun newTempPath(prefix: String): String {
+        val file = File(root, "$prefix-${java.util.UUID.randomUUID()}.tmp")
+        file.parentFile?.mkdirs()
+        return file.absolutePath
+    }
+
+    actual fun readAbsolute(absolutePath: String): ByteArray? = runCatching { File(absolutePath).readBytes() }.getOrNull()
+
+    actual fun writeAbsolute(
+        absolutePath: String,
+        bytes: ByteArray,
+    ): Boolean =
+        runCatching {
+            val file = File(absolutePath)
+            file.parentFile?.mkdirs()
+            file.writeBytes(bytes)
+            true
+        }.getOrDefault(false)
+
+    actual fun moveAbsoluteTo(
+        absolutePath: String,
+        relativePath: String,
+    ): Boolean =
+        runCatching {
+            val target = File(root, relativePath)
+            target.parentFile?.mkdirs()
+            Files.move(
+                File(absolutePath).toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
+            true
+        }.getOrElse {
+            runCatching {
+                File(absolutePath).copyTo(File(root, relativePath), overwrite = true)
+                File(absolutePath).delete()
+                true
+            }.getOrDefault(false)
+        }
+
+    actual fun copyRelativeToAbsolute(
+        relativePath: String,
+        absolutePath: String,
+    ): Boolean =
+        runCatching {
+            val target = File(absolutePath)
+            target.parentFile?.mkdirs()
+            File(root, relativePath).copyTo(target, overwrite = true)
+            true
+        }.getOrDefault(false)
+
+    actual fun deleteAbsolute(absolutePath: String): Boolean = runCatching { File(absolutePath).delete() }.getOrDefault(false)
+
     // --- Desktop scan: Documents + Downloads under the user home (no extra permission needed). ---
 
     private val SCAN_EXTS = setOf("gpx", "kml", "kmz", "tcx", "geojson", "json", "mbtiles", "sqlitedb", "gpkg", "hgt", "tif", "tiff")

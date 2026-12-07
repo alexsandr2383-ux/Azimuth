@@ -1,6 +1,8 @@
 package ru.azimut.app.core.sync
 
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 actual class LocalFolderStorage actual constructor(
     private val config: String,
@@ -35,6 +37,33 @@ actual class LocalFolderStorage actual constructor(
             val tmp = File(file.parentFile, file.name + ".sync-tmp")
             tmp.writeBytes(bytes)
             tmp.renameTo(file) || file.delete() && tmp.renameTo(file)
+        }.getOrDefault(false)
+
+    override suspend fun downloadTo(
+        relativePath: String,
+        absolutePath: String,
+    ): Boolean =
+        runCatching {
+            val source = resolve(relativePath)
+            if (!source.isFile) return false
+            val target = File(absolutePath)
+            target.parentFile?.mkdirs()
+            Files.copy(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            true
+        }.getOrDefault(false)
+
+    override suspend fun uploadFrom(
+        relativePath: String,
+        absolutePath: String,
+    ): Boolean =
+        runCatching {
+            val source = File(absolutePath)
+            if (!source.isFile) return false
+            val target = resolve(relativePath)
+            target.parentFile?.mkdirs()
+            val tmp = File(target.parentFile, target.name + ".sync-tmp")
+            Files.copy(source.toPath(), tmp.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            tmp.renameTo(target) || target.delete() && tmp.renameTo(target)
         }.getOrDefault(false)
 
     override suspend fun delete(relativePath: String): Boolean =

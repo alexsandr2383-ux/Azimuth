@@ -45,6 +45,30 @@ expect object PlatformFiles {
 
     fun exists(relativePath: String): Boolean
 
+    /** Absolute path of a fresh temp file inside NavData; `.tmp` files are never synced. */
+    fun newTempPath(prefix: String = "sync"): String
+
+    fun readAbsolute(absolutePath: String): ByteArray?
+
+    fun writeAbsolute(
+        absolutePath: String,
+        bytes: ByteArray,
+    ): Boolean
+
+    /** Moves/replaces a NavData file; used to commit a streamed download atomically. */
+    fun moveAbsoluteTo(
+        absolutePath: String,
+        relativePath: String,
+    ): Boolean
+
+    /** Copies a NavData file to an absolute temp path; used to upload without loading it. */
+    fun copyRelativeToAbsolute(
+        relativePath: String,
+        absolutePath: String,
+    ): Boolean
+
+    fun deleteAbsolute(absolutePath: String): Boolean
+
     /**
      * Scan of user-approved folders (Android: folders picked once with the system picker; files
      * arrive as content URIs). Returns matching paths/URIs, or empty when nothing was approved.

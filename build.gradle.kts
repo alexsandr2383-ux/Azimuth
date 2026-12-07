@@ -10,3 +10,10 @@ plugins {
     alias(libs.plugins.detekt) apply false
 }
 
+// Dependency lockfiles pin every resolved artifact; regenerate with `gradlew --write-locks`.
+allprojects {
+    dependencyLocking {
+        lockAllConfigurations()
+    }
+}
+

@@ -64,6 +64,35 @@ class LanHttpStorage(
         return resp != null && resp.status == 200
     }
 
+    override suspend fun downloadTo(
+        relativePath: String,
+        absolutePath: String,
+    ): Boolean {
+        val path = guard(relativePath) ?: return false
+        val resp =
+            PlatformHttp.downloadToFile(
+                "$root/file?path=${encodePath(path)}",
+                headers(),
+                absolutePath,
+            )
+        return resp != null && resp.status in 200..299
+    }
+
+    override suspend fun uploadFrom(
+        relativePath: String,
+        absolutePath: String,
+    ): Boolean {
+        val path = guard(relativePath) ?: return false
+        val resp =
+            PlatformHttp.uploadFile(
+                "PUT",
+                "$root/file?path=${encodePath(path)}",
+                headers(),
+                absolutePath,
+            )
+        return resp != null && resp.status in 200..299
+    }
+
     override suspend fun delete(relativePath: String): Boolean {
         val path = guard(relativePath) ?: return false
         val resp = PlatformHttp.request("DELETE", "$root/file?path=${encodePath(path)}", headers())

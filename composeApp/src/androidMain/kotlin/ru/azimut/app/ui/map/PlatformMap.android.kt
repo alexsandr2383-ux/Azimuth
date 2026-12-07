@@ -86,6 +86,7 @@ actual fun PlatformMap(
     showPois: Boolean,
     showPeaks: Boolean,
     peaksMinZoom: Float,
+    peaksRefreshKey: Int,
     mapBearing: Float,
     orientationResetKey: Int,
     onCameraBearingChange: (Float) -> Unit,
@@ -520,13 +521,13 @@ actual fun PlatformMap(
     }
 
     // OSM peaks: cached regions are drawn immediately, missing areas are fetched as the map moves.
-    LaunchedEffect(styleVersion) {
+    LaunchedEffect(styleVersion, peaksRefreshKey) {
         map?.style?.let { fillPeaks(it) }
     }
     LaunchedEffect(peaksMinZoom, styleVersion) {
         map?.style?.getLayer("peaks-layer")?.minZoom = peaksMinZoom
     }
-    LaunchedEffect(showPeaks, styleVersion) {
+    LaunchedEffect(showPeaks, peaksRefreshKey, styleVersion) {
         val style = map?.style ?: return@LaunchedEffect
         val visibility =
             if (showPeaks) {

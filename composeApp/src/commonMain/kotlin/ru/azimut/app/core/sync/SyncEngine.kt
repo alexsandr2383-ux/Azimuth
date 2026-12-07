@@ -3,7 +3,6 @@ package ru.azimut.app.core.sync
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import ru.azimut.app.core.log.AppLog
 import ru.azimut.app.core.platform.PlatformFiles
 
 /** One synced file in a manifest: path, size, mtime. Hashes of big blobs (maps) are skipped.
@@ -41,19 +40,30 @@ interface RemoteStorage {
 
     /** All files under the root with their sizes and mtimes (epoch millis; 0 = unknown). */
     suspend fun listAll(): List<SyncEntry>
+
+    /**
+     * Streams a remote file to an absolute temp path. Default keeps the old ByteArray path for
+     * fakes/tests; real storages override it, so a 500 MB map never lands in memory.
+     */
+    suspend fun downloadTo(
+        relativePath: String,
+        absolutePath: String,
+    ): Boolean = read(relativePath)?.let { PlatformFiles.writeAbsolute(absolutePath, it) } ?: false
+
+    /** Streams an absolute temp file to the remote side; default is the ByteArray fallback. */
+    suspend fun uploadFrom(
+        relativePath: String,
+        absolutePath: String,
+    ): Boolean = PlatformFiles.readAbsolute(absolutePath)?.let { write(relativePath, it) } ?: false
 }
 
 object SyncEngine {
     const val MANIFEST = "sync_manifest.json"
 
     /**
-     * Sync reads each file into a ByteArray; a multi-hundred-MB map/DEM would OOM the app.
-     * Such files are skipped (reported as failed) instead of crashing; streaming transfer is
-     * the proper long-term fix.
+     * Files are streamed through temp files: `RemoteStorage.downloadTo/uploadFrom` never build a
+     * ByteArray of the whole file, so multi-hundred-MB maps/DEM do not OOM the app.
      */
-    const val MAX_SYNC_FILE_BYTES = 32L * 1024 * 1024
-
-    /** Files above this size get no content hash: hashing a 500 MB map on every sync is worse. */
     private const val HASH_LIMIT_BYTES = 1024L * 1024
 
     /** Small unchanged files are byte-compared once per run: mtime alone can be preserved by tools. */
@@ -241,12 +251,6 @@ object SyncEngine {
         // Equal size, close mtime, no hash: decide by content, never by guessing.
         for (path in plan.verify.filter(::safePath)) {
             if (isCancelled()) return Result.Cancelled(uploaded, downloaded)
-            if ((localByPath[path]?.size ?: 0) > MAX_SYNC_FILE_BYTES ||
-                (remoteByPath[path]?.size ?: 0) > MAX_SYNC_FILE_BYTES
-            ) {
-                failed.add(path)
-                continue
-            }
             val localBytes = PlatformFiles.readBytes(path)
             val remoteBytes = storage.read(path)
             if (localBytes != null && remoteBytes != null && localBytes.contentEquals(remoteBytes)) continue
@@ -264,36 +268,38 @@ object SyncEngine {
 
         for (path in downloads) {
             if (isCancelled()) return Result.Cancelled(uploaded, downloaded)
-            val remoteSize = remoteByPath[path]?.size ?: 0L
-            if (remoteSize > MAX_SYNC_FILE_BYTES) {
-                // readBytes of a multi-hundred-MB map would OOM before anything is written.
-                failed.add(path)
-                AppLog.warn("SYNC", "skip large download $path ($remoteSize bytes)")
-                continue
-            }
             onProgress(done++, total, "download")
-            val bytes = storage.read(path)
-            if (bytes == null) {
+            val temp = PlatformFiles.newTempPath("sync-dl")
+            if (!storage.downloadTo(path, temp)) {
+                PlatformFiles.deleteAbsolute(temp)
                 failed.add(path)
                 continue
             }
-            // A local file that would be overwritten in a conflict case is kept as a copy.
             val remoteEntry = remoteByPath[path]
             val localEntry = localByPath[path]
+            val remoteSize = remoteEntry?.size ?: 0L
+            // A local file that would be overwritten in a conflict case is kept as a copy.
             if (PlatformFiles.exists(path) &&
                 localEntry != null &&
                 remoteEntry != null &&
-                PlatformFiles.size(path) != bytes.size.toLong() &&
+                PlatformFiles.size(path) != remoteSize &&
                 abs(localEntry.modifiedAt - remoteEntry.modifiedAt) <= 1_000
             ) {
-                val localBytesCopy = PlatformFiles.readBytes(path)
-                if (localBytesCopy != null) {
-                    PlatformFiles.writeBytes(conflictPath(path), localBytesCopy)
+                val copy = PlatformFiles.newTempPath("sync-copy")
+                if (PlatformFiles.copyRelativeToAbsolute(path, copy) &&
+                    PlatformFiles.moveAbsoluteTo(copy, conflictPath(path))
+                ) {
                     conflictCopies++
+                } else {
+                    PlatformFiles.deleteAbsolute(copy)
                 }
             }
-            PlatformFiles.writeBytes(path, bytes)
-            if (PlatformFiles.size(path) != bytes.size.toLong()) {
+            if (!PlatformFiles.moveAbsoluteTo(temp, path)) {
+                PlatformFiles.deleteAbsolute(temp)
+                failed.add(path)
+                continue
+            }
+            if (remoteSize > 0 && PlatformFiles.size(path) != remoteSize) {
                 failed.add(path)
                 continue
             }
@@ -301,50 +307,44 @@ object SyncEngine {
         }
         for (path in uploads) {
             if (isCancelled()) return Result.Cancelled(uploaded, downloaded)
-            val localSize = localByPath[path]?.size ?: 0L
-            if (localSize > MAX_SYNC_FILE_BYTES) {
-                failed.add(path)
-                AppLog.warn("SYNC", "skip large upload $path ($localSize bytes)")
-                continue
-            }
             onProgress(done++, total, "upload")
-            val bytes = PlatformFiles.readBytes(path)
-            if (bytes == null) {
+            val temp = PlatformFiles.newTempPath("sync-ul")
+            if (!PlatformFiles.copyRelativeToAbsolute(path, temp)) {
                 failed.add(path)
                 continue
             }
-            if (storage.write(path, bytes)) uploaded++ else failed.add(path)
+            if (storage.uploadFrom(path, temp)) uploaded++ else failed.add(path)
+            PlatformFiles.deleteAbsolute(temp)
         }
         for (conflict in conflicts) {
             if (isCancelled()) return Result.Cancelled(uploaded, downloaded)
-            val conflictSize =
-                maxOf(
-                    localByPath[conflict.path]?.size ?: 0L,
-                    remoteByPath[conflict.path]?.size ?: 0L,
-                )
-            if (conflictSize > MAX_SYNC_FILE_BYTES) {
-                failed.add(conflict.path)
-                AppLog.warn("SYNC", "skip large conflict ${conflict.path} ($conflictSize bytes)")
-                continue
-            }
             onProgress(done++, total, "conflict")
             // Same mtime, differing content: keep the older side as a stamped copy
             // and transfer the winner, so both sides end up identical.
-            val localBytes = PlatformFiles.readBytes(conflict.path)
-            val remoteBytes = storage.read(conflict.path)
-            if (localBytes != null && remoteBytes != null) {
-                if (conflict.localModifiedAt >= conflict.remoteModifiedAt) {
-                    storage.write(conflictPath(conflict.path), remoteBytes)
-                    if (storage.write(conflict.path, localBytes)) uploaded++ else failed.add(conflict.path)
-                } else {
-                    PlatformFiles.writeBytes(conflictPath(conflict.path), localBytes)
-                    PlatformFiles.writeBytes(conflict.path, remoteBytes)
-                    downloaded++
-                }
+            val localTemp = PlatformFiles.newTempPath("sync-local")
+            val remoteTemp = PlatformFiles.newTempPath("sync-remote")
+            val localOk = PlatformFiles.copyRelativeToAbsolute(conflict.path, localTemp)
+            val remoteOk = storage.downloadTo(conflict.path, remoteTemp)
+            if (localOk && remoteOk) {
+                val ok =
+                    if (conflict.localModifiedAt >= conflict.remoteModifiedAt) {
+                        val loserUploaded = storage.uploadFrom(conflictPath(conflict.path), remoteTemp)
+                        val winnerUploaded = storage.uploadFrom(conflict.path, localTemp)
+                        if (winnerUploaded) uploaded++ else failed.add(conflict.path)
+                        loserUploaded && winnerUploaded
+                    } else {
+                        val loserKept = PlatformFiles.moveAbsoluteTo(localTemp, conflictPath(conflict.path))
+                        val winnerKept = PlatformFiles.moveAbsoluteTo(remoteTemp, conflict.path)
+                        if (winnerKept) downloaded++ else failed.add(conflict.path)
+                        loserKept && winnerKept
+                    }
+                if (!ok && conflict.path !in failed) failed.add(conflict.path)
                 conflictCopies++
             } else {
                 failed.add(conflict.path)
             }
+            PlatformFiles.deleteAbsolute(localTemp)
+            PlatformFiles.deleteAbsolute(remoteTemp)
         }
         // Baseline for the next run: what each side looked like after this sync.
         // Paths that failed keep no remote baseline (0), so the next run retries them

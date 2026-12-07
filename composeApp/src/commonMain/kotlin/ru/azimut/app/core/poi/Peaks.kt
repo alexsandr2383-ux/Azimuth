@@ -63,6 +63,26 @@ object Peaks {
         regions = null
     }
 
+    /** Drops every cached peak region; the next ensureAround() fetches the current one again. */
+    fun clearCache() {
+        PlatformFiles
+            .listFiles(DIR)
+            .filter { it.endsWith(".json") }
+            .forEach { PlatformFiles.delete("$DIR/$it") }
+        regions = null
+        lastAttemptAt = 0L
+    }
+
+    /** Explicit user refresh: wipe all regions and fetch around the current map centre. */
+    suspend fun refreshAround(
+        lat: Double,
+        lon: Double,
+    ): Int {
+        clearCache()
+        ensureAround(lat, lon)
+        return all().size
+    }
+
     private fun loadedRegions(): List<Region> {
         regions?.let { return it }
         if (PlatformFiles.listFiles(DIR).isEmpty()) {

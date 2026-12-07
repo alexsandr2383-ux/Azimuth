@@ -68,6 +68,29 @@ class WebDavStorage(
         return put != null && put.status in 200..299
     }
 
+    override suspend fun downloadTo(
+        relativePath: String,
+        absolutePath: String,
+    ): Boolean {
+        val headers = mutableMapOf<String, String>()
+        authHeader()?.let { headers["Authorization"] = it }
+        val resp = PlatformHttp.downloadToFile(url(relativePath), headers, absolutePath)
+        return resp != null && resp.status in 200..299
+    }
+
+    override suspend fun uploadFrom(
+        relativePath: String,
+        absolutePath: String,
+    ): Boolean {
+        val dir = relativePath.substringBeforeLast('/', "")
+        if (dir.isNotEmpty() && !ensureCollections(dir)) return false
+        val headers = mutableMapOf<String, String>()
+        authHeader()?.let { headers["Authorization"] = it }
+        headers["Content-Type"] = "application/octet-stream"
+        val resp = PlatformHttp.uploadFile("PUT", url(relativePath), headers, absolutePath)
+        return resp != null && resp.status in 200..299
+    }
+
     /**
      * Creates every missing parent collection. Without this a PUT into tracks/… on a
      * fresh WebDAV root answers 409 and the whole sync silently uploads nothing.

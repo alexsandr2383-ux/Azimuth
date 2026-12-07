@@ -1271,6 +1271,7 @@ fun MapScreen(
             showPois = settings.showPois,
             showPeaks = settings.debugShowPeaks,
             peaksMinZoom = settings.debugPeaksMinZoom,
+            peaksRefreshKey = settings.peaksRefreshKey,
             mapBearing = mapBearing,
             orientationResetKey = orientationReset,
             onCameraBearingChange = { cameraBearing = it },

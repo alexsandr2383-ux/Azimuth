@@ -1856,3 +1856,18 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
   переключатель её убирает; настройки сохраняются в `settings.json`.
 - Проверки: `ktlintCheck`, `detekt`, `desktopTest` (263), `testDebugUnitTest`, `assembleDebug`,
   `assembleRelease`, `createDistributable` — BUILD SUCCESSFUL.
+
+### Стриминг синка, supply chain, вершины (2026-12-07, 16:50)
+
+- **Синк больших файлов**: `RemoteStorage.downloadTo/uploadFrom` + потоковые
+  `PlatformHttp.downloadToFile/uploadFile`; файлы идут через `NavData/*.tmp`, лимит 32 МБ убран.
+  Переопределения для SAF, локальной папки, WebDAV и LAN. Тесты: `LargeSyncTest` (40 МБ папка),
+  `HttpStreamingSyncTest` (40 МБ WebDAV и LAN).
+- **Supply chain**: включён dependency locking (`gradle.lockfile` в корне, `androidApp`, `composeApp`)
+  и `gradle/verification-metadata.xml` (sha256 всех зависимостей, включая тестовые).
+- **CI**: ошибочная задача `:composeApp:lintDebug` заменена на `:androidApp:lintDebug` (локально
+  проходит), лицензии SDK принимаются и в release-джобе; YAML проверен парсером.
+- **Вершины**: кнопка «Обновить вершины» — чистит кеш `NavData/peaks`, повторно тянет Overpass и
+  перерисовывает слой; статус «вершин: N» в диалоге разработчика.
+- `materialIconsExtended` 1.7.3 — последняя версия, deprecated upstream; замена = свой набор
+  ~58 иконок, оставлено осознанно.

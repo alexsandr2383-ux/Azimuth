@@ -39,7 +39,7 @@ jobs:
       - name: Android debug build
         run: ./gradlew :androidApp:assembleDebug --console=plain
       - name: Android lint
-        run: ./gradlew :composeApp:lintDebug --console=plain
+        run: ./gradlew :androidApp:lintDebug --console=plain
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -58,6 +58,8 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      - name: Accept Android SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
       - name: Decode keystore
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/azimut-release.jks"
       - name: Build signed release APK

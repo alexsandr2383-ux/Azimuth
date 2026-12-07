@@ -253,6 +253,8 @@ data class AppSettings(
     val debugShowPeaks: Boolean = true,
     /** Peaks disappear below this zoom; adjustable in the developer dialog. */
     val debugPeaksMinZoom: Float = 11.4f,
+    /** Incremented by «Обновить вершины»: forces a cache wipe and refetch. */
+    val peaksRefreshKey: Int = 0,
     /** Settings screen shows every section; compact hides the rarely used ones. */
     val detailedSettings: Boolean = false,
     /** Optional AI advisor (cloud LLM) — off by default, key entered by the user. */

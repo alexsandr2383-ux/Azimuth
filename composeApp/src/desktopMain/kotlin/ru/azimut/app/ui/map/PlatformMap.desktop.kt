@@ -143,6 +143,7 @@ actual fun PlatformMap(
     showPois: Boolean,
     showPeaks: Boolean,
     peaksMinZoom: Float,
+    peaksRefreshKey: Int,
     mapBearing: Float,
     orientationResetKey: Int,
     onCameraBearingChange: (Float) -> Unit,
