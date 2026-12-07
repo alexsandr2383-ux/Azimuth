@@ -873,13 +873,13 @@ fun SettingsScreen(
                     tr("Облачный советник", "Cloud advisor"),
                     settings.aiEnabled,
                     { onSettingsChange(settings.copy(aiEnabled = it)) },
-                    tr("YandexGPT по ключу; без ключа — офлайн-шаблон", "YandexGPT via key; else offline template"),
+                    tr("облако по ключу; без ключа — офлайн-шаблон", "cloud via key; else offline template"),
                 )
                 var keyDraft by remember { mutableStateOf("") }
                 OutlinedTextField(
                     value = keyDraft,
                     onValueChange = { keyDraft = it },
-                    label = { Text(tr("API-ключ (YandexGPT)", "API key (YandexGPT)")) },
+                    label = { Text(tr("API-ключ", "API key")) },
                     placeholder = {
                         if (settings.aiKeySet) Text(tr("ключ уже задан", "a key is already set"))
                     },
@@ -905,23 +905,35 @@ fun SettingsScreen(
                     }
                 }
                 OutlinedTextField(
+                    value = settings.aiBaseUrl,
+                    onValueChange = { onSettingsChange(settings.copy(aiBaseUrl = it)) },
+                    label = { Text(tr("Base URL (OpenAI-совместимый)", "Base URL (OpenAI-compatible)")) },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = settings.aiModel,
+                    onValueChange = { onSettingsChange(settings.copy(aiModel = it)) },
+                    label = { Text(tr("Модель", "Model")) },
+                    singleLine = true,
+                )
+                OutlinedTextField(
                     value = settings.aiFolderId,
                     onValueChange = { onSettingsChange(settings.copy(aiFolderId = it)) },
                     label = {
-                        Text(tr("Folder ID (каталог Yandex Cloud)", "Folder ID (Yandex Cloud)"))
+                        Text(tr("Folder ID (только Yandex Cloud)", "Folder ID (Yandex Cloud only)"))
                     },
                     singleLine = true,
                 )
                 Text(
                     tr(
-                        "Ключ — только для облачного ответа (ai.api.cloud.yandex.net/v1). Для YandexGPT " +
-                            "нужен ещё folder ID: модель запрашивается как gpt://<folder>/yandexgpt/latest. " +
-                            "Без ключа советник работает офлайн-шаблоном. На телефоне также можно отправить " +
-                            "вопрос установленному ассистенту.",
-                        "The key is only for the cloud answer (ai.api.cloud.yandex.net/v1). YandexGPT also " +
-                            "needs the folder ID: the model is requested as gpt://<folder>/yandexgpt/latest. " +
-                            "Without a key the advisor works offline. On the phone you can also forward the " +
-                            "question to an installed assistant.",
+                        "Любой OpenAI-совместимый сервис: YandexGPT (Base URL ai.api.cloud.yandex.net/v1, " +
+                            "модель yandexgpt/latest + folder ID), Gemini, Groq, OpenRouter, локальный " +
+                            "Ollama/LM Studio. Для не-Yandex folder ID оставьте пустым. Без ключа советник " +
+                            "работает офлайн-шаблоном.",
+                        "Any OpenAI-compatible service: YandexGPT (Base URL ai.api.cloud.yandex.net/v1, " +
+                            "model yandexgpt/latest + folder ID), Gemini, Groq, OpenRouter, local " +
+                            "Ollama/LM Studio. Leave folder ID empty for non-Yandex providers. Without a " +
+                            "key the advisor uses the offline template.",
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
