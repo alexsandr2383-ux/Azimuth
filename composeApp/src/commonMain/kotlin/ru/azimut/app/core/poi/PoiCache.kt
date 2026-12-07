@@ -25,6 +25,7 @@ object PoiCache {
     /** Mirrors tried in order; the mail.ru one answers most reliably from Russia, the rest go down often. */
     private val ENDPOINTS =
         listOf(
+            "https://overpass.openstreetmap.fr/api/interpreter",
             "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
             "https://overpass-api.de/api/interpreter",
             "https://overpass.kumi.systems/api/interpreter",
