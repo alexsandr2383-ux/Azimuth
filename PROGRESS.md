@@ -1885,3 +1885,5 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
 - Полный прогон синка 2.4 ГБ на телефоне не доведён (экран ушёл в сон); стриминг 40 МБ проверен
   тестами LargeSyncTest/HttpStreamingSyncTest.
 - **CI на GitHub Actions**: прогон 47848074591 — build зелёный (style, desktopTest, Android unit tests, assembleDebug, lintDebug). Для Linux добавлены sha256 aapt2/coroutines BOM/guava/BouncyCastle/Groovy; lockfiles убраны как платформенные.
+- **materialIconsExtended удалён**: 58 иконок сгенерированы в ndroidx.compose.material.icons.Icons из SVG Material Icons (Apache-2.0); иконки проверены на desktop (PrintWindow) и CI.
+- **CI**: прогон 47851659399 зелёный после перехода на локальные иконки.
