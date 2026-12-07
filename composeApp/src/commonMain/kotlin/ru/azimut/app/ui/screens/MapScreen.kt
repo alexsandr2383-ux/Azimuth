@@ -234,6 +234,7 @@ fun MapScreen(
     var showAdvisor by remember { mutableStateOf(false) }
     var advisorText by remember { mutableStateOf<String?>(null) }
     var advisorSource by remember { mutableStateOf<AdvisorSource?>(null) }
+    var advisorFailure by remember { mutableStateOf<ru.azimut.app.core.ai.CloudFailure?>(null) }
     var advisorLoading by remember { mutableStateOf(false) }
 
     // Fuel ramps: recomputed when the route result or the fuel settings change (off = tank/consumption 0).
@@ -917,11 +918,20 @@ fun MapScreen(
         // Previously the dialog sat on "Думаю…" for the whole HTTP timeout with nothing to read.
         advisorText = RouteAdvisor.offlineBrief(result, profileLabel)
         advisorSource = AdvisorSource.OFFLINE
+        advisorFailure = null
         advisorLoading = true
         routeScope.launch {
             val config =
                 if (settings.aiEnabled) {
-                    AiConfig(true, settings.aiApiKey, settings.aiBaseUrl, settings.aiModel, settings.aiFolderId)
+                    val key =
+                        ru.azimut.app.core.sync.SecretStore
+                            .loadSecret(ru.azimut.app.core.ai.AI_API_KEY_SECRET)
+                            .orEmpty()
+                    if (key.isBlank()) {
+                        null
+                    } else {
+                        AiConfig(true, key, settings.aiBaseUrl, settings.aiModel, settings.aiFolderId)
+                    }
                 } else {
                     null
                 }
@@ -929,9 +939,17 @@ fun MapScreen(
                 config?.let {
                     withTimeoutOrNull(20_000) { RouteAdvisor.advise(result, profileLabel, it) }
                 }
-            if (answer != null && answer.source == AdvisorSource.CLOUD) {
-                advisorText = answer.text
-                advisorSource = answer.source
+            if (config == null && settings.aiEnabled) {
+                advisorFailure = ru.azimut.app.core.ai.CloudFailure.DISABLED
+            }
+            if (answer != null) {
+                advisorFailure = answer.failure
+                if (answer.source == AdvisorSource.CLOUD) {
+                    advisorText = answer.text
+                    advisorSource = answer.source
+                }
+            } else {
+                advisorFailure = ru.azimut.app.core.ai.CloudFailure.TIMEOUT
             }
             advisorLoading = false
         }
@@ -1695,6 +1713,7 @@ fun MapScreen(
         AdvisorDialog(
             text = advisorText,
             source = advisorSource,
+            failure = advisorFailure,
             loading = advisorLoading,
             onDismiss = { showAdvisor = false },
         )

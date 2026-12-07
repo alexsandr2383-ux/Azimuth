@@ -164,9 +164,15 @@ object PoiCache {
                         endpoint,
                         mapOf("Content-Type" to "application/x-www-form-urlencoded"),
                         body,
+                        maxBytes = 4_000_000,
                     )
                 if (resp == null) continue
                 sawNetwork = true
+                if (resp.truncated) {
+                    // Too big to parse safely; treat like a busy mirror instead of OOM.
+                    lastBusy = true
+                    continue
+                }
                 when {
                     resp.status >= 500 || resp.status == 429 -> {
                         lastBusy = true

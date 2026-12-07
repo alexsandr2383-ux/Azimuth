@@ -5,6 +5,9 @@ import ru.azimut.app.core.model.formatDistance
 import ru.azimut.app.core.routing.formatRouteDuration
 import ru.azimut.app.core.text.UiLanguage
 
+/** SecretStore slot for the cloud advisor API key (never written to settings.json). */
+const val AI_API_KEY_SECRET = "ai-key"
+
 /** Configuration for the optional cloud advisor. */
 data class AiConfig(
     val enabled: Boolean = false,
@@ -31,6 +34,8 @@ enum class AdvisorSource { OFFLINE, CLOUD }
 data class AdvisorAnswer(
     val text: String,
     val source: AdvisorSource,
+    /** Set when the cloud answer could not be used; the offline brief is shown instead. */
+    val failure: CloudFailure? = null,
 )
 
 /**
@@ -57,7 +62,10 @@ object RouteAdvisor {
                     system = SYSTEM,
                     user = brief + "\n\nОбъясни риски этого маршрута и что взять с собой.",
                 )
-            if (!cloud.isNullOrBlank()) return AdvisorAnswer(cloud.trim(), AdvisorSource.CLOUD)
+            return when (cloud) {
+                is CloudReply.Ok -> AdvisorAnswer(cloud.text.trim(), AdvisorSource.CLOUD)
+                is CloudReply.Failed -> AdvisorAnswer(brief, AdvisorSource.OFFLINE, cloud.reason)
+            }
         }
         return AdvisorAnswer(brief, AdvisorSource.OFFLINE)
     }

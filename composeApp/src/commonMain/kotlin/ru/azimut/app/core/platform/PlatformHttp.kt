@@ -19,6 +19,8 @@ expect object PlatformHttp {
         rangeFrom: Long = 0L,
         connectTimeoutMs: Int = 20_000,
         readTimeoutMs: Int = 30_000,
+        /** Stop reading after this many bytes; 0 = unlimited. [HttpResp.truncated] is then true. */
+        maxBytes: Long = 0L,
     ): HttpResp?
 }
 
@@ -26,4 +28,6 @@ data class HttpResp(
     val status: Int,
     val headers: Map<String, String>,
     val body: ByteArray,
+    /** The body was longer than `maxBytes`; [body] holds only the prefix. */
+    val truncated: Boolean = false,
 )

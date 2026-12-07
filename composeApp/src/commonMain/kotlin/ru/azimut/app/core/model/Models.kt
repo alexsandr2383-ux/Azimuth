@@ -249,7 +249,10 @@ data class AppSettings(
     val detailedSettings: Boolean = false,
     /** Optional AI advisor (cloud LLM) — off by default, key entered by the user. */
     val aiEnabled: Boolean = false,
+    /** Legacy plaintext key; migrated to SecretStore on load and always written empty. */
     val aiApiKey: String = "",
+    /** True when the API key is stored in SecretStore (settings.json never holds it). */
+    val aiKeySet: Boolean = false,
     /** Yandex Cloud folder: YandexGPT requires it in the model URI (gpt://<folder>/...). */
     val aiFolderId: String = "",
     val aiBaseUrl: String = "https://ai.api.cloud.yandex.net/v1",

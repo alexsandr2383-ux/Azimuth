@@ -4,6 +4,7 @@ import kotlin.time.Clock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import ru.azimut.app.core.ai.AI_API_KEY_SECRET
 import ru.azimut.app.core.gpx.Gpx
 import ru.azimut.app.core.log.AppLog
 import ru.azimut.app.core.model.AppSettings
@@ -16,6 +17,7 @@ import ru.azimut.app.core.model.TrackSummary
 import ru.azimut.app.core.model.Waypoint
 import ru.azimut.app.core.model.toSummary
 import ru.azimut.app.core.platform.PlatformFiles
+import ru.azimut.app.core.sync.SecretStore
 
 private val json =
     Json {
@@ -44,6 +46,14 @@ class SettingsStore {
         // v1: "cache" appeared after geocache import; v2: "competition" for checkpoints.
         // Existing installs keep a saved poiTypes set, so new types stay invisible without this.
         var next = stored
+        // Migration: the cloud key used to sit in plain text (and in every backup). Move it to
+        // the encrypted store once, then keep settings.json free of it.
+        if (next.aiApiKey.isNotBlank()) {
+            SecretStore.saveSecret(AI_API_KEY_SECRET, next.aiApiKey)
+            next = next.copy(aiApiKey = "", aiKeySet = true)
+            runCatching { save(next) }
+                .onFailure { AppLog.error("STORE", "settings key migration write failed", it) }
+        }
         if (next.poiTypesVersion < 1) {
             next =
                 next.copy(
@@ -94,7 +104,27 @@ class SettingsStore {
 }
 
 class PointsStore {
-    fun load(): List<Waypoint> = loadOrPreserve<List<Waypoint>>("points.json") ?: emptyList()
+    /** Set when [load] had to rebuild points.json from a snapshot in backups/. */
+    var recoveredFrom: String? = null
+        private set
+
+    fun load(): List<Waypoint> {
+        recoveredFrom = null
+        val text = PlatformFiles.readText("points.json") ?: return emptyList()
+        decode<List<Waypoint>>(text)?.let { return it }
+        // Corrupt file: keep the exact bytes for manual recovery, then try the newest valid
+        // snapshot instead of silently returning an empty collection (the next save would wipe it).
+        runCatching { PlatformFiles.writeText("points.json.corrupt", text) }
+        val (snapshot, restored) = PointsBackup.readLatestValid() ?: return emptyList()
+        if (restored.isEmpty()) return emptyList()
+        runCatching {
+            PlatformFiles.writeText("points.json", json.encodeToString(restored))
+            PlatformFiles.writeText("points.gpx", Gpx.writeWaypoints(restored))
+        }.onFailure { AppLog.error("STORE", "points recovery write failed", it) }
+        recoveredFrom = snapshot
+        AppLog.warn("STORE", "points.json corrupt; restored ${restored.size} points from $snapshot")
+        return restored
+    }
 
     /** False when points.json could not be written; callers keep the edit visibly unsaved. */
     fun save(points: List<Waypoint>): Boolean {
@@ -128,6 +158,15 @@ object PointsBackup {
             .listFiles(DIR)
             .filter { it.startsWith(PREFIX) && it.endsWith(".json") }
             .sorted()
+
+    /** Newest snapshot that still decodes, for recovery from a corrupt points.json. */
+    fun readLatestValid(): Pair<String, List<Waypoint>>? {
+        for (name in list().asReversed()) {
+            val text = PlatformFiles.readText("$DIR/$name") ?: continue
+            decode<List<Waypoint>>(text)?.let { return name to it }
+        }
+        return null
+    }
 
     /** Names that must go so that at most [keep] snapshots survive (oldest first). */
     fun prune(

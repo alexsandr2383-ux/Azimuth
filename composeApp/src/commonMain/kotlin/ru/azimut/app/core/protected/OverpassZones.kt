@@ -111,11 +111,13 @@ object OverpassZones {
             if (round > 0) delay(2_000L * round)
             // A filtered network can stall even the request body write (no write timeout in
             // HttpURLConnection), so the whole round has a hard cap as well.
+            // At most three mirrors at once: eight parallel 6 MB bodies was itself an OOM risk.
+            val batch = ENDPOINTS.drop(round * 3).take(3).ifEmpty { ENDPOINTS.take(3) }
             val winner =
                 withTimeoutOrNull(60_000) {
                     coroutineScope {
                         val jobs =
-                            ENDPOINTS.map { endpoint ->
+                            batch.map { endpoint ->
                                 async { attempt(endpoint, headers, body) }
                             }
                         val pending = jobs.toMutableList()
@@ -182,7 +184,13 @@ object OverpassZones {
                 body,
                 connectTimeoutMs = 10_000,
                 readTimeoutMs = 40_000,
+                // The body is capped while reading, before an 11 MB answer can be parsed.
+                maxBytes = 6_000_000,
             ) ?: return Attempt(network = true).also { AppLog.debug("ZONES", "$endpoint no connection") }
+        if (resp.truncated) {
+            AppLog.debug("ZONES", "$endpoint too big (truncated at ${resp.body.size} bytes)")
+            return Attempt(busy = true)
+        }
         if (resp.status == 429 || resp.status == 502 || resp.status == 503 || resp.status == 504) {
             AppLog.debug("ZONES", "$endpoint busy ${resp.status}")
             return Attempt(busy = true)
@@ -193,8 +201,8 @@ object OverpassZones {
         }
         AppLog.debug("ZONES", "$endpoint http ${resp.status} bytes=${resp.body.size}")
         val text = resp.body.toString(Charsets.UTF_8)
-        // An 11 MB answer once blew the app's 256 MB heap: geometry is parsed into objects, so
-        // a cap is cheaper than a crash.
+        // A defensive second check: maxBytes already stops the stream, but mirrors may lie
+        // about chunked lengths and still deliver a body just under the cap.
         if (resp.body.size > 6_000_000) {
             AppLog.debug("ZONES", "$endpoint too big: " + text.take(160).replace('\n', ' '))
             return Attempt(busy = true)

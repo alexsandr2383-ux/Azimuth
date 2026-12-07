@@ -122,6 +122,7 @@ fun App() {
         )
     }
     var startupScanMessage by remember { mutableStateOf<String?>(null) }
+    var pointsRecoveryMessage by remember { mutableStateOf<String?>(null) }
     var trackDeleteError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
@@ -141,6 +142,16 @@ fun App() {
         settings = withContext(Dispatchers.Default) { settingsStore.load() }
         mark("settings")
         points = withContext(Dispatchers.Default) { pointsStore.load() }
+        pointsStore.recoveredFrom?.let { snapshot ->
+            pointsRecoveryMessage =
+                if (ru.azimut.app.core.text.UiLanguage.en) {
+                    "The points file was corrupt. Restored ${points.size} points from the " +
+                        "\"$snapshot\" copy. The original file is kept as points.json.corrupt."
+                } else {
+                    "Файл точек был повреждён. Восстановлено ${points.size} точек из копии " +
+                        "«$snapshot». Исходный файл сохранён как points.json.corrupt."
+                }
+        }
         mark("points ${points.size}")
         // Never parse big GPX on the splash: listQuick uses the stored index or placeholders,
         // the (potentially minute-long) rebuild runs in the background after the map is up.
@@ -336,12 +347,15 @@ fun App() {
         summaries = trackStore.list()
         trash = trackStore.listTrash()
     }
+
     // Saving rewrites the whole points.json/points.gpx, so it runs off the UI thread.
     // The mutex keeps writes in order when several edits happen quickly.
-    val savePoints: suspend (List<Waypoint>) -> Boolean = { next ->
-        pointsSaveMutex.withLock {
-            withContext(Dispatchers.IO) { runCatching { pointsStore.save(next) }.getOrDefault(false) }
+    suspend fun writePoints(next: List<Waypoint>): Boolean =
+        withContext(Dispatchers.IO) {
+            runCatching { pointsStore.save(next) }.getOrDefault(false)
         }
+    val savePoints: suspend (List<Waypoint>) -> Boolean = { next ->
+        pointsSaveMutex.withLock { writePoints(next) }
     }
     // A failed disk write must not leave the UI showing an edit that is not on disk: revert and
     // tell the user instead of silently losing the change on the next launch.
@@ -452,13 +466,18 @@ fun App() {
             }
             var savedWaypoints = 0
             if (parsed.waypoints.isNotEmpty()) {
-                val next =
+                // Merge under the same mutex as every other points write: a long import used to
+                // save a snapshot taken before it started and could drop an edit made meanwhile.
+                val importedIds = parsed.waypoints.map { it.id }.toSet()
+                val merged =
                     withContext(Dispatchers.Default) {
-                        val importedIds = parsed.waypoints.map { it.id }.toSet()
-                        points.filterNot { it.id in importedIds } + parsed.waypoints
+                        pointsSaveMutex.withLock {
+                            val next = points.filterNot { it.id in importedIds } + parsed.waypoints
+                            if (writePoints(next)) next else null
+                        }
                     }
-                if (savePoints(next)) {
-                    points = next
+                if (merged != null) {
+                    points = merged
                     savedWaypoints = parsed.waypoints.size
                 }
             }
@@ -1049,9 +1068,11 @@ fun App() {
                 onDismissTrackDeleteError = { trackDeleteError = null },
                 pointsSaveError = pointsSaveError,
                 startupScanMessage = startupScanMessage,
+                pointsRecoveryMessage = pointsRecoveryMessage,
                 pendingRecovery = pendingRecovery,
                 onDismissPointsError = { pointsSaveError = null },
                 onDismissStartupScan = { startupScanMessage = null },
+                onDismissPointsRecovery = { pointsRecoveryMessage = null },
                 onDismissRecovery = { pendingRecovery = null },
                 onResumeRecovery = { track ->
                     if (TrackRecorder.restore(track)) {

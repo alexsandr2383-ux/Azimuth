@@ -3,6 +3,7 @@ package ru.azimut.app.core.sync
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import ru.azimut.app.core.log.AppLog
 import ru.azimut.app.core.platform.PlatformFiles
 
 /** One synced file in a manifest: path, size, mtime. Hashes of big blobs (maps) are skipped.
@@ -44,6 +45,13 @@ interface RemoteStorage {
 
 object SyncEngine {
     const val MANIFEST = "sync_manifest.json"
+
+    /**
+     * Sync reads each file into a ByteArray; a multi-hundred-MB map/DEM would OOM the app.
+     * Such files are skipped (reported as failed) instead of crashing; streaming transfer is
+     * the proper long-term fix.
+     */
+    const val MAX_SYNC_FILE_BYTES = 32L * 1024 * 1024
 
     /** Files above this size get no content hash: hashing a 500 MB map on every sync is worse. */
     private const val HASH_LIMIT_BYTES = 1024L * 1024
@@ -233,6 +241,12 @@ object SyncEngine {
         // Equal size, close mtime, no hash: decide by content, never by guessing.
         for (path in plan.verify.filter(::safePath)) {
             if (isCancelled()) return Result.Cancelled(uploaded, downloaded)
+            if ((localByPath[path]?.size ?: 0) > MAX_SYNC_FILE_BYTES ||
+                (remoteByPath[path]?.size ?: 0) > MAX_SYNC_FILE_BYTES
+            ) {
+                failed.add(path)
+                continue
+            }
             val localBytes = PlatformFiles.readBytes(path)
             val remoteBytes = storage.read(path)
             if (localBytes != null && remoteBytes != null && localBytes.contentEquals(remoteBytes)) continue
@@ -250,6 +264,13 @@ object SyncEngine {
 
         for (path in downloads) {
             if (isCancelled()) return Result.Cancelled(uploaded, downloaded)
+            val remoteSize = remoteByPath[path]?.size ?: 0L
+            if (remoteSize > MAX_SYNC_FILE_BYTES) {
+                // readBytes of a multi-hundred-MB map would OOM before anything is written.
+                failed.add(path)
+                AppLog.warn("SYNC", "skip large download $path ($remoteSize bytes)")
+                continue
+            }
             onProgress(done++, total, "download")
             val bytes = storage.read(path)
             if (bytes == null) {
@@ -280,6 +301,12 @@ object SyncEngine {
         }
         for (path in uploads) {
             if (isCancelled()) return Result.Cancelled(uploaded, downloaded)
+            val localSize = localByPath[path]?.size ?: 0L
+            if (localSize > MAX_SYNC_FILE_BYTES) {
+                failed.add(path)
+                AppLog.warn("SYNC", "skip large upload $path ($localSize bytes)")
+                continue
+            }
             onProgress(done++, total, "upload")
             val bytes = PlatformFiles.readBytes(path)
             if (bytes == null) {
@@ -290,6 +317,16 @@ object SyncEngine {
         }
         for (conflict in conflicts) {
             if (isCancelled()) return Result.Cancelled(uploaded, downloaded)
+            val conflictSize =
+                maxOf(
+                    localByPath[conflict.path]?.size ?: 0L,
+                    remoteByPath[conflict.path]?.size ?: 0L,
+                )
+            if (conflictSize > MAX_SYNC_FILE_BYTES) {
+                failed.add(conflict.path)
+                AppLog.warn("SYNC", "skip large conflict ${conflict.path} ($conflictSize bytes)")
+                continue
+            }
             onProgress(done++, total, "conflict")
             // Same mtime, differing content: keep the older side as a stamped copy
             // and transfer the winner, so both sides end up identical.

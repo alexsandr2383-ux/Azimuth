@@ -23,6 +23,7 @@ actual object PlatformHttp {
         rangeFrom: Long,
         connectTimeoutMs: Int,
         readTimeoutMs: Int,
+        maxBytes: Long,
     ): HttpResp? =
         withContext(Dispatchers.IO) {
             runCatching {
@@ -43,13 +44,30 @@ actual object PlatformHttp {
                 try {
                     val status = connection.responseCode
                     val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-                    val bytes = ByteArrayOutputStream().also { out -> stream?.use { it.copyTo(out) } }.toByteArray()
+                    val out = ByteArrayOutputStream()
+                    var truncated = false
+                    if (stream != null) {
+                        stream.use { input ->
+                            val buffer = ByteArray(64 * 1024)
+                            var total = 0L
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read < 0) break
+                                if (maxBytes > 0 && total + read > maxBytes) {
+                                    truncated = true
+                                    break
+                                }
+                                out.write(buffer, 0, read)
+                                total += read
+                            }
+                        }
+                    }
                     val headerNames = connection.headerFields ?: emptyMap()
                     val flat =
                         headerNames.entries
                             .filter { it.key != null }
                             .associate { it.key.lowercase() to (it.value.firstOrNull() ?: "") }
-                    HttpResp(status, flat, bytes)
+                    HttpResp(status, flat, out.toByteArray(), truncated)
                 } finally {
                     connection.disconnect()
                 }

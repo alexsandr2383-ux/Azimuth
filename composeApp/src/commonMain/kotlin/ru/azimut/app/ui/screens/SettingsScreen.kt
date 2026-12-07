@@ -47,6 +47,7 @@ import kotlin.time.Instant
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import ru.azimut.app.core.ai.AI_API_KEY_SECRET
 import ru.azimut.app.core.gpx.GpxImportOutcome
 import ru.azimut.app.core.location.TrackRecorder
 import ru.azimut.app.core.map.MapImportResult
@@ -54,6 +55,7 @@ import ru.azimut.app.core.map.MapStyles
 import ru.azimut.app.core.map.UserMaps
 import ru.azimut.app.core.model.AppSettings
 import ru.azimut.app.core.model.TransportProfile
+import ru.azimut.app.core.sync.SecretStore
 import ru.azimut.app.core.model.formatCoord
 import ru.azimut.app.core.platform.PlatformFiles
 import ru.azimut.app.core.platform.PlatformLocation
@@ -880,13 +882,35 @@ fun SettingsScreen(
                     { onSettingsChange(settings.copy(aiEnabled = it)) },
                     tr("YandexGPT по ключу; без ключа — офлайн-шаблон", "YandexGPT via key; else offline template"),
                 )
+                var keyDraft by remember { mutableStateOf("") }
                 OutlinedTextField(
-                    value = settings.aiApiKey,
-                    onValueChange = { onSettingsChange(settings.copy(aiApiKey = it)) },
+                    value = keyDraft,
+                    onValueChange = { keyDraft = it },
                     label = { Text(tr("API-ключ (YandexGPT)", "API key (YandexGPT)")) },
+                    placeholder = {
+                        if (settings.aiKeySet) Text(tr("ключ уже задан", "a key is already set"))
+                    },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        onClick = {
+                            SecretStore.saveSecret(AI_API_KEY_SECRET, keyDraft.trim())
+                            keyDraft = ""
+                            onSettingsChange(settings.copy(aiKeySet = true))
+                        },
+                        enabled = keyDraft.isNotBlank(),
+                    ) { Text(tr("Сохранить ключ", "Save key")) }
+                    if (settings.aiKeySet) {
+                        TextButton(
+                            onClick = {
+                                SecretStore.deleteSecret(AI_API_KEY_SECRET)
+                                onSettingsChange(settings.copy(aiKeySet = false))
+                            },
+                        ) { Text(tr("Удалить ключ", "Delete key")) }
+                    }
+                }
                 OutlinedTextField(
                     value = settings.aiFolderId,
                     onValueChange = { onSettingsChange(settings.copy(aiFolderId = it)) },

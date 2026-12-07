@@ -23,15 +23,18 @@ internal fun AppStateDialogs(
     trackDeleteError: String? = null,
     onDismissTrackDeleteError: () -> Unit = {},
     startupScanMessage: String?,
+    pointsRecoveryMessage: String?,
     pendingRecovery: Track?,
     onDismissPointsError: () -> Unit,
     onDismissStartupScan: () -> Unit,
+    onDismissPointsRecovery: () -> Unit,
     onDismissRecovery: () -> Unit,
     onResumeRecovery: (Track) -> Unit,
     onSaveRecovery: (Track) -> Unit,
     onDeleteRecovery: () -> Unit,
 ) {
     PlatformBackHandler(enabled = startupScanMessage != null) { onDismissStartupScan() }
+    PlatformBackHandler(enabled = pointsRecoveryMessage != null) { onDismissPointsRecovery() }
     PlatformBackHandler(enabled = pendingRecovery != null) { onDismissRecovery() }
 
     trackDeleteError?.let { text ->
@@ -52,6 +55,17 @@ internal fun AppStateDialogs(
             text = { Text(text) },
             confirmButton = {
                 TextButton(onClick = onDismissPointsError) { Text("OK") }
+            },
+        )
+    }
+
+    pointsRecoveryMessage?.let { text ->
+        AlertDialog(
+            onDismissRequest = onDismissPointsRecovery,
+            title = { Text(tr("Восстановление точек", "Points recovery")) },
+            text = { Text(text) },
+            confirmButton = {
+                TextButton(onClick = onDismissPointsRecovery) { Text("OK") }
             },
         )
     }

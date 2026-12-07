@@ -132,6 +132,9 @@ actual fun PlatformMap(
     val layerState by rememberUpdatedState(mapLayer)
     val styleState by rememberUpdatedState(mapStyle)
     val satelliteState by rememberUpdatedState(overlayLayer)
+    val overlayEnabledState by rememberUpdatedState(overlayEnabled)
+    val baseOpacityState by rememberUpdatedState(baseOpacity)
+    val overlayOpacityState by rememberUpdatedState(overlayOpacity)
     // Cache-only: force MapLibre off the network. A forced value is sticky —
     // connectivity broadcasts do not reset it until it is cleared with null.
     LaunchedEffect(cacheOnly) {
@@ -141,7 +144,11 @@ actual fun PlatformMap(
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var styleVersion by remember { mutableIntStateOf(0) }
     var appliedFitKey by remember { mutableIntStateOf(-1) }
-    var appliedStyleKey by remember { mutableStateOf(styleKey(mapLayer, mapStyle)) }
+    var appliedStyleKey by remember {
+        mutableStateOf(
+            styleKey(mapLayer, mapStyle, overlayLayer, overlayEnabled, overlayLayer, baseOpacity, overlayOpacity),
+        )
+    }
     var centered by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
@@ -226,20 +233,56 @@ actual fun PlatformMap(
                             )
                             true
                         }
-                        appliedStyleKey = styleKey(layerState, styleState) + ":" + satelliteState
-                        applyMapStyle(mapLibreMap, layerState, styleState, satelliteState) { styleVersion++ }
+                        appliedStyleKey =
+                            styleKey(
+                                layerState,
+                                styleState,
+                                satelliteState,
+                                overlayEnabledState,
+                                satelliteState,
+                                baseOpacityState,
+                                overlayOpacityState,
+                            )
+                        applyMapStyle(
+                            mapLibreMap,
+                            layerState,
+                            styleState,
+                            satelliteState,
+                            overlayEnabledState,
+                            satelliteState,
+                            baseOpacityState,
+                            overlayOpacityState,
+                        ) { styleVersion++ }
                     }
                 }
             },
         )
     }
 
-    LaunchedEffect(mapLayer, mapStyle) {
-        val key = styleKey(mapLayer, mapStyle)
+    LaunchedEffect(mapLayer, mapStyle, overlayEnabled, overlayLayer, baseOpacity, overlayOpacity) {
+        val key =
+            styleKey(
+                mapLayer,
+                mapStyle,
+                satelliteState,
+                overlayEnabled,
+                overlayLayer,
+                baseOpacity,
+                overlayOpacity,
+            )
         if (key != appliedStyleKey) {
             appliedStyleKey = key
             val target = map ?: return@LaunchedEffect
-            applyMapStyle(target, mapLayer, mapStyle) { styleVersion++ }
+            applyMapStyle(
+                target,
+                mapLayer,
+                mapStyle,
+                satelliteState,
+                overlayEnabled,
+                overlayLayer,
+                baseOpacity,
+                overlayOpacity,
+            ) { styleVersion++ }
         }
     }
 
@@ -1711,32 +1754,82 @@ private fun addBelowLines(
 private fun styleKey(
     mapLayer: String,
     mapStyle: String,
-): String = if (mapLayer == "satellite") "satellite" else "base:$mapStyle"
+    satelliteLayer: String,
+    overlayEnabled: Boolean,
+    overlayLayer: String,
+    baseOpacity: Float,
+    overlayOpacity: Float,
+): String =
+    listOf(
+        mapLayer,
+        mapStyle,
+        satelliteLayer,
+        overlayEnabled.toString(),
+        overlayLayer,
+        baseOpacity.toString(),
+        overlayOpacity.toString(),
+    ).joinToString("|")
 
 private fun applyMapStyle(
     map: MapLibreMap,
     mapLayer: String,
     mapStyle: String,
     satelliteLayer: String = "",
+    overlayEnabled: Boolean = false,
+    overlayLayer: String = "",
+    baseOpacity: Float = 1f,
+    overlayOpacity: Float = 1f,
     onLoaded: () -> Unit,
 ) {
     val style = if (mapLayer == "satellite") satelliteStyle(satelliteLayer) else MapStyles.byId(mapStyle)
-    map.setStyle(Style.Builder().fromJson(baseStyleJson(style))) { onLoaded() }
+    val overlay =
+        if (overlayEnabled && mapLayer == "base") {
+            MapStyles.satelliteByLayer(overlayLayer)
+                ?: MapStyles.overlayStyles.firstOrNull { it.cacheLayer == overlayLayer }
+        } else {
+            null
+        }
+    // Base opacity only makes sense while an overlay is drawn on top; otherwise the map
+    // would just look faded (desktop does the same).
+    val effectiveBaseOpacity = if (overlay != null) baseOpacity else 1f
+    map.setStyle(
+        Style.Builder().fromJson(
+            baseStyleJson(style, effectiveBaseOpacity, overlay, overlayOpacity),
+        ),
+    ) { onLoaded() }
 }
 
-private fun baseStyleJson(style: MapStyle): String {
-    val id = jsonEscape(style.cacheLayer)
-    val url = jsonEscape(style.tileUrl)
-    val attribution = jsonEscape(style.attribution)
-    val maxZoom = style.androidMaxZoom
-    // Imported .mbtiles: MapLibre reads the file itself (TileJSON comes from the file's metadata).
-    val source =
-        if (style.localPath != null) {
-            """{"type":"raster","url":"mbtiles://${jsonEscape(style.localPath)}","tileSize":256}"""
+private fun baseStyleJson(
+    style: MapStyle,
+    baseOpacity: Float = 1f,
+    overlay: MapStyle? = null,
+    overlayOpacity: Float = 1f,
+): String {
+    fun sourceJson(s: MapStyle): String {
+        val url = jsonEscape(s.tileUrl)
+        val attribution = jsonEscape(s.attribution)
+        return if (s.localPath != null) {
+            """{"type":"raster","url":"mbtiles://${jsonEscape(s.localPath)}","tileSize":256}"""
         } else {
-            """{"type":"raster","tiles":["$url"],"tileSize":256,"minzoom":0,"maxzoom":$maxZoom,"attribution":"$attribution"}"""
+            """{"type":"raster","tiles":["$url"],"tileSize":256,"minzoom":0,"maxzoom":${s.androidMaxZoom},"attribution":"$attribution"}"""
         }
-    return """{"version":8,"name":"Azimuth ${jsonEscape(style.id)}","glyphs":"asset://fonts/{fontstack}/{range}.pbf","sources":{"$id":$source},"layers":[{"id":"background","type":"background","paint":{"background-color":"#1b2416"}},{"id":"$id","type":"raster","source":"$id","minzoom":0,"maxzoom":22}]}"""
+    }
+    val baseId = jsonEscape(style.cacheLayer)
+    val sources = StringBuilder("\"$baseId\":${sourceJson(style)}")
+    val baseLayer =
+        "{\"id\":\"background\",\"type\":\"background\",\"paint\":{\"background-color\":\"#1b2416\"}}" +
+            ",{\"id\":\"$baseId\",\"type\":\"raster\",\"source\":\"$baseId\",\"minzoom\":0,\"maxzoom\":22," +
+            "\"paint\":{\"raster-opacity\":${baseOpacity.coerceIn(0f, 1f)}}}"
+    val layers = StringBuilder(baseLayer)
+    if (overlay != null && overlay.cacheLayer != style.cacheLayer) {
+        val overlayId = jsonEscape(overlay.cacheLayer)
+        sources.append(",\"$overlayId\":${sourceJson(overlay)}")
+        layers.append(
+            ",{\"id\":\"$overlayId\",\"type\":\"raster\",\"source\":\"$overlayId\",\"minzoom\":0," +
+                "\"maxzoom\":22,\"paint\":{\"raster-opacity\":${overlayOpacity.coerceIn(0f, 1f)}}}",
+        )
+    }
+    return """{"version":8,"name":"Azimuth ${jsonEscape(style.id)}","glyphs":"asset://fonts/{fontstack}/{range}.pbf","sources":{$sources},"layers":[$layers]}"""
 }
 
 private fun jsonEscape(value: String): String =
