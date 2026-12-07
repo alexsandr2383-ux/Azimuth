@@ -103,4 +103,18 @@ class VoiceCommandsTest {
             VoiceCommands.parseIntent("покажи маршрут до поляны"),
         )
     }
+
+    @Test
+    fun servicePhrasesAreActionsNotPlaces() {
+        assertEquals(VoiceIntent.Simple(VoiceCommand.SHOW_MAP), VoiceCommands.parseIntent("покажи карту"))
+        assertEquals(VoiceIntent.Simple(VoiceCommand.SHOW_JOURNAL), VoiceCommands.parseIntent("покажи журнал"))
+        assertEquals(VoiceIntent.Simple(VoiceCommand.OPEN_MENU), VoiceCommands.parseIntent("покажи меню"))
+    }
+
+    @Test
+    fun prefixesDoNotMatchInsideWords() {
+        // "построй маршрут домой" must not become RouteTo("мой").
+        assertEquals(VoiceIntent.OpenRoute, VoiceCommands.parseIntent("построй маршрут домой"))
+        assertNull(VoiceCommands.parseIntent("веди вокруг"))
+    }
 }

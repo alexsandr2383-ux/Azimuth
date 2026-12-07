@@ -887,10 +887,24 @@ fun SettingsScreen(
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                 )
+                OutlinedTextField(
+                    value = settings.aiFolderId,
+                    onValueChange = { onSettingsChange(settings.copy(aiFolderId = it)) },
+                    label = {
+                        Text(tr("Folder ID (каталог Yandex Cloud)", "Folder ID (Yandex Cloud)"))
+                    },
+                    singleLine = true,
+                )
                 Text(
                     tr(
-                        "Ключ — только для облачного ответа (ai.api.cloud.yandex.net/v1). Без ключа советник работает офлайн-шаблоном. На телефоне также можно отправить вопрос установленному ассистенту.",
-                        "The key is only for the cloud answer (ai.api.cloud.yandex.net/v1). Without it the advisor works offline. On the phone you can also forward the question to an installed assistant.",
+                        "Ключ — только для облачного ответа (ai.api.cloud.yandex.net/v1). Для YandexGPT " +
+                            "нужен ещё folder ID: модель запрашивается как gpt://<folder>/yandexgpt/latest. " +
+                            "Без ключа советник работает офлайн-шаблоном. На телефоне также можно отправить " +
+                            "вопрос установленному ассистенту.",
+                        "The key is only for the cloud answer (ai.api.cloud.yandex.net/v1). YandexGPT also " +
+                            "needs the folder ID: the model is requested as gpt://<folder>/yandexgpt/latest. " +
+                            "Without a key the advisor works offline. On the phone you can also forward the " +
+                            "question to an installed assistant.",
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

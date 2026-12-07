@@ -65,7 +65,7 @@ object VoiceCommands {
             VoiceCommand.SHOW_JOURNAL to
                 listOf("журнал", "открой журнал", "треки", "journal", "open journal"),
             VoiceCommand.SHOW_MAP to
-                listOf("карта", "на карту", "map", "back to map"),
+                listOf("карта", "карту", "на карту", "map", "back to map"),
             VoiceCommand.OPEN_MENU to
                 listOf("меню", "открой меню", "menu"),
             VoiceCommand.CANCEL to
@@ -130,38 +130,62 @@ object VoiceCommands {
             "where is",
         )
 
-    /** Structured parse: route/distance intents first, then the fixed actions. */
+    /** Structured parse: fixed actions first, then route/distance/place intents. */
     fun parseIntent(phrase: String): VoiceIntent? {
         val lower = phrase.lowercase()
         if (lower.isBlank()) return null
         for (prefix in routePrefixes) {
-            val index = lower.indexOf(prefix)
+            val index = wordIndex(lower, prefix)
             if (index >= 0) {
                 val place = phrase.substring(index + prefix.length).trim().trimEnd('.', '!', '?')
-                if (place.isNotBlank()) return VoiceIntent.RouteTo(place)
+                if (isPlace(place)) return VoiceIntent.RouteTo(place)
             }
         }
         for (prefix in distancePrefixes) {
-            val index = lower.indexOf(prefix)
+            val index = wordIndex(lower, prefix)
             if (index >= 0) {
                 val place = phrase.substring(index + prefix.length).trim().trimEnd('.', '!', '?')
-                if (place.isNotBlank()) return VoiceIntent.DistanceTo(place)
+                if (isPlace(place)) return VoiceIntent.DistanceTo(place)
             }
         }
         for (prefix in openRoutePrefixes) {
-            if (lower.trim().endsWith(prefix) || (lower.contains(prefix) && !lower.contains("до"))) {
-                return VoiceIntent.OpenRoute
-            }
+            if (wordIndex(lower, prefix) >= 0) return VoiceIntent.OpenRoute
         }
+        // Fixed actions before place parsing: «покажи карту/журнал/меню» are actions, not names.
+        parse(phrase)?.let { return VoiceIntent.Simple(it) }
         for (prefix in showPlacePrefixes) {
-            val index = lower.indexOf(prefix)
+            val index = wordIndex(lower, prefix)
             if (index >= 0) {
                 val place = phrase.substring(index + prefix.length).trim().trimEnd('.', '!', '?')
-                if (place.isNotBlank()) return VoiceIntent.ShowPlace(place)
+                if (isPlace(place) && !isServiceWord(place)) return VoiceIntent.ShowPlace(place)
             }
         }
-        return parse(phrase)?.let { VoiceIntent.Simple(it) }
+        return null
     }
+
+    /** Prefix at a word boundary, so «домой» is not matched by a prefix ending in «до». */
+    private fun wordIndex(
+        text: String,
+        prefix: String,
+    ): Int {
+        var from = 0
+        while (true) {
+            val index = text.indexOf(prefix, from)
+            if (index < 0) return -1
+            val startsWord = index == 0 || !text[index - 1].isLetterOrDigit()
+            val endsWord =
+                index + prefix.length == text.length ||
+                    !text[index + prefix.length].isLetterOrDigit()
+            if (startsWord && endsWord) return index
+            from = index + 1
+        }
+    }
+
+    private fun isPlace(place: String): Boolean = place.trim().length >= 3
+
+    private fun isServiceWord(place: String): Boolean =
+        place.trim().lowercase() in
+            setOf("карту", "карта", "журнал", "меню", "маршрут", "трек", "запись")
 
     /** Best fixed-action match for [phrase]; null when nothing fits. */
     fun parse(phrase: String): VoiceCommand? {

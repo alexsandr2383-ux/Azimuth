@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import ru.azimut.app.core.platform.PlatformInfo
 import ru.azimut.app.ui.components.BackHeader
 import ru.azimut.app.ui.tr
 
@@ -25,22 +26,34 @@ fun HelpScreen(onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
         ) {
+            val installText =
+                if (PlatformInfo.isDesktop) {
+                    tr(
+                        "Windows: запустите установщик (setup.exe или .msi) либо распакуйте " +
+                            "portable-архив. Нужен Windows 10 (1903) и выше. Данные — в папке " +
+                            "«Документы\\Azimut\\NavData».",
+                        "Windows: run the setup.exe or .msi installer, or unpack the portable zip. " +
+                            "Windows 10 (1903) or newer is required. Data is stored in " +
+                            "Documents\\Azimut\\NavData.",
+                    )
+                } else {
+                    tr(
+                        "Android: установите APK, нужен Android 8.0 и выше. При первом запуске выдайте " +
+                            "разрешения на геолокацию, фоновую геолокацию, микрофон и уведомления. " +
+                            "Данные — в папке Android/data/ru.azimut.app/files/NavData.\n" +
+                            "Без разрешений карта откроется, но текущая позиция, голос и запись " +
+                            "работать не будут.",
+                        "Android: install the APK; Android 8.0 or newer is required. On first launch " +
+                            "grant location, background location, microphone and notification " +
+                            "permissions. Data is stored in " +
+                            "Android/data/ru.azimut.app/files/NavData.\n" +
+                            "Without permissions the map opens but the current position, voice and " +
+                            "recording will not work.",
+                    )
+                }
             HelpSection(
                 tr("Установка и запуск", "Install and launch"),
-                tr(
-                    "Windows: запустите установщик (setup.exe или .msi) либо распакуйте portable-архив. " +
-                        "Нужен Windows 10 (1903) и выше. Данные — в папке «Документы\\Azimut\\NavData».\n" +
-                        "Android: установите APK, нужен Android 8.0 и выше. При первом запуске выдайте " +
-                        "разрешения на геолокацию, фоновую геолокацию и уведомления. Данные — в папке " +
-                        "Android/data/ru.azimut.app/files/NavData.\n" +
-                        "Без разрешений карта откроется, но текущая позиция и запись работать не будут.",
-                    "Windows: run the setup.exe or .msi installer, or unpack the portable zip. " +
-                        "Windows 10 (1903) or newer is required. Data is stored in Documents\\Azimut\\NavData.\n" +
-                        "Android: install the APK; Android 8.0 or newer is required. On first launch grant " +
-                        "location, background location and notification permissions. Data is stored in " +
-                        "Android/data/ru.azimut.app/files/NavData.\n" +
-                        "Without permissions the map opens but the current position and recording will not work.",
-                ),
+                installText,
             )
             HelpSection(
                 tr("Перенос точек и треков из OsmAnd", "Moving points and tracks from OsmAnd"),

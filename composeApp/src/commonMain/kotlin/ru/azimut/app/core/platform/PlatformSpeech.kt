@@ -20,4 +20,7 @@ expect object PlatformSpeech {
 
     /** Ends the current session early (push-to-talk release): the final phrase is delivered. */
     fun stop()
+
+    /** Aborts the session without a result (screen left): no callback fires afterwards. */
+    fun cancel()
 }

@@ -9,6 +9,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -25,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
 import ru.azimut.app.core.location.RecordingControl
 import ru.azimut.app.core.location.TrackRecorder
@@ -218,6 +220,11 @@ fun MapScreen(
     var voiceHint by remember { mutableStateOf<String?>(null) }
     var showVoiceText by remember { mutableStateOf(false) }
     var showVoiceTraining by remember { mutableStateOf(false) }
+    // Leaving the map (journal/menu) must close the microphone session: a late recognition
+    // result would otherwise execute a command on a screen the user already left.
+    DisposableEffect(Unit) {
+        onDispose { PlatformSpeech.cancel() }
+    }
     var voiceAliases by remember {
         mutableStateOf(
             ru.azimut.app.core.ai.VoiceAliases
@@ -906,19 +913,26 @@ fun MapScreen(
         profileLabel: String,
     ) {
         showAdvisor = true
+        // The offline brief is instant; the cloud answer (if any) replaces it when it arrives.
+        // Previously the dialog sat on "Думаю…" for the whole HTTP timeout with nothing to read.
+        advisorText = RouteAdvisor.offlineBrief(result, profileLabel)
+        advisorSource = AdvisorSource.OFFLINE
         advisorLoading = true
-        advisorText = null
-        advisorSource = null
         routeScope.launch {
             val config =
                 if (settings.aiEnabled) {
-                    AiConfig(true, settings.aiApiKey, settings.aiBaseUrl, settings.aiModel)
+                    AiConfig(true, settings.aiApiKey, settings.aiBaseUrl, settings.aiModel, settings.aiFolderId)
                 } else {
                     null
                 }
-            val answer = RouteAdvisor.advise(result, profileLabel, config)
-            advisorText = answer.text
-            advisorSource = answer.source
+            val answer =
+                config?.let {
+                    withTimeoutOrNull(20_000) { RouteAdvisor.advise(result, profileLabel, it) }
+                }
+            if (answer != null && answer.source == AdvisorSource.CLOUD) {
+                advisorText = answer.text
+                advisorSource = answer.source
+            }
             advisorLoading = false
         }
     }

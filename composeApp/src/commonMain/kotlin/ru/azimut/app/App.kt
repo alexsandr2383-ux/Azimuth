@@ -375,9 +375,21 @@ fun App() {
     }
     val deletePoint: (Waypoint) -> Unit = { point ->
         val before = points
-        persistPoints(before, before.filter { it.id != point.id })
-        point.photos.forEach(::deletePhoto)
-        point.voiceNotes.forEach(::deleteVoice)
+        val next = before.filter { it.id != point.id }
+        points = next
+        scope.launch {
+            if (savePoints(next)) {
+                // Photos/voice are removed only after points.json is on disk: a failed save
+                // rolls the point back, so its media must still be there.
+                withContext(Dispatchers.IO) {
+                    point.photos.forEach(::deletePhoto)
+                    point.voiceNotes.forEach(::deleteVoice)
+                }
+            } else {
+                points = before
+                pointsSaveError = pointsSaveFailedMessage
+            }
+        }
     }
     // Wikimedia Commons photos of the point: downloaded once, then they are ordinary local
     // photos (offline, shareable). Author and licence go into the description.

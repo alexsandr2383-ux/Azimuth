@@ -2,12 +2,13 @@ package ru.azimut.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -110,7 +111,7 @@ internal fun PlanStartDialog(
  * This sheet replaced both the old route dialog and the separate «Планирование маршрута» screen,
  * so every route is built the same way.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun RouteSetupSheet(
     profileId: String,
@@ -174,23 +175,14 @@ internal fun RouteSetupSheet(
             )
             HorizontalDivider()
             Text(tr("Транспорт", "Transport"), style = MaterialTheme.typography.labelLarge)
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            // Wrap instead of horizontal scroll: the 8 profiles fit in two rows and every chip
+            // stays fully on screen (scroll cut "MTB"/"Внедорожник" off the right edge).
+            FlowRow(
+                Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                TransportProfile.entries.take(4).forEach { profile ->
-                    FilterChip(
-                        selected = profileId == profile.id,
-                        onClick = { onProfile(profile.id) },
-                        label = { Text(profile.titleRu) },
-                    )
-                }
-            }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                TransportProfile.entries.drop(4).forEach { profile ->
+                TransportProfile.entries.forEach { profile ->
                     FilterChip(
                         selected = profileId == profile.id,
                         onClick = { onProfile(profile.id) },

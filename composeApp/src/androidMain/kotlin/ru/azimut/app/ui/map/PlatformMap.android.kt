@@ -455,20 +455,89 @@ actual fun PlatformMap(
                 ru.azimut.app.core.model.PoiTypes.ALL
                     .first()
         val features =
-            waypoints.map { waypoint ->
-                val icon =
-                    if (waypoint.poiType in ru.azimut.app.core.model.PoiTypes.ALL) {
-                        "poi-" + waypoint.poiType
-                    } else {
-                        fallbackIcon
+            withContext(Dispatchers.Default) {
+                waypoints.map { waypoint ->
+                    val icon =
+                        if (waypoint.poiType in ru.azimut.app.core.model.PoiTypes.ALL) {
+                            "poi-" + waypoint.poiType
+                        } else {
+                            fallbackIcon
+                        }
+                    Feature.fromGeometry(Point.fromLngLat(waypoint.lon, waypoint.lat)).apply {
+                        addStringProperty("id", waypoint.id)
+                        addStringProperty("name", poiLabelText(waypoint.name) ?: "")
+                        addStringProperty("icon", icon)
                     }
-                Feature.fromGeometry(Point.fromLngLat(waypoint.lon, waypoint.lat)).apply {
-                    addStringProperty("id", waypoint.id)
-                    addStringProperty("name", waypoint.name)
-                    addStringProperty("icon", icon)
                 }
             }
         source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
+    }
+
+    LaunchedEffect(currentLocation, headingDegrees, styleVersion) {
+        val source = map?.style?.getSourceAs<GeoJsonSource>("location-src") ?: return@LaunchedEffect
+        if (currentLocation == null) {
+            source.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
+        } else {
+            val props = com.google.gson.JsonObject()
+            props.addProperty("heading", headingDegrees ?: 0f)
+            source.setGeoJson(
+                FeatureCollection.fromFeature(
+                    Feature.fromGeometry(
+                        Point.fromLngLat(currentLocation.lon, currentLocation.lat),
+                        props,
+                    ),
+                ),
+            )
+        }
+    }
+
+    // Saved tracks from the journal: thin background lines under everything else.
+    LaunchedEffect(backgroundTracks, styleVersion) {
+        val source = map?.style?.getSourceAs<GeoJsonSource>("saved-tracks-src") ?: return@LaunchedEffect
+        val features =
+            withContext(Dispatchers.Default) {
+                // "c" is the track index (colour); pieces of one track share it, so a recording
+                // gap is simply a missing line instead of a long straight hop.
+                val paletteSize = (backgroundTrackColors.size.takeIf { it > 0 } ?: BG_TRACK_COLORS.size)
+                backgroundTracks.flatMapIndexed { trackIndex, pieces ->
+                    val index = trackIndex % paletteSize
+                    pieces.mapNotNull { line ->
+                        if (line.size < 2) return@mapNotNull null
+                        Feature
+                            .fromGeometry(
+                                LineString.fromLngLats(
+                                    ru.azimut.app.core.model
+                                        .simplifyGeoLine(line)
+                                        .map { Point.fromLngLat(it.lon, it.lat) },
+                                ),
+                            ).apply { addNumberProperty("c", index) }
+                    }
+                }
+            }
+        source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
+    }
+
+    // Custom track colours from the tracks sheet: recolour the per-colour layers and add
+    // extra ones when more tracks are shown than the default palette entries.
+    LaunchedEffect(backgroundTrackColors, styleVersion) {
+        val style = map?.style ?: return@LaunchedEffect
+        val palette = backgroundTrackColors.ifEmpty { BG_TRACK_COLORS }
+        palette.forEachIndexed { index, hex ->
+            val id = "saved-tracks-line-$index"
+            val existing = style.getLayer(id) as? LineLayer
+            if (existing != null) {
+                existing.setProperties(PropertyFactory.lineColor(hex))
+            } else {
+                style.addLayer(
+                    LineLayer(id, "saved-tracks-src")
+                        .withProperties(
+                            PropertyFactory.lineColor(hex),
+                            PropertyFactory.lineWidth(4f),
+                            PropertyFactory.lineOpacity(0.9f),
+                        ).withFilter(Expression.eq(Expression.get("c"), index)),
+                )
+            }
+        }
     }
 
     LaunchedEffect(currentLocation, sunsetAzimuthDeg, styleVersion) {
@@ -625,6 +694,8 @@ actual fun PlatformMap(
         // A camera update issued before the style is ready is silently dropped, so wait for it
         // (styleVersion) and keep the old key-based guard to fit only once per opened track.
         if (fitKey == 0 || styleVersion == 0) return@LaunchedEffect
+        // The effect also re-runs on style changes; refitting would throw away the user's pan/zoom.
+        if (appliedFitKey == fitKey) return@LaunchedEffect
         appliedFitKey = fitKey
         runCatching {
             map?.easeCamera(
@@ -797,6 +868,9 @@ actual fun PlatformMap(
             // OfflineManager (downloaded tiles are kept) but is no longer driven.
             offlineRegion?.setDownloadState(OfflineRegion.STATE_INACTIVE)
             offlineRegion = null
+            // "Maps along the route" is a second region; leaving the map must stop it too.
+            corridorRegion?.setDownloadState(OfflineRegion.STATE_INACTIVE)
+            corridorRegion = null
         }
     }
 

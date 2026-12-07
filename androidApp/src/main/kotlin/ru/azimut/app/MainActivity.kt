@@ -244,6 +244,9 @@ class MainActivity : ComponentActivity() {
             mutableListOf(
                 Manifest.permission.ACCESS_FINE_LOCATION,
                 Manifest.permission.ACCESS_COARSE_LOCATION,
+                // Voice commands and voice notes need the microphone; without it PTT always
+                // answers "No microphone access" on a fresh install.
+                Manifest.permission.RECORD_AUDIO,
             )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             permissions.add(Manifest.permission.POST_NOTIFICATIONS)

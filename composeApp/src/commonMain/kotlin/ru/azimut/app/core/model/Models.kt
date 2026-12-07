@@ -250,6 +250,8 @@ data class AppSettings(
     /** Optional AI advisor (cloud LLM) — off by default, key entered by the user. */
     val aiEnabled: Boolean = false,
     val aiApiKey: String = "",
+    /** Yandex Cloud folder: YandexGPT requires it in the model URI (gpt://<folder>/...). */
+    val aiFolderId: String = "",
     val aiBaseUrl: String = "https://ai.api.cloud.yandex.net/v1",
     val aiModel: String = "yandexgpt/latest",
 ) {

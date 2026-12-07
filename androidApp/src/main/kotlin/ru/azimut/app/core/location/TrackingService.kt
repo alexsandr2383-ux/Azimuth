@@ -17,6 +17,7 @@ import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -181,14 +182,19 @@ class TrackingService :
             return
         }
         // GPS only: network fixes (100 m+ error) would put zigzags into the recorded track.
+        // The explicit main looper makes this safe from the START_STICKY restore coroutine,
+        // which runs off the main thread; without it the call throws and fixes never arrive.
         try {
             locationManager.requestLocationUpdates(
                 LocationManager.GPS_PROVIDER,
                 PlatformLocation.recordingIntervalMs,
                 0f,
                 this,
+                Looper.getMainLooper(),
             )
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            ru.azimut.app.core.log.AppLog
+                .warn("TRACKING", "requestLocationUpdates failed: ${e.javaClass.simpleName}: ${e.message}")
         }
         ru.azimut.app.core.platform.GeoidNmea
             .register(locationManager)

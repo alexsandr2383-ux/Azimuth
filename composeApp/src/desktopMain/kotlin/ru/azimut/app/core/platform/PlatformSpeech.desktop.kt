@@ -13,4 +13,6 @@ actual object PlatformSpeech {
     }
 
     actual fun stop() = Unit
+
+    actual fun cancel() = Unit
 }

@@ -28,7 +28,7 @@ internal fun AdvisorDialog(
             Column {
                 val body =
                     when {
-                        loading -> tr("Думаю…", "Thinking…")
+                        loading && text.isNullOrBlank() -> tr("Думаю…", "Thinking…")
                         text.isNullOrBlank() -> tr("Советник недоступен.", "Advisor unavailable.")
                         else -> text
                     }
@@ -39,6 +39,13 @@ internal fun AdvisorDialog(
                         .verticalScroll(rememberScrollState()),
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                if (loading && !text.isNullOrBlank()) {
+                    Text(
+                        tr("Облачный советник думает…", "Cloud advisor is thinking…"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 if (!loading && source != null) {
                     Text(
                         if (source == AdvisorSource.CLOUD) {

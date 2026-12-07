@@ -123,5 +123,7 @@ fun poiLabelText(
     if (text.length < 2) return null
     if ('=' in text || TAG_LIKE.matches(text)) return null
     if (text.startsWith("node/") || text.startsWith("way/")) return null
+    // Imported POIs often carry a website as their name; a URL is not a label.
+    if (text.startsWith("http://") || text.startsWith("https://") || text.startsWith("www.")) return null
     return if (text.length > maxChars) text.take(maxChars - 1).trimEnd() + "…" else text
 }

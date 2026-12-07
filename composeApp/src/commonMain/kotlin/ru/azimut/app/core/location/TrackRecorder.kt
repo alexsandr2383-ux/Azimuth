@@ -129,6 +129,9 @@ object TrackRecorder {
     var lastSaveFailed: Boolean = false
         private set
 
+    /** True while a deferred stop save is writing; starting a new track must not clear autosave. */
+    @Volatile private var saveInFlight: Boolean = false
+
     @Synchronized
     fun start(
         profile: String,
@@ -137,7 +140,9 @@ object TrackRecorder {
         continueFrom: Track? = null,
     ) {
         // A failed stop keeps the autosave as the only copy of the track — do not wipe it.
-        if (!lastSaveFailed) autosaveRequests.trySend(null)
+        // While a deferred save is still writing, the autosave is also the only copy until it
+        // succeeds, so a quick stop → start must not clear it.
+        if (!lastSaveFailed && !saveInFlight) autosaveRequests.trySend(null)
         lastSaveFailed = false
         val now = Clock.System.now().toEpochMilliseconds()
         // Continuing a journal track: keep its id, name, start time and old points, so
@@ -296,6 +301,7 @@ object TrackRecorder {
         if (saved && track.points.isNotEmpty()) _saved.tryEmit(track)
         if (!saved && track.points.isNotEmpty()) _saveFailed.tryEmit(Unit)
         if (track.points.isEmpty()) _emptyStop.tryEmit(Unit)
+        lastSaveFailed = !saved && track.points.isNotEmpty()
         _state.value = TrackState(lastFix = current.lastFix)
         return track
     }
@@ -307,39 +313,46 @@ object TrackRecorder {
      * (and thus un-killable) until the write actually finished.
      */
     fun stopAndSaveAsync(onDone: (() -> Unit)? = null) {
-        val current =
+        val (current, continueId) =
             takeForStop() ?: run {
                 onDone?.invoke()
                 return
             }
+        saveInFlight = true
         saveScope.launch {
-            val track = current.toTrack(continueTrackId)
-            var saved = track.points.isEmpty() || runCatching { trackStore.save(track) }.isSuccess
-            if (!saved && track.points.isNotEmpty()) {
-                // One retry: autosave writes succeed moments earlier, so the failure
-                // is usually transient (flash stall). The autosave file still holds
-                // the latest points, so even a second failure is recoverable.
-                saved = runCatching { trackStore.save(track) }.isSuccess
+            try {
+                // The continue id is captured with the state; reading the volatile field later
+                // could pick up a track the user continued in the meantime and overwrite it.
+                val track = current.toTrack(continueId)
+                var saved = track.points.isEmpty() || runCatching { trackStore.save(track) }.isSuccess
+                if (!saved && track.points.isNotEmpty()) {
+                    // One retry: autosave writes succeed moments earlier, so the failure
+                    // is usually transient (flash stall). The autosave file still holds
+                    // the latest points, so even a second failure is recoverable.
+                    saved = runCatching { trackStore.save(track) }.isSuccess
+                }
+                lastSaveFailed = !saved && track.points.isNotEmpty()
+                if (saved) {
+                    // Clear only this recording's autosave; a newer one may have started meanwhile.
+                    if (_state.value.startedAt == 0L) autosaveRequests.trySend(null)
+                    if (track.points.isNotEmpty()) _saved.tryEmit(track)
+                } else if (track.points.isNotEmpty()) {
+                    _saveFailed.tryEmit(Unit)
+                }
+                if (track.points.isEmpty()) _emptyStop.tryEmit(Unit)
+            } finally {
+                saveInFlight = false
+                onDone?.invoke()
             }
-            lastSaveFailed = !saved && track.points.isNotEmpty()
-            if (saved) {
-                // Clear only this recording's autosave; a newer one may have started meanwhile.
-                if (_state.value.startedAt == 0L) autosaveRequests.trySend(null)
-                if (track.points.isNotEmpty()) _saved.tryEmit(track)
-            } else if (track.points.isNotEmpty()) {
-                _saveFailed.tryEmit(Unit)
-            }
-            if (track.points.isEmpty()) _emptyStop.tryEmit(Unit)
-            onDone?.invoke()
         }
     }
 
     @Synchronized
-    private fun takeForStop(): TrackState? {
+    private fun takeForStop(): Pair<TrackState, String?>? {
         val current = _state.value
         if (!current.recording) return null
         _state.value = TrackState(lastFix = current.lastFix)
-        return current
+        return current to continueTrackId
     }
 
     @Synchronized

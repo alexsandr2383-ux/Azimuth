@@ -516,13 +516,18 @@ private fun SyncBlock(
                     return@launch
                 }
                 val result =
-                    ru.azimut.app.core.sync.SyncEngine.run(storage, isCancelled = { false }) { done, total, phase ->
-                        syncProgress =
-                            when (phase) {
-                                "download" -> msgSyncPhaseDownload + "$done/$total"
-                                "upload" -> msgSyncPhaseUpload + "$done/$total"
-                                else -> msgSyncPhaseConflicts + "$done/$total"
-                            }
+                    withContext(Dispatchers.IO) {
+                        ru.azimut.app.core.sync.SyncEngine.run(
+                            storage,
+                            isCancelled = { false },
+                        ) { done, total, phase ->
+                            syncProgress =
+                                when (phase) {
+                                    "download" -> msgSyncPhaseDownload + "$done/$total"
+                                    "upload" -> msgSyncPhaseUpload + "$done/$total"
+                                    else -> msgSyncPhaseConflicts + "$done/$total"
+                                }
+                        }
                     }
                 syncBusy = false
                 syncProgress = null

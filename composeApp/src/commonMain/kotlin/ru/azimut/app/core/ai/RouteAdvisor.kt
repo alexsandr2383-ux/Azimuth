@@ -11,7 +11,20 @@ data class AiConfig(
     val apiKey: String = "",
     val baseUrl: String = "https://ai.api.cloud.yandex.net/v1",
     val model: String = "yandexgpt/latest",
-)
+    val folderId: String = "",
+) {
+    /**
+     * YandexGPT (OpenAI-compatible endpoint) expects the folder inside the model URI:
+     * `gpt://<folder>/yandexgpt/latest`. Other providers keep the bare model name.
+     */
+    val resolvedModel: String
+        get() =
+            if (folderId.isNotBlank() && !model.startsWith("gpt://")) {
+                "gpt://$folderId/$model"
+            } else {
+                model
+            }
+}
 
 enum class AdvisorSource { OFFLINE, CLOUD }
 
@@ -40,7 +53,7 @@ object RouteAdvisor {
                 CloudLlm.chat(
                     baseUrl = config.baseUrl,
                     apiKey = config.apiKey,
-                    model = config.model,
+                    model = config.resolvedModel,
                     system = SYSTEM,
                     user = brief + "\n\nОбъясни риски этого маршрута и что взять с собой.",
                 )

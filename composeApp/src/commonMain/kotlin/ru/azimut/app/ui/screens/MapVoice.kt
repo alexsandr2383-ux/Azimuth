@@ -13,8 +13,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import ru.azimut.app.core.ai.VoiceCommand
@@ -89,7 +92,11 @@ internal fun VoiceTrainingDialog(
                     singleLine = true,
                     label = { Text(tr("Фраза", "Phrase")) },
                 )
-                LazyColumn {
+                LazyColumn(
+                    Modifier
+                        .heightIn(max = 300.dp)
+                        .padding(bottom = 4.dp),
+                ) {
                     items(VoiceCommand.entries.toList()) { item ->
                         Row(
                             Modifier.clickable { command = item },

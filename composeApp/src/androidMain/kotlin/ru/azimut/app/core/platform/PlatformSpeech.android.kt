@@ -12,11 +12,15 @@ actual object PlatformSpeech {
 
     private var recognizer: SpeechRecognizer? = null
 
+    /** Set by [cancel]: callbacks from the aborted session (including the online retry) are ignored. */
+    @Volatile private var cancelled = false
+
     actual fun start(
         language: String,
         onResult: (String) -> Unit,
         onError: (String) -> Unit,
     ) {
+        cancelled = false
         startAttempt(language, preferOffline = true, onResult, onError)
     }
 
@@ -38,6 +42,10 @@ actual object PlatformSpeech {
         sr.setRecognitionListener(
             object : RecognitionListener {
                 override fun onResults(results: Bundle?) {
+                    if (cancelled) {
+                        release()
+                        return
+                    }
                     val matches =
                         results
                             ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
@@ -66,6 +74,7 @@ actual object PlatformSpeech {
                 override fun onError(error: Int) {
                     Log.w("PlatformSpeech", "recognition error $error (preferOffline=$preferOffline)")
                     release()
+                    if (cancelled) return
                     val offlineTrouble =
                         error == SpeechRecognizer.ERROR_NETWORK ||
                             error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT ||
@@ -109,8 +118,18 @@ actual object PlatformSpeech {
     }
 
     actual fun stop() {
+        if (cancelled) return
         recognizer?.let {
             runCatching { it.stopListening() }
         }
+    }
+
+    actual fun cancel() {
+        cancelled = true
+        recognizer?.let {
+            runCatching { it.cancel() }
+            runCatching { it.destroy() }
+        }
+        recognizer = null
     }
 }

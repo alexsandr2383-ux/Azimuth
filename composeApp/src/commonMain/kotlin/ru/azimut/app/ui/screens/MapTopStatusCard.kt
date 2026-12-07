@@ -112,13 +112,15 @@ internal fun BoxScope.MapTopStatusCard(
                     Icon(
                         Icons.Filled.SatelliteAlt,
                         contentDescription = tr("Спутники", "Satellites"),
-                        tint = badgeColor,
+                        // MapPanelContent matches the plaque; onSurface is white in dark theme
+                        // and disappears on the light plaque.
+                        tint = if (badgeColor == MaterialTheme.colorScheme.error) badgeColor else MapPanelContent,
                         modifier = Modifier.size(18.dp),
                     )
                     Text(
                         satellites?.toString() ?: "—",
                         style = MaterialTheme.typography.labelLarge,
-                        color = badgeColor,
+                        color = if (badgeColor == MaterialTheme.colorScheme.error) badgeColor else MapPanelContent,
                     )
                     if (PlatformLocation.isSimulated) {
                         Text(
