@@ -1884,3 +1884,4 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
 - **InfoRow**: длинное значение (путь NavData) больше не сжимает подпись в столбик.
 - Полный прогон синка 2.4 ГБ на телефоне не доведён (экран ушёл в сон); стриминг 40 МБ проверен
   тестами LargeSyncTest/HttpStreamingSyncTest.
+- **CI на GitHub Actions**: прогон 47848074591 — build зелёный (style, desktopTest, Android unit tests, assembleDebug, lintDebug). Для Linux добавлены sha256 aapt2/coroutines BOM/guava/BouncyCastle/Groovy; lockfiles убраны как платформенные.
