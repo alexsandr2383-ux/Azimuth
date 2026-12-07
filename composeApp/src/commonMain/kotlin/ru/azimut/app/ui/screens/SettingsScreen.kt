@@ -2,6 +2,7 @@ package ru.azimut.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.Icons
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,7 @@ import kotlin.time.Instant
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import ru.azimut.app.core.ai.AiProvider
 import ru.azimut.app.core.ai.AiProviders
 import ru.azimut.app.core.gpx.GpxImportOutcome
 import ru.azimut.app.core.location.TrackRecorder
@@ -870,6 +872,7 @@ fun SettingsScreen(
                 summary = if (settings.aiEnabled) tr("вкл", "on") else tr("выкл", "off"),
             ) {
                 val provider = AiProviders.byId(settings.aiProvider)
+                var keyDialogProvider by remember { mutableStateOf<AiProvider?>(null) }
                 DropdownRow(
                     tr("Сервис", "Provider"),
                     AiProviders.all.map { it.id to it.title(settings.language) },
@@ -884,6 +887,11 @@ fun SettingsScreen(
                             aiFolderId = if (next.needsFolder) settings.aiFolderId else "",
                         ),
                     )
+                    // First connection: ask for the key right away instead of leaving the user
+                    // to guess where it goes. Ollama needs no key.
+                    if (next.id != AiProviders.ollama.id && SecretStore.loadSecret(next.secretSlot()).isNullOrBlank()) {
+                        keyDialogProvider = next
+                    }
                 }
                 SwitchRow(
                     tr("Облачный советник", "Cloud advisor"),
@@ -896,8 +904,15 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val uriHandler = LocalUriHandler.current
+                if (provider.keyUrl.isNotBlank()) {
+                    TextButton(onClick = { runCatching { uriHandler.openUri(provider.keyUrl) } }) {
+                        Text(tr("Получить ключ →", "Get key →"))
+                    }
+                }
                 var keyDraft by remember(provider.id) { mutableStateOf("") }
-                var keySetForProvider by remember(provider.id) {
+                var keyVersion by remember { mutableStateOf(0) }
+                var keySetForProvider by remember(provider.id, keyVersion) {
                     mutableStateOf(!SecretStore.loadSecret(provider.secretSlot()).isNullOrBlank())
                 }
                 if (provider.id == AiProviders.ollama.id) {
@@ -970,6 +985,19 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                keyDialogProvider?.let { pending ->
+                    ProviderKeyDialog(
+                        provider = pending,
+                        language = settings.language,
+                        onSave = { key ->
+                            SecretStore.saveSecret(pending.secretSlot(), key)
+                            keyVersion++
+                            keyDialogProvider = null
+                            onSettingsChange(settings.copy(aiKeySet = true, aiEnabled = true))
+                        },
+                        onDismiss = { keyDialogProvider = null },
+                    )
+                }
             }
 
             InterfaceSection(settings, onSettingsChange, { expanded(it) }, { setExpanded(it) })
@@ -1074,4 +1102,57 @@ internal fun formatStamp(
 ): String {
     val local = Instant.fromEpochMilliseconds(epochMillis).toLocalDateTime(timeZone)
     return "${formatClock(local.time)} ${local.date}"
+}
+
+/** First-connection prompt: link to the provider's key page, key field and save in one place. */
+@Composable
+private fun ProviderKeyDialog(
+    provider: AiProvider,
+    language: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var draft by remember(provider.id) { mutableStateOf("") }
+    val uriHandler = LocalUriHandler.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("Ключ для ", "Key for ") + provider.title(language)) },
+        text = {
+            Column {
+                Text(
+                    provider.keyHint(language),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (provider.keyUrl.isNotBlank()) {
+                    TextButton(onClick = { runCatching { uriHandler.openUri(provider.keyUrl) } }) {
+                        Text(tr("Открыть сайт с ключом →", "Open the key page →"))
+                    }
+                }
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    label = { Text(tr("API-ключ", "API key")) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                )
+                Text(
+                    tr(
+                        "Ключ сохранится только на этом устройстве.",
+                        "The key is stored on this device only.",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = draft.isNotBlank(), onClick = { onSave(draft.trim()) }) {
+                Text(tr("Сохранить", "Save"))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(tr("Позже", "Later")) }
+        },
+    )
 }

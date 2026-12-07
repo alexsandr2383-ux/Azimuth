@@ -14,6 +14,7 @@ data class AiProvider(
     val free: Boolean = false,
     val keyHintRu: String = "",
     val keyHintEn: String = "",
+    val keyUrl: String = "",
 ) {
     fun title(lang: String): String = if (lang == "en") titleEn else titleRu
 
@@ -32,6 +33,7 @@ object AiProviders {
             model = "gemini-2.5-flash",
             free = true,
             keyHintRu = "Ключ: aistudio.google.com → Get API key",
+            keyUrl = "https://aistudio.google.com/app/apikey",
             keyHintEn = "Key: aistudio.google.com → Get API key",
         )
 
@@ -44,6 +46,7 @@ object AiProviders {
             model = "llama-3.3-70b-versatile",
             free = true,
             keyHintRu = "Ключ: console.groq.com → API Keys",
+            keyUrl = "https://console.groq.com/keys",
             keyHintEn = "Key: console.groq.com → API Keys",
         )
 
@@ -56,6 +59,7 @@ object AiProviders {
             model = "meta-llama/llama-3.3-70b-instruct:free",
             free = true,
             keyHintRu = "Ключ: openrouter.ai/keys; модель должна содержать :free",
+            keyUrl = "https://openrouter.ai/keys",
             keyHintEn = "Key: openrouter.ai/keys; the model must contain :free",
         )
 
@@ -68,6 +72,7 @@ object AiProviders {
             model = "openai/gpt-4o-mini",
             free = true,
             keyHintRu = "Нужен GitHub PAT: github.com/settings/tokens",
+            keyUrl = "https://github.com/settings/tokens",
             keyHintEn = "Needs a GitHub PAT: github.com/settings/tokens",
         )
 
@@ -91,6 +96,7 @@ object AiProviders {
             model = "yandexgpt/latest",
             needsFolder = true,
             keyHintRu = "Ключ и Folder ID: console.cloud.yandex.ru",
+            keyUrl = "https://console.cloud.yandex.ru/",
             keyHintEn = "Key and Folder ID: console.cloud.yandex.ru",
         )
 
