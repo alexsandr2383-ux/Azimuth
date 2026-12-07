@@ -1839,6 +1839,11 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
   для SAF/WebDAV/LAN) — файлы > 32 МБ пропускаются с ошибкой, без OOM.
 - `distributionSha256Sum` у wrapper уже был; CI-путь release-артефакта остаётся старым (нужен
   прогон на GitHub Actions), `materialIconsExtended` оставлен (замена = перерисовка иконок).
+- **POI на обзорных зумах**: ниже z15 кластерный источник отдаёт только кластеры, поэтому точки
+  пропали. Добавлен второй незакластеризованный источник и слой мелких иконок (< z15), кластеры
+  остались в полосе 15-16, названия — с 16. Переключатель «Точки POI» теперь реально скрывает
+  все слои (раньше `showPois` на Android не применялся). Проверено на телефоне: z12.5 — иконки,
+  z15.2 — круги, выключение POI убирает всё.
 - Проверки: `ktlintCheck`, `detekt`, `desktopTest` (263), `testDebugUnitTest`, `assembleDebug`,
   `assembleRelease`, `createDistributable` — BUILD SUCCESSFUL.
 - Проверки: `ktlintCheck`, `detekt`, `desktopTest` (260), `testDebugUnitTest`, `assembleDebug`,

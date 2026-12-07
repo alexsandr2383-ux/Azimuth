@@ -214,7 +214,10 @@ actual fun PlatformMap(
                                 }
                                 return@addOnMapClickListener true
                             }
-                            val features = mapLibreMap.queryRenderedFeatures(screen, "waypoints-layer")
+                            val features =
+                                mapLibreMap
+                                    .queryRenderedFeatures(screen, "waypoints-layer")
+                                    .ifEmpty { mapLibreMap.queryRenderedFeatures(screen, "waypoints-low") }
                             val wpId = features.firstOrNull()?.getStringProperty("id")
                             val wp = wpId?.let { id -> waypointsState.firstOrNull { it.id == id } }
                             if (wp != null) {
@@ -513,7 +516,22 @@ actual fun PlatformMap(
                     }
                 }
             }
-        source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
+        val collection = FeatureCollection.fromFeatures(features.toTypedArray())
+        source.setGeoJson(collection)
+        map?.style?.getSourceAs<GeoJsonSource>("waypoints-plain-src")?.setGeoJson(collection)
+    }
+
+    // POI toggle used to be stored but never applied on Android: every layer stayed visible.
+    LaunchedEffect(showPois, styleVersion) {
+        val style = map?.style ?: return@LaunchedEffect
+        val visibility =
+            if (showPois) {
+                org.maplibre.android.style.layers.Property.VISIBLE
+            } else {
+                org.maplibre.android.style.layers.Property.NONE
+            }
+        listOf("waypoints-low", "waypoints-cluster", "waypoints-cluster-count", "waypoints-layer")
+            .forEach { id -> style.getLayer(id)?.setProperties(PropertyFactory.visibility(visibility)) }
     }
 
     LaunchedEffect(currentLocation, headingDegrees, styleVersion) {
@@ -1150,6 +1168,23 @@ private fun ensureSources(
                     PropertyFactory.textIgnorePlacement(true),
                 ).withFilter(Expression.has("point_count"))
                 .apply { minZoom = 14.5f },
+        )
+        // A second, unclustered copy for overview zooms: a clustered source emits only cluster
+        // features below maxZoom, so the low-zoom icon layer had nothing to draw.
+        style.addSource(
+            GeoJsonSource("waypoints-plain-src", FeatureCollection.fromFeatures(emptyArray())),
+        )
+        style.addLayer(
+            org.maplibre.android.style.layers
+                .SymbolLayer("waypoints-low", "waypoints-plain-src")
+                .withProperties(
+                    // Overview zooms: small POI icons without names, so the map still shows
+                    // where things are below the z15 cluster band.
+                    PropertyFactory.iconImage(Expression.get("icon")),
+                    PropertyFactory.iconSize(0.55f),
+                    PropertyFactory.iconAllowOverlap(false),
+                    PropertyFactory.iconIgnorePlacement(false),
+                ).apply { maxZoom = 15f },
         )
         style.addLayer(
             org.maplibre.android.style.layers
