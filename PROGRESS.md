@@ -1946,3 +1946,6 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
   `Documents/AzimutTest` (2,4 ГБ, 24k файлов) и тестовые файлы `saf-test.gpx`/`r8-sync-test.txt`.
 - Осталось только нужное: `NavData` ~2,4 ГБ (карты, DEM, треки, точки, фото, голос, protected,
   export), занято 135 ГБ, свободно ~96 ГБ.
+
+- Дубликаты карт в `NavData/export/` (4 `.mbtiles`, SHA-256 совпал с `maps/`) удалены; GPX-экспорты
+  оставлены. `NavData` теперь ~1,5 ГБ, свободно ~97 ГБ.
