@@ -235,8 +235,8 @@ private fun StorageBlock(
             val mb = (scan.totalBytes / (1024 * 1024)).coerceAtLeast(1)
             Text(
                 tr(
-                    "Найдено ${scan.duplicates.size} дублей карт на $mb МБ. Это точные копии файлов из maps/.",
-                    "Found ${scan.duplicates.size} duplicate maps, $mb MB. They are exact copies of files in maps/.",
+                    "Найдено дублей: ${scan.duplicates.size}, на $mb МБ. Это точные копии файлов из maps/.",
+                    "Found duplicates: ${scan.duplicates.size}, $mb MB. They are exact copies of files in maps/.",
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -272,7 +272,7 @@ private fun StorageBlock(
                             val result = withContext(Dispatchers.IO) { ExportCleanup.delete(current) }
                             exportBusy = false
                             exportScan = null
-                            val mb = (result.bytes / (1024 * 1024)).coerceAtLeast(0)
+                            val mb = if (result.bytes > 0) (result.bytes / (1024 * 1024)).coerceAtLeast(1) else 0
                             onMessage(
                                 if (result.failed == 0) {
                                     "$exportDeletedLabel${result.deleted}$exportFreedLabel$mb$exportMbSuffix"
