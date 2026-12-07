@@ -1184,7 +1184,12 @@ private fun ensureSources(
                     PropertyFactory.iconSize(0.55f),
                     PropertyFactory.iconAllowOverlap(false),
                     PropertyFactory.iconIgnorePlacement(false),
-                ).apply { maxZoom = 15f },
+                ).apply {
+                    // Overview icons are useful down to a district view; at country/region
+                    // scale they only add work and clutter.
+                    minZoom = 9f
+                    maxZoom = 15f
+                },
         )
         style.addLayer(
             org.maplibre.android.style.layers
