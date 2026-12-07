@@ -95,7 +95,7 @@ object SyncEngine {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** Local manifest of NavData content. Hash only small text files (settings, points, index). */
+    /** Local manifest of NavData content. Hash only small state files, not map tile caches. */
     fun localManifest(): SyncManifest {
         val entries =
             PlatformFiles
@@ -106,7 +106,14 @@ object SyncEngine {
                     val mtime = PlatformFiles.lastModified(path)
                     // FNV-1a over bytes: the previous String.hashCode() was text-only and 32-bit,
                     // so two different binary files could hash equal and be skipped as identical.
-                    val hash = if (size <= HASH_LIMIT_BYTES) PlatformFiles.readBytes(path)?.let(::contentHash) ?: "" else ""
+                    // Tile caches hold tens of thousands of tiny files; hashing them made the
+                    // first sync crawl for minutes, so maps/ relies on size+mtime only.
+                    val hash =
+                        if (size <= HASH_LIMIT_BYTES && !path.startsWith("maps/")) {
+                            PlatformFiles.readBytes(path)?.let(::contentHash) ?: ""
+                        } else {
+                            ""
+                        }
                     SyncEntry(path, size, mtime, hash)
                 }
         return SyncManifest(entries, System.currentTimeMillis())
