@@ -144,6 +144,8 @@ fun Track.toSummary(): TrackSummary =
 data class AppSettings(
     val language: String = "ru",
     val theme: String = "dark",
+    /** Colour palette preset: sage, slate or sand. */
+    val themePalette: String = "sage",
     val transportProfile: String = "enduro",
     val mapLayer: String = "base",
     val mapStyle: String = "esri_street",

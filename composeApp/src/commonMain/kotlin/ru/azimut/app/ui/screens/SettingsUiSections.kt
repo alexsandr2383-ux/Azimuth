@@ -62,6 +62,15 @@ fun ColumnScope.InterfaceSection(
             listOf("dark" to tr("Тёмная", "Dark"), "light" to tr("Светлая", "Light")),
             settings.theme,
         ) { onSettingsChange(settings.copy(theme = it)) }
+        ChoiceRow(
+            tr("Палитра", "Palette"),
+            listOf(
+                "sage" to tr("Шалфей", "Sage"),
+                "slate" to tr("Графит", "Slate"),
+                "sand" to tr("Песок", "Sand"),
+            ),
+            settings.themePalette,
+        ) { onSettingsChange(settings.copy(themePalette = it)) }
         SwitchRow(
             tr("Большая скорость", "Large speed readout"),
             settings.bigSpeed,

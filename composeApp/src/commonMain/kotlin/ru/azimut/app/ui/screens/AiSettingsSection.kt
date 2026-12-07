@@ -3,9 +3,6 @@ package ru.azimut.app.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -16,7 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -163,31 +159,6 @@ internal fun AiSettingsSection(
             onDismiss = { keyDialogProvider = null },
         )
     }
-}
-
-/** Full-screen dialog used by Developer tools; scrolls because the provider list is long. */
-@Composable
-internal fun AiSettingsDialog(
-    settings: AppSettings,
-    onSettingsChange: (AppSettings) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(tr("ИИ / Советник", "AI advisor")) },
-        text = {
-            Column(
-                Modifier
-                    .heightIn(max = 560.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                AiSettingsSection(settings, onSettingsChange)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(tr("Закрыть", "Close")) }
-        },
-    )
 }
 
 /** First-connection prompt: link to the provider's key page, key field and save in one place. */

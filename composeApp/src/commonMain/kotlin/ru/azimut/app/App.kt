@@ -836,7 +836,7 @@ fun App() {
     // here, not in the auto-scan effect which may return early.
     ru.azimut.app.core.text.UiLanguage.code = settings.language
     CompositionLocalProvider(LocalLang provides settings.language) {
-        AzimutTheme(darkTheme = settings.theme != "light") {
+        AzimutTheme(darkTheme = settings.theme != "light", palette = settings.themePalette) {
             PlatformBackHandler(enabled = screen != Screen.Map) { goBack() }
             Surface(
                 color = MaterialTheme.colorScheme.background,

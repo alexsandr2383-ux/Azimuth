@@ -1,6 +1,8 @@
 package ru.azimut.app.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,7 +50,12 @@ internal fun DeveloperDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr("Для разработчиков", "Developer tools")) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 var showAi by remember { mutableStateOf(false) }
                 Text(
                     tr(
@@ -117,8 +124,8 @@ internal fun DeveloperDialog(
                 }
                 HorizontalDivider(Modifier.padding(vertical = 6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { showAi = true }) {
-                        Text(tr("ИИ / Советник", "AI advisor"))
+                    TextButton(onClick = { showAi = !showAi }) {
+                        Text(if (showAi) tr("Скрыть ИИ", "Hide AI") else tr("ИИ / Советник", "AI advisor"))
                     }
                     Text(
                         if (settings.aiEnabled) tr("вкл", "on") else tr("выкл", "off"),
@@ -127,11 +134,7 @@ internal fun DeveloperDialog(
                     )
                 }
                 if (showAi) {
-                    AiSettingsDialog(
-                        settings = settings,
-                        onSettingsChange = onSettingsChange,
-                        onDismiss = { showAi = false },
-                    )
+                    AiSettingsSection(settings, onSettingsChange)
                 }
                 Text(
                     buildString {

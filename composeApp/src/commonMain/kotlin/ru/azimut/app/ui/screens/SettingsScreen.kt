@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -120,6 +123,7 @@ fun SettingsScreen(
             }
     }
     var showLog by remember { mutableStateOf(false) }
+    var showData by remember { mutableStateOf(false) }
     var exportAllBusy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val exportedPrefix = tr("Экспортировано: ", "Exported: ")
@@ -382,104 +386,105 @@ fun SettingsScreen(
                 }
             }
 
-            AccordionSection(
-                tr("XYZ-карты по ссылке", "XYZ map sources"),
-                expanded("xyz"),
-                { setExpanded("xyz") },
-                icon = Icons.Filled.Public,
-                iconTint = Color(0xFF00838F),
-            ) {
-                Text(
-                    tr(
-                        "XYZ — это онлайн-карта, заданная адресом-шаблоном вида " +
-                            "https://сервер/{z}/{x}/{y}.png. Добавьте название и адрес — карта " +
-                            "появится в меню «Слои» как базовая; просмотренные тайлы кэшируются " +
-                            "для офлайна. Подходит для любых серверов с таким шаблоном.",
-                        "XYZ means an online map defined by a template URL such as " +
-                            "https://server/{z}/{x}/{y}.png. Add a name and the address — the map " +
-                            "appears in Layers as a base map; viewed tiles are cached for offline use.",
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(6.dp))
-                ru.azimut.app.core.map.UserXyz.sourcesFlow.collectAsState().value.forEach { src ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(src.name, style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                "${src.minZoom}–${src.maxZoom} · ${src.attribution.ifBlank { "—" }}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                            )
+            if (!compact) {
+                AccordionSection(
+                    tr("XYZ-карты по ссылке", "XYZ map sources"),
+                    expanded("xyz"),
+                    { setExpanded("xyz") },
+                    icon = Icons.Filled.Public,
+                    iconTint = Color(0xFF00838F),
+                ) {
+                    Text(
+                        tr(
+                            "XYZ — это онлайн-карта, заданная адресом-шаблоном вида " +
+                                "https://сервер/{z}/{x}/{y}.png. Добавьте название и адрес — карта " +
+                                "появится в меню «Слои» как базовая; просмотренные тайлы кэшируются " +
+                                "для офлайна. Подходит для любых серверов с таким шаблоном.",
+                            "XYZ means an online map defined by a template URL such as " +
+                                "https://server/{z}/{x}/{y}.png. Add a name and the address — the map " +
+                                "appears in Layers as a base map; viewed tiles are cached for offline use.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    ru.azimut.app.core.map.UserXyz.sourcesFlow.collectAsState().value.forEach { src ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(src.name, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    "${src.minZoom}–${src.maxZoom} · ${src.attribution.ifBlank { "—" }}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
+                            TextButton(onClick = {
+                                ru.azimut.app.core.map.UserXyz
+                                    .remove(src.id)
+                                onSettingsChange(
+                                    if (settings.mapStyle == ru.azimut.app.core.map.UserXyz.PREFIX + src.id) {
+                                        settings.copy(mapLayer = "base", mapStyle = ru.azimut.app.core.map.MapStyles.DEFAULT_ID)
+                                    } else {
+                                        settings
+                                    },
+                                )
+                            }) { Text(tr("Удалить", "Remove")) }
                         }
-                        TextButton(onClick = {
-                            ru.azimut.app.core.map.UserXyz
-                                .remove(src.id)
-                            onSettingsChange(
-                                if (settings.mapStyle == ru.azimut.app.core.map.UserXyz.PREFIX + src.id) {
-                                    settings.copy(mapLayer = "base", mapStyle = ru.azimut.app.core.map.MapStyles.DEFAULT_ID)
-                                } else {
-                                    settings
-                                },
+                    }
+                    var xyzName by remember { mutableStateOf("") }
+                    var xyzUrl by remember { mutableStateOf("") }
+                    var xyzMaxZoom by remember { mutableStateOf("18") }
+                    OutlinedTextField(
+                        value = xyzName,
+                        onValueChange = { xyzName = it },
+                        label = { Text(tr("Название", "Name")) },
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = xyzUrl,
+                        onValueChange = { xyzUrl = it },
+                        label = { Text(tr("URL-шаблон {z}/{x}/{y}", "URL template {z}/{x}/{y}")) },
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = xyzMaxZoom,
+                        onValueChange = { xyzMaxZoom = it },
+                        label = { Text(tr("Максимальный zoom", "Max zoom")) },
+                        singleLine = true,
+                    )
+                    OutlinedButton(onClick = {
+                        val url = xyzUrl.trim()
+                        val name = xyzName.trim()
+                        val maxZoom = xyzMaxZoom.toIntOrNull() ?: 18
+                        if (url.contains("{z}") && url.contains("{x}") && url.contains("{y}") && name.isNotBlank()) {
+                            ru.azimut.app.core.map.UserXyz.save(
+                                ru.azimut.app.core.map.XyzSource(
+                                    id = "u${System.currentTimeMillis()}",
+                                    name = name,
+                                    urlTemplate = url,
+                                    maxZoom = maxZoom,
+                                    addedAt = System.currentTimeMillis(),
+                                ),
                             )
-                        }) { Text(tr("Удалить", "Remove")) }
-                    }
+                            xyzName = ""
+                            xyzUrl = ""
+                            xyzMaxZoom = "18"
+                            message = msgXyzAdded
+                        } else {
+                            message = msgXyzInvalid
+                        }
+                    }) { Text(tr("Добавить источник", "Add source")) }
+                    Text(
+                        tr(
+                            "Лицензия источника — ваша ответственность: проверьте условия использования тайлов.",
+                            "Source licensing is your responsibility: check the tile usage terms.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                var xyzName by remember { mutableStateOf("") }
-                var xyzUrl by remember { mutableStateOf("") }
-                var xyzMaxZoom by remember { mutableStateOf("18") }
-                OutlinedTextField(
-                    value = xyzName,
-                    onValueChange = { xyzName = it },
-                    label = { Text(tr("Название", "Name")) },
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    value = xyzUrl,
-                    onValueChange = { xyzUrl = it },
-                    label = { Text(tr("URL-шаблон {z}/{x}/{y}", "URL template {z}/{x}/{y}")) },
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    value = xyzMaxZoom,
-                    onValueChange = { xyzMaxZoom = it },
-                    label = { Text(tr("Максимальный zoom", "Max zoom")) },
-                    singleLine = true,
-                )
-                OutlinedButton(onClick = {
-                    val url = xyzUrl.trim()
-                    val name = xyzName.trim()
-                    val maxZoom = xyzMaxZoom.toIntOrNull() ?: 18
-                    if (url.contains("{z}") && url.contains("{x}") && url.contains("{y}") && name.isNotBlank()) {
-                        ru.azimut.app.core.map.UserXyz.save(
-                            ru.azimut.app.core.map.XyzSource(
-                                id = "u${System.currentTimeMillis()}",
-                                name = name,
-                                urlTemplate = url,
-                                maxZoom = maxZoom,
-                                addedAt = System.currentTimeMillis(),
-                            ),
-                        )
-                        xyzName = ""
-                        xyzUrl = ""
-                        xyzMaxZoom = "18"
-                        message = msgXyzAdded
-                    } else {
-                        message = msgXyzInvalid
-                    }
-                }) { Text(tr("Добавить источник", "Add source")) }
-                Text(
-                    tr(
-                        "Лицензия источника — ваша ответственность: проверьте условия использования тайлов.",
-                        "Source licensing is your responsibility: check the tile usage terms.",
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
-
             SettingsGroupLabel(tr("Поездка", "Trip"))
             AccordionSection(
                 tr("Запись и треки", "Recording & tracks"),
@@ -692,172 +697,144 @@ fun SettingsScreen(
                 onDataRestored = onDataRestored,
             )
 
-            AccordionSection(
-                tr("ООПТ и запреты", "Protected areas"),
-                expanded("protected"),
-                { setExpanded("protected") },
-                icon = Icons.Filled.GppGood,
-                iconTint = Color(0xFFC62828),
-                summary = if (settings.protectedWarnings) tr("предупреждения вкл", "warnings on") else tr("выкл", "off"),
-            ) {
-                var zoneFiles by remember { mutableStateOf<List<ru.azimut.app.core.protected.ProtectedAreaFile>>(emptyList()) }
-                LaunchedEffect(settings.expandedCategories) {
-                    zoneFiles =
-                        withContext(Dispatchers.IO) {
-                            ru.azimut.app.core.protected.ProtectedAreas
-                                .list()
-                        }
-                }
-                if (zoneFiles.isEmpty()) {
-                    InfoRow(tr("Загружено зон", "Loaded zones"), tr("нет", "none"))
-                } else {
-                    zoneFiles.forEach { file ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(file.fileName, style = MaterialTheme.typography.bodyMedium)
-                                Text(
-                                    "${file.polygons.size} полиг. · " +
-                                        tr("источник: ", "source: ") + file.source.ifBlank { "?" },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            TextButton(onClick = {
+            if (!compact) {
+                AccordionSection(
+                    tr("ООПТ и запреты", "Protected areas"),
+                    expanded("protected"),
+                    { setExpanded("protected") },
+                    icon = Icons.Filled.GppGood,
+                    iconTint = Color(0xFFC62828),
+                    summary = if (settings.protectedWarnings) tr("предупреждения вкл", "warnings on") else tr("выкл", "off"),
+                ) {
+                    var zoneFiles by remember { mutableStateOf<List<ru.azimut.app.core.protected.ProtectedAreaFile>>(emptyList()) }
+                    LaunchedEffect(settings.expandedCategories) {
+                        zoneFiles =
+                            withContext(Dispatchers.IO) {
                                 ru.azimut.app.core.protected.ProtectedAreas
-                                    .remove(file.fileName)
-                                onDataRestored()
-                                message = msgZoneRemoved + file.fileName
-                            }) { Text(removeLabel) }
+                                    .list()
+                            }
+                    }
+                    if (zoneFiles.isEmpty()) {
+                        InfoRow(tr("Загружено зон", "Loaded zones"), tr("нет", "none"))
+                    } else {
+                        zoneFiles.forEach { file ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(file.fileName, style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        "${file.polygons.size} полиг. · " +
+                                            tr("источник: ", "source: ") + file.source.ifBlank { "?" },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                TextButton(onClick = {
+                                    ru.azimut.app.core.protected.ProtectedAreas
+                                        .remove(file.fileName)
+                                    onDataRestored()
+                                    message = msgZoneRemoved + file.fileName
+                                }) { Text(removeLabel) }
+                            }
                         }
                     }
-                }
-                val pickOopt =
-                    rememberTrackFilePicker(
-                        onPicked = { fileName, content, _ ->
+                    val pickOopt =
+                        rememberTrackFilePicker(
+                            onPicked = { fileName, content, _ ->
+                                scope.launch {
+                                    val result =
+                                        withContext(Dispatchers.IO) {
+                                            ru.azimut.app.core.import.TrackImport
+                                                .importOopt(fileName, content)
+                                        }
+                                    message =
+                                        when (result) {
+                                            ru.azimut.app.core.protected.ProtectedImportResult.OK -> {
+                                                onDataRestored()
+                                                msgOoptOk
+                                            }
+                                            else -> msgOoptFailed
+                                        }
+                                }
+                            },
+                            onError = { message = importReadErrorMessage },
+                        )
+                    OutlinedButton(onClick = pickOopt) {
+                        Text(tr("Импорт GeoJSON (Polygon)", "Import GeoJSON (Polygon)"))
+                    }
+                    var overpassBusy by remember { mutableStateOf(false) }
+                    OutlinedButton(
+                        enabled = !overpassBusy && daylightCoords != null,
+                        onClick = {
+                            val point = daylightCoords ?: return@OutlinedButton
+                            overpassBusy = true
                             scope.launch {
                                 val result =
                                     withContext(Dispatchers.IO) {
-                                        ru.azimut.app.core.import.TrackImport
-                                            .importOopt(fileName, content)
+                                        ru.azimut.app.core.protected.OverpassZones.fetchAround(
+                                            point.first,
+                                            point.second,
+                                            0.5,
+                                        )
                                     }
+                                overpassBusy = false
+                                onDataRestored()
                                 message =
-                                    when (result) {
-                                        ru.azimut.app.core.protected.ProtectedImportResult.OK -> {
-                                            onDataRestored()
-                                            msgOoptOk
-                                        }
-                                        else -> msgOoptFailed
+                                    when (result.outcome) {
+                                        ru.azimut.app.core.protected.OverpassZones.Outcome.OK -> msgZonesDone + result.zones
+                                        ru.azimut.app.core.protected.OverpassZones.Outcome.EMPTY -> msgZonesNone
+                                        ru.azimut.app.core.protected.OverpassZones.Outcome.NO_NET -> msgZonesNoNet
+                                        ru.azimut.app.core.protected.OverpassZones.Outcome.SERVER_BUSY -> msgZonesBusy
+                                        else -> msgZonesFail
                                     }
                             }
                         },
-                        onError = { message = importReadErrorMessage },
-                    )
-                OutlinedButton(onClick = pickOopt) {
-                    Text(tr("Импорт GeoJSON (Polygon)", "Import GeoJSON (Polygon)"))
-                }
-                var overpassBusy by remember { mutableStateOf(false) }
-                OutlinedButton(
-                    enabled = !overpassBusy && daylightCoords != null,
-                    onClick = {
-                        val point = daylightCoords ?: return@OutlinedButton
-                        overpassBusy = true
-                        scope.launch {
-                            val result =
-                                withContext(Dispatchers.IO) {
-                                    ru.azimut.app.core.protected.OverpassZones.fetchAround(
-                                        point.first,
-                                        point.second,
-                                        0.5,
-                                    )
-                                }
-                            overpassBusy = false
-                            onDataRestored()
-                            message =
-                                when (result.outcome) {
-                                    ru.azimut.app.core.protected.OverpassZones.Outcome.OK -> msgZonesDone + result.zones
-                                    ru.azimut.app.core.protected.OverpassZones.Outcome.EMPTY -> msgZonesNone
-                                    ru.azimut.app.core.protected.OverpassZones.Outcome.NO_NET -> msgZonesNoNet
-                                    ru.azimut.app.core.protected.OverpassZones.Outcome.SERVER_BUSY -> msgZonesBusy
-                                    else -> msgZonesFail
-                                }
-                        }
-                    },
-                ) {
-                    Text(
-                        if (overpassBusy) {
-                            tr("Загрузка…", "Fetching…")
-                        } else {
-                            tr("Скачать зоны вокруг меня (OSM)", "Fetch zones around me (OSM)")
-                        },
-                    )
-                }
-                Text(
-                    tr(
-                        "Зоны берутся из OpenStreetMap (© OSM contributors, ODbL): " +
-                            "полность определяется данными OSM, крупные зоны-отношения упрощаются до контуров.",
-                        "Zones come from OpenStreetMap (© OSM contributors, ODbL): completeness equals " +
-                            "OSM data; large relation zones are simplified to outlines.",
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    tr(
-                        "Данные о зонах могут быть неполными: слой отражает только загруженные файлы, а не официальный статус земли.",
-                        "Zone data may be incomplete: the layer reflects the loaded files only, not the official land status.",
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                SwitchRow(
-                    tr("Слой ООПТ на карте", "Protected layer on the map"),
-                    settings.showProtected,
-                    { onSettingsChange(settings.copy(showProtected = it)) },
-                )
-                SwitchRow(
-                    tr("Предупреждать о въезде", "Warn on entering"),
-                    settings.protectedWarnings,
-                    { onSettingsChange(settings.copy(protectedWarnings = it)) },
-                    tr("Один раз на зону за поездку", "Once per zone per trip"),
-                )
-            }
-
-            SettingsDataSection(
-                settings = settings,
-                onSettingsChange = onSettingsChange,
-                expanded = expanded("data"),
-                onToggle = { setExpanded("data") },
-                onMessage = { message = it },
-                scope = scope,
-                recording = recording,
-                importing = importing,
-                onImportingChange = { importing = it },
-                backupBusy = backupBusy,
-                onBackupBusyChange = { backupBusy = it },
-                onRestoreChoices = { restoreChoices = it },
-                onImportGpx = onImportGpx,
-                onDataRestored = onDataRestored,
-                onOpenLog = { showLog = true },
-                onExportAllTracks = {
-                    if (exportAllBusy) return@SettingsDataSection
-                    exportAllBusy = true
-                    scope.launch {
-                        val content =
-                            withContext(Dispatchers.IO) {
-                                val store =
-                                    ru.azimut.app.core.storage
-                                        .TrackStore()
-                                val tracks = store.list().mapNotNull { runCatching { store.load(it.id) }.getOrNull() }
-                                runCatching {
-                                    ru.azimut.app.core.gpx.Gpx
-                                        .writeTracks(tracks)
-                                }.getOrNull()
-                            }
-                        exportAllBusy = false
-                        if (content == null) message = noTracksToExport else saveAllGpx("azimut-library.gpx", content)
+                    ) {
+                        Text(
+                            if (overpassBusy) {
+                                tr("Загрузка…", "Fetching…")
+                            } else {
+                                tr("Скачать зоны вокруг меня (OSM)", "Fetch zones around me (OSM)")
+                            },
+                        )
                     }
-                },
-            )
+                    Text(
+                        tr(
+                            "Зоны берутся из OpenStreetMap (© OSM contributors, ODbL): " +
+                                "полность определяется данными OSM, крупные зоны-отношения упрощаются до контуров.",
+                            "Zones come from OpenStreetMap (© OSM contributors, ODbL): completeness equals " +
+                                "OSM data; large relation zones are simplified to outlines.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        tr(
+                            "Данные о зонах могут быть неполными: слой отражает только загруженные файлы, а не официальный статус земли.",
+                            "Zone data may be incomplete: the layer reflects the loaded files only, not the official land status.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    SwitchRow(
+                        tr("Слой ООПТ на карте", "Protected layer on the map"),
+                        settings.showProtected,
+                        { onSettingsChange(settings.copy(showProtected = it)) },
+                    )
+                    SwitchRow(
+                        tr("Предупреждать о въезде", "Warn on entering"),
+                        settings.protectedWarnings,
+                        { onSettingsChange(settings.copy(protectedWarnings = it)) },
+                        tr("Один раз на зону за поездку", "Once per zone per trip"),
+                    )
+                }
+            }
+            OutlinedButton(
+                onClick = { showData = true },
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) { Text(tr("Хранилище и синхронизация →", "Storage & sync →")) }
 
             SettingsGroupLabel(tr("Приложение", "App"))
             InterfaceSection(settings, onSettingsChange, { expanded(it) }, { setExpanded(it) })
@@ -914,6 +891,61 @@ fun SettingsScreen(
                 TextButton(onClick = { restoreChoices = null }) { Text(tr("Отмена", "Cancel")) }
             },
         )
+    }
+
+    if (showData) {
+        Dialog(
+            onDismissRequest = { showData = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Column(Modifier.fillMaxSize()) {
+                    BackHeader(tr("Хранилище и синхронизация", "Storage & sync"), { showData = false })
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        SettingsDataSection(
+                            settings = settings,
+                            onSettingsChange = onSettingsChange,
+                            expanded = true,
+                            onToggle = {},
+                            onMessage = { message = it },
+                            scope = scope,
+                            recording = recording,
+                            importing = importing,
+                            onImportingChange = { importing = it },
+                            backupBusy = backupBusy,
+                            onBackupBusyChange = { backupBusy = it },
+                            onRestoreChoices = { restoreChoices = it },
+                            onImportGpx = onImportGpx,
+                            onDataRestored = onDataRestored,
+                            onOpenLog = { showLog = true },
+                            onExportAllTracks = {
+                                if (exportAllBusy) return@SettingsDataSection
+                                exportAllBusy = true
+                                scope.launch {
+                                    val content =
+                                        withContext(Dispatchers.IO) {
+                                            val store =
+                                                ru.azimut.app.core.storage
+                                                    .TrackStore()
+                                            val tracks = store.list().mapNotNull { runCatching { store.load(it.id) }.getOrNull() }
+                                            runCatching {
+                                                ru.azimut.app.core.gpx.Gpx
+                                                    .writeTracks(tracks)
+                                            }.getOrNull()
+                                        }
+                                    exportAllBusy = false
+                                    if (content == null) message = noTracksToExport else saveAllGpx("azimut-library.gpx", content)
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
     }
 
     message?.let { text ->
