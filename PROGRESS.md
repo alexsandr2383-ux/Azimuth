@@ -1819,5 +1819,6 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
   позиции — без крэшей.
 - Проверки: `ktlintCheck`, `detekt`, `desktopTest` (260), `testDebugUnitTest`, `assembleDebug`,
   `assembleRelease`, `createDistributable` — BUILD SUCCESSFUL.
+- Ветка `feature/ai-assistant` смержена в `main` fast-forward (`1d11dae`), без релиза и тега.
 - Проверки: `ktlintCheck`, `detekt`, `desktopTest` (260), `testDebugUnitTest`, `assembleDebug`,
   `createDistributable` — BUILD SUCCESSFUL.
