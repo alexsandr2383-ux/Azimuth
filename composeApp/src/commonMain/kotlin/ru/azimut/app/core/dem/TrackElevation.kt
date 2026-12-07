@@ -120,11 +120,15 @@ object TrackElevation {
                         GeoPoint(points[i].lat, points[i].lon),
                     )
                 if (dx >= MIN_SECTION_M) {
-                    val dh = heights[i]!! - heights[lastKnown]!!
-                    val grade = abs(dh) / dx * 100.0
-                    if (maxGrade == null || grade > maxGrade) {
-                        maxGrade = grade
-                        maxGradeIdx = i
+                    val h = heights[i]
+                    val prev = heights[lastKnown]
+                    if (h != null && prev != null) {
+                        val dh = h - prev
+                        val grade = abs(dh) / dx * 100.0
+                        if (maxGrade == null || grade > maxGrade) {
+                            maxGrade = grade
+                            maxGradeIdx = i
+                        }
                     }
                 }
             }

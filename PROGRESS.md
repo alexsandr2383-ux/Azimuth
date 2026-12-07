@@ -1820,5 +1820,24 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
 - Проверки: `ktlintCheck`, `detekt`, `desktopTest` (260), `testDebugUnitTest`, `assembleDebug`,
   `assembleRelease`, `createDistributable` — BUILD SUCCESSFUL.
 - Ветка `feature/ai-assistant` смержена в `main` fast-forward (`1d11dae`), без релиза и тега.
+
+### Третий заход: P3-хвосты (2026-12-07, 11:55)
+
+- `Geocoder.searchDetailed` теперь возвращает причину (`NO_NETWORK/SERVER/EMPTY`), голос и лист
+  поиска показывают «нет сети» / «сервис недоступен» вместо ложного «не нашёл».
+- i18n: закрывающая кавычка в EN-сообщении из `tr()`, SYSTEM- и user-промпт советника на языке UI.
+- `TrackNamer`: к имени добавлено `dd.MM HH:mm`, два рейда с одной базы больше не совпадают
+  (`ridesFromOneBaseGetDistinctNames`).
+- Убраны все `!!` из `commonMain` (ПК/Андроид собираются).
+- Ландшафт: верхний кластер в коротком окне стал горизонтальным рядом — центральный рейл больше
+  не перекрывает «Слои»/«Поиск» (проверено на ПК; телефон переподключить).
+- Тесты: +миграция ключа ИИ в `SecretStore`, +битые/частичные бэкапы не предлагаются, +уникальность
+  имён треков; `FeaturesV034Test` пишет настоящие zip.
+- Синк больших файлов: стриминг осознанно не делался (нужна переделка `RemoteStorage`/`PlatformHttp`
+  для SAF/WebDAV/LAN) — файлы > 32 МБ пропускаются с ошибкой, без OOM.
+- `distributionSha256Sum` у wrapper уже был; CI-путь release-артефакта остаётся старым (нужен
+  прогон на GitHub Actions), `materialIconsExtended` оставлен (замена = перерисовка иконок).
+- Проверки: `ktlintCheck`, `detekt`, `desktopTest` (263), `testDebugUnitTest`, `assembleDebug`,
+  `assembleRelease`, `createDistributable` — BUILD SUCCESSFUL.
 - Проверки: `ktlintCheck`, `detekt`, `desktopTest` (260), `testDebugUnitTest`, `assembleDebug`,
   `createDistributable` — BUILD SUCCESSFUL.

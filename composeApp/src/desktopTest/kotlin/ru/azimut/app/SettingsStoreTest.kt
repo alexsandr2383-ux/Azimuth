@@ -1,13 +1,16 @@
 package ru.azimut.app
 
+import ru.azimut.app.core.ai.AI_API_KEY_SECRET
 import ru.azimut.app.core.model.PoiTypes
 import ru.azimut.app.core.platform.PlatformFiles
 import ru.azimut.app.core.storage.SettingsStore
+import ru.azimut.app.core.sync.SecretStore
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -31,6 +34,20 @@ class SettingsStoreTest {
     fun tearDown() {
         System.setProperty("user.home", oldHome)
         temp?.deleteRecursively()
+    }
+
+    @Test
+    fun plaintextAiKeyIsMigratedToSecretStore() {
+        PlatformFiles.writeText(
+            "settings.json",
+            """{"language":"ru","aiApiKey":"AQVN-secret","poiTypesVersion":4}""",
+        )
+        val loaded = SettingsStore().load()
+        assertTrue(loaded.aiKeySet)
+        assertEquals("", loaded.aiApiKey)
+        assertEquals("AQVN-secret", SecretStore.loadSecret(AI_API_KEY_SECRET))
+        // The rewritten settings.json must not keep the key.
+        assertFalse(PlatformFiles.readText("settings.json")!!.contains("AQVN-secret"))
     }
 
     @Test

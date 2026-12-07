@@ -3,6 +3,7 @@ package ru.azimut.app.core.ai
 import ru.azimut.app.core.model.Track
 import ru.azimut.app.core.model.formatDistance
 import ru.azimut.app.core.text.UiLanguage
+import kotlinx.datetime.toLocalDateTime
 import kotlin.math.cos
 import kotlin.math.PI
 
@@ -43,14 +44,34 @@ object TrackNamer {
                 ?.takeIf { distance(it, last.lat, last.lon) <= NEAR_METERS }
                 ?.name
                 ?.takeIf { it != fromName }
+        // Two rides from the same base on one day would otherwise get identical names;
+        // the start time keeps them apart without losing the readable route description.
+        val stamp = timeStamp(track.startedAt)
+        val suffix = if (stamp != null) " · $stamp" else ""
         return when {
             fromName != null && toName != null ->
-                "$fromName ${if (en) "to" else "→"} $toName · $length"
+                "$fromName ${if (en) "to" else "→"} $toName · $length$suffix"
             // One known endpoint: the place name alone reads better than a preposition.
-            toName != null -> "$toName · $length"
-            fromName != null -> "$fromName · $length"
+            toName != null -> "$toName · $length$suffix"
+            fromName != null -> "$fromName · $length$suffix"
             else -> null
         }
+    }
+
+    /** `dd.MM HH:mm` in the device time zone; null when the track has no start time. */
+    private fun timeStamp(startedAt: Long): String? {
+        if (startedAt <= 0) return null
+        return runCatching {
+            val dt =
+                kotlin.time.Instant
+                    .fromEpochMilliseconds(startedAt)
+                    .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
+            val day = dt.day.toString().padStart(2, '0')
+            val month = dt.monthNumber.toString().padStart(2, '0')
+            val hour = dt.hour.toString().padStart(2, '0')
+            val minute = dt.minute.toString().padStart(2, '0')
+            "$day.$month $hour:$minute"
+        }.getOrNull()
     }
 
     private fun nearest(

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,6 +43,7 @@ internal fun BoxScope.MapTopCluster(
     onControlMoved: (String, Float, Float) -> Unit,
     controlSize: Dp,
     controlSpacing: Dp,
+    compact: Boolean,
     points: List<Waypoint>,
     poiVersion: Int,
     onShowTrackPicker: (Boolean) -> Unit,
@@ -53,15 +55,9 @@ internal fun BoxScope.MapTopCluster(
     onGo: (GeoPoint) -> Unit,
 ) {
     // POI toggle + Layers, with Search right under Layers: top-right corner.
-    Column(
-        Modifier
-            .align(Alignment.TopEnd)
-            .padding(top = 10.dp, end = 10.dp)
-            .then(groupOffsetModifier("top", settings.controlOffsets, liveGroupOffsets))
-            .gestureBarrier(),
-        verticalArrangement = Arrangement.spacedBy(controlSpacing),
-        horizontalAlignment = Alignment.End,
-    ) {
+    // In a short landscape window a vertical stack would collide with the centred recording
+    // rail (Layers/Search were hidden under it), so the cluster becomes a horizontal row.
+    val content: @Composable () -> Unit = {
         if (layoutEdit) {
             // The buttons themselves swallow drags on some devices, so the cluster is moved
             // by this small grip (the whole group follows it).
@@ -161,6 +157,29 @@ internal fun BoxScope.MapTopCluster(
                 onGo = onGo,
                 onDismiss = { onShowSearch(false) },
             )
+        }
+    }
+    val baseModifier =
+        Modifier
+            .align(Alignment.TopEnd)
+            .padding(top = 10.dp, end = 10.dp)
+            .then(groupOffsetModifier("top", settings.controlOffsets, liveGroupOffsets))
+            .gestureBarrier()
+    if (compact) {
+        Row(
+            baseModifier,
+            horizontalArrangement = Arrangement.spacedBy(controlSpacing),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            content()
+        }
+    } else {
+        Column(
+            baseModifier,
+            verticalArrangement = Arrangement.spacedBy(controlSpacing),
+            horizontalAlignment = Alignment.End,
+        ) {
+            content()
         }
     }
 }

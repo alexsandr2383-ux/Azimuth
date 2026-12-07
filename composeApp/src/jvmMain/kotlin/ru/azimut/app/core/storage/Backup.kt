@@ -86,6 +86,8 @@ actual object Backup {
             dir
                 .listFiles()
                 ?.filter { it.isFile && it.name.endsWith(".zip", ignoreCase = true) }
+                // A truncated archive from an older build must not be offered for restore.
+                ?.filter { file -> runCatching { ZipFile(file).use { it.entries().asSequence().any() } }.getOrDefault(false) }
                 ?.map { BackupEntry(it.name, it.length(), it.lastModified()) }
                 ?.sortedByDescending { it.modifiedAt }
                 ?: emptyList()

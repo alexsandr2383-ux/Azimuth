@@ -777,6 +777,11 @@ fun MapScreen(
     val voiceUnknownMessage =
         tr("Команду не понял.", "Didn't get the command.")
     val voicePlaceNotFound = tr("Не нашёл точку «", "Didn't find the place \"")
+    val voiceQuoteEnd = tr("»", "\"")
+    val voiceNoNetwork =
+        tr("Нет сети — ищу только по сохранённым точкам.", "No network — searching saved points only.")
+    val voiceSearchFailed =
+        tr("Сервис поиска недоступен.", "Search service is unavailable.")
     val voiceNoDestination = tr("Цель не задана.", "No destination set.")
     val voiceToPrefix = tr("До ", "To ")
     val voiceFoundPrefix = tr("Найдено: ", "Found: ")
@@ -810,19 +815,24 @@ fun MapScreen(
         routeScope.launch {
             // Prefer results near the current fix, then near the visible map centre.
             val near = currentGeo ?: settings.mapCenterLat?.let { GeoPoint(it, settings.mapCenterLon ?: it) }
-            val hits =
-                Geocoder.search(
+            val result =
+                Geocoder.searchDetailed(
                     query,
                     lang = if (settings.language == "en") "en" else "ru",
                     limit = 5,
                     nearLat = near?.lat,
                     nearLon = near?.lon,
                 )
-            if (hits.isEmpty()) {
-                voiceHint = voicePlaceNotFound + query + "»"
-            } else {
-                val hit = hits.first()
-                onFound(NamedPlace(hit.name, hit.lat, hit.lon))
+            when {
+                result.hits.isNotEmpty() -> {
+                    val hit = result.hits.first()
+                    onFound(NamedPlace(hit.name, hit.lat, hit.lon))
+                }
+                result.failure == ru.azimut.app.core.geocode.GeocodeFailure.NO_NETWORK ->
+                    voiceHint = voiceNoNetwork
+                result.failure == ru.azimut.app.core.geocode.GeocodeFailure.SERVER ->
+                    voiceHint = voiceSearchFailed
+                else -> voiceHint = voicePlaceNotFound + query + voiceQuoteEnd
             }
         }
     }
@@ -1135,7 +1145,7 @@ fun MapScreen(
             currentGeo != null &&
                 camera != null &&
                 run {
-                    val c = camera!!
+                    val c = camera ?: return@run false
                     val metersPerPx = 156543.03392 * cos(c.lat * PI / 180.0) / 2.0.pow(c.zoom)
                     val radiusPx = with(density) { minOf(maxWidth, maxHeight).toPx() } / 2.0
                     distanceMeters(currentGeo, GeoPoint(c.lat, c.lon)) < metersPerPx * radiusPx * 0.85
@@ -1477,6 +1487,7 @@ fun MapScreen(
                 onControlMoved = ::onControlMoved,
                 controlSize = controlSize,
                 controlSpacing = controlSpacing,
+                compact = compact,
                 points = points,
                 poiVersion = poiVersion,
                 onShowTrackPicker = { showTrackPicker = true },

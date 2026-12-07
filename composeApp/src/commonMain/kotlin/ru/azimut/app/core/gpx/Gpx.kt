@@ -362,8 +362,9 @@ object Gpx {
                     text.setLength(0)
                     when (token.name) {
                         "trk", "rte" -> {
-                            currentTrack = RawTrack()
-                            rawTracks.add(currentTrack!!)
+                            val track = RawTrack()
+                            currentTrack = track
+                            rawTracks.add(track)
                         }
                         "trkseg" ->
                             currentTrack?.let {

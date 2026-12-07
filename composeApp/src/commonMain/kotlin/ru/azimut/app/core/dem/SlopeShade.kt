@@ -86,9 +86,9 @@ object SlopeShade {
         val cellMeters = step * metersPerDegLat
         val pixels = IntArray(GRID * GRID)
         for (r in 0 until GRID) {
-            val row = heights[r]!!
-            val north = heights[(r - 1).coerceAtLeast(0)]!!
-            val south = heights[(r + 1).coerceAtMost(GRID - 1)]!!
+            val row = heights[r] ?: continue
+            val north = heights[(r - 1).coerceAtLeast(0)] ?: continue
+            val south = heights[(r + 1).coerceAtMost(GRID - 1)] ?: continue
             for (c in 0 until GRID) {
                 val h = row[c]
                 if (h.isNaN()) {

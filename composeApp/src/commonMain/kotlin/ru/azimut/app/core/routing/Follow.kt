@@ -62,7 +62,14 @@ class RouteFollower(
 
     private fun progress(position: GeoPoint): FollowProgress {
         // Distance to the whole line: being next to another part of a loop is not off route.
-        val distanceToLine = nearest(position, 0.0, totalMeters, doneMeters)!!.first
+        val distanceToLine =
+            nearest(position, 0.0, totalMeters, doneMeters)?.first
+                ?: return FollowProgress(
+                    offRouteMeters = Double.MAX_VALUE,
+                    doneMeters = doneMeters,
+                    remainingMeters = (totalMeters - doneMeters).coerceAtLeast(0.0),
+                    finished = false,
+                )
 
         // Window around the current progress avoids snapping to the start of a loop or a parallel leg.
         val minAlong = doneMeters - BACKTRACK_M

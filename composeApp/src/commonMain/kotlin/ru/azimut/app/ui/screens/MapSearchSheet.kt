@@ -56,6 +56,7 @@ internal fun MapSearchSheet(
     var online by remember { mutableStateOf<List<PlaceHit>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var onlineFailed by remember { mutableStateOf(false) }
+    var onlineFailure by remember { mutableStateOf<ru.azimut.app.core.geocode.GeocodeFailure?>(null) }
     val lang = LocalLang.current
     PlatformBackHandler(enabled = true) { onDismiss() }
     val q = query.trim()
@@ -73,15 +74,17 @@ internal fun MapSearchSheet(
     LaunchedEffect(q, lang) {
         online = emptyList()
         onlineFailed = false
+        onlineFailure = null
         if (q.length < 3 || coords != null) {
             searching = false
             return@LaunchedEffect
         }
         searching = true
         kotlinx.coroutines.delay(700)
-        val hits = Geocoder.search(q, lang)
-        online = hits
-        onlineFailed = hits.isEmpty()
+        val result = Geocoder.searchDetailed(q, lang)
+        online = result.hits
+        onlineFailed = result.hits.isEmpty()
+        onlineFailure = result.failure
         searching = false
     }
     ModalBottomSheet(
@@ -137,10 +140,16 @@ internal fun MapSearchSheet(
                     )
                     if (onlineFailed) {
                         Text(
-                            tr(
-                                "Поиск в OpenStreetMap недоступен — проверьте связь.",
-                                "OpenStreetMap search is unavailable — check the connection.",
-                            ),
+                            when (onlineFailure) {
+                                ru.azimut.app.core.geocode.GeocodeFailure.NO_NETWORK ->
+                                    tr("Нет сети — проверьте связь.", "No network — check the connection.")
+                                ru.azimut.app.core.geocode.GeocodeFailure.SERVER ->
+                                    tr(
+                                        "Сервис OpenStreetMap недоступен — попробуйте позже.",
+                                        "OpenStreetMap service is unavailable — try later.",
+                                    )
+                                else -> ""
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

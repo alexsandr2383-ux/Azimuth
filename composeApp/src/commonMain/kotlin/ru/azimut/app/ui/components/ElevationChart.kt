@@ -65,11 +65,12 @@ fun ElevationChart(
                     val x = w * i / (heights.size - 1).coerceAtLeast(1)
                     val y = padPx + (h * ((max - hgt) / span)).toFloat()
                     val cur = Offset(x, y)
-                    if (prev != null) {
+                    val startPoint = prev
+                    if (startPoint != null) {
                         val bucket = grades.getOrNull(i - 1)?.coerceIn(1, 4) ?: 1
                         drawLine(
                             color = gradeColors[bucket - 1],
-                            start = prev!!,
+                            start = startPoint,
                             end = cur,
                             strokeWidth = 2.dp.toPx(),
                         )

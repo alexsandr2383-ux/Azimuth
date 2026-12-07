@@ -16,6 +16,18 @@ data class PlaceHit(
     val lon: Double,
 )
 
+/** Why an online search produced no results; empty results alone cannot tell. */
+enum class GeocodeFailure {
+    NO_NETWORK,
+    SERVER,
+    EMPTY,
+}
+
+data class GeocodeResult(
+    val hits: List<PlaceHit>,
+    val failure: GeocodeFailure?,
+)
+
 /**
  * Online place search through Nominatim (OpenStreetMap). Both platforms had only
  * coordinate input and saved-point filtering, so a village or a ridge had to be found
@@ -32,19 +44,37 @@ object Geocoder {
         limit: Int = 8,
         nearLat: Double? = null,
         nearLon: Double? = null,
-    ): List<PlaceHit> {
+    ): List<PlaceHit> = searchDetailed(query, lang, limit, nearLat, nearLon).hits
+
+    /** Same as [search], but keeps the reason when nothing comes back. */
+    suspend fun searchDetailed(
+        query: String,
+        lang: String = "ru",
+        limit: Int = 8,
+        nearLat: Double? = null,
+        nearLon: Double? = null,
+    ): GeocodeResult {
         val q = query.trim()
-        if (q.length < 3) return emptyList()
+        if (q.length < 3) return GeocodeResult(emptyList(), GeocodeFailure.EMPTY)
         val url = buildUrl(q, lang, limit, nearLat, nearLon)
-        val resp = PlatformHttp.request("GET", url, mapOf("User-Agent" to USER_AGENT)) ?: return emptyList()
-        if (resp.status !in 200..299) return emptyList()
-        val hits = runCatching { parse(resp.body.toString(Charsets.UTF_8)) }.getOrDefault(emptyList())
+        val resp =
+            PlatformHttp.request("GET", url, mapOf("User-Agent" to USER_AGENT))
+                ?: return GeocodeResult(emptyList(), GeocodeFailure.NO_NETWORK)
+        if (resp.status !in 200..299) return GeocodeResult(emptyList(), GeocodeFailure.SERVER)
+        val parsed =
+            runCatching { parse(resp.body.toString(Charsets.UTF_8)) }
+                .getOrNull()
+                ?: return GeocodeResult(emptyList(), GeocodeFailure.SERVER)
+        if (parsed.isEmpty()) return GeocodeResult(emptyList(), GeocodeFailure.EMPTY)
         // Bias is not a hard filter (bounded=1 would drop good matches), so also sort by distance.
-        if (nearLat != null && nearLon != null) {
-            val near = GeoPoint(nearLat, nearLon)
-            return hits.sortedBy { distanceMeters(GeoPoint(it.lat, it.lon), near) }
-        }
-        return hits
+        val hits =
+            if (nearLat != null && nearLon != null) {
+                val near = GeoPoint(nearLat, nearLon)
+                parsed.sortedBy { distanceMeters(GeoPoint(it.lat, it.lon), near) }
+            } else {
+                parsed
+            }
+        return GeocodeResult(hits, null)
     }
 
     /** Nominatim search URL with properly encoded query, language preference and viewport bias. */

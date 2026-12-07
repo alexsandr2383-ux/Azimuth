@@ -8,7 +8,9 @@ import ru.azimut.app.core.text.UiLanguage
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class TrackNamerTest {
     private fun track(
@@ -17,12 +19,13 @@ class TrackNamerTest {
         lastLat: Double = 44.6100,
         lastLon: Double = 38.1100,
         distanceMeters: Double = 12_300.0,
+        startedAt: Long = 0,
     ): Track =
         Track(
             id = "t1",
             name = "Трек 06.12 21:30",
             profile = "enduro",
-            startedAt = 0,
+            startedAt = startedAt,
             points =
                 listOf(
                     TrackPoint(firstLat, firstLon),
@@ -86,5 +89,16 @@ class TrackNamerTest {
         val places = listOf(NamedPlace("База", 44.6000, 38.1000))
         val name = TrackNamer.suggest(track(), places)
         assertEquals("База · 12.3 км", name)
+    }
+
+    @Test
+    fun ridesFromOneBaseGetDistinctNames() {
+        UiLanguage.code = "ru"
+        val places = listOf(NamedPlace("База", 44.6000, 38.1000))
+        val morning = TrackNamer.suggest(track(startedAt = 1_700_000_000_000), places)
+        val evening = TrackNamer.suggest(track(startedAt = 1_700_043_200_000), places)
+        assertTrue(morning!!.matches(Regex("""База · 12\.3 км · \d\d\.\d\d \d\d:\d\d""")))
+        assertTrue(evening!!.matches(Regex("""База · 12\.3 км · \d\d\.\d\d \d\d:\d\d""")))
+        assertNotEquals(morning, evening)
     }
 }

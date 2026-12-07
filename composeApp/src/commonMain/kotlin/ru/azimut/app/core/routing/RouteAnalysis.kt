@@ -189,7 +189,9 @@ object RouteAnalysis {
             while (j < withEle.size - 1 && cumulative[j] - cumulative[i] < GRADE_WINDOW_M) j++
             val run = cumulative[j] - cumulative[i]
             if (run < GRADE_WINDOW_M) break
-            val rise = abs(withEle[j].altitude!! - withEle[i].altitude!!)
+            val fromEle = withEle[i].altitude ?: continue
+            val toEle = withEle[j].altitude ?: break
+            val rise = abs(toEle - fromEle)
             best = maxOf(best, rise / run * 100.0)
         }
         return best.roundToInt()

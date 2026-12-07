@@ -43,9 +43,16 @@ data class AdvisorAnswer(
  * The LLM only comments on metrics the router already computed — it never invents roads or numbers.
  */
 object RouteAdvisor {
-    private const val SYSTEM =
-        "Ты — советник офлайн-навигации для эндуро/пеших походов. Отвечай кратко (3–6 строк), " +
-            "по-русски, только по фактам, которые тебе дали. Не выдумывай координаты, дороги и числа."
+    private val SYSTEM: String
+        get() =
+            if (UiLanguage.en) {
+                "You are an advisor for offline navigation on enduro rides and hikes. Answer briefly " +
+                    "(3–6 lines), in English, only about the facts you were given. Do not invent " +
+                    "coordinates, roads or numbers."
+            } else {
+                "Ты — советник офлайн-навигации для эндуро/пеших походов. Отвечай кратко (3–6 строк), " +
+                    "по-русски, только по фактам, которые тебе дали. Не выдумывай координаты, дороги и числа."
+            }
 
     suspend fun advise(
         route: RouteResult,
@@ -60,7 +67,13 @@ object RouteAdvisor {
                     apiKey = config.apiKey,
                     model = config.resolvedModel,
                     system = SYSTEM,
-                    user = brief + "\n\nОбъясни риски этого маршрута и что взять с собой.",
+                    user =
+                        brief +
+                            if (UiLanguage.en) {
+                                "\n\nExplain the risks of this route and what to take."
+                            } else {
+                                "\n\nОбъясни риски этого маршрута и что взять с собой."
+                            },
                 )
             return when (cloud) {
                 is CloudReply.Ok -> AdvisorAnswer(cloud.text.trim(), AdvisorSource.CLOUD)

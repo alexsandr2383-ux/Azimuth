@@ -52,6 +52,18 @@ class BackupRestoreTest {
     }
 
     @Test
+    fun `broken or partial archives are not listed`() {
+        withTempHome {
+            PlatformFiles.ensureDirs()
+            val backups = File(PlatformFiles.navDataRoot(), "backups").apply { mkdirs() }
+            File(backups, "half.zip.tmp").writeText("interrupted")
+            File(backups, "half.zip").writeText("not a zip")
+            assertTrue(Backup.list().isEmpty())
+            assertFalse(Backup.restore("half.zip"))
+        }
+    }
+
+    @Test
     fun `restore rejects path traversal entries`() {
         withTempHome { temp ->
             PlatformFiles.ensureDirs()

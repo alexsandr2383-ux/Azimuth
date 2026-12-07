@@ -517,7 +517,8 @@ fun App() {
                 if (item.navKey != null) {
                     AutoScan.readText(item.navKey)
                 } else {
-                    PlatformFiles.readExternalFile(item.absPath!!)?.decodeToString()
+                    val path = item.absPath ?: return@withContext null
+                    PlatformFiles.readExternalFile(path)?.decodeToString()
                 }
             }
 
@@ -526,14 +527,20 @@ fun App() {
                 if (item.navKey != null) {
                     AutoScan.readBytes(item.navKey)
                 } else {
-                    PlatformFiles.readExternalFile(item.absPath!!)
+                    val path = item.absPath ?: return@withContext null
+                    PlatformFiles.readExternalFile(path)
                 }
             }
 
         // Maps/DEM importers work on NavData paths: stage a phone file there first.
         suspend fun stage(item: ScanItem): Boolean =
             withContext(Dispatchers.Default) {
-                item.navKey != null || PlatformFiles.copyExternalToNavData(item.absPath!!, "import/${item.name}")
+                if (item.navKey != null) {
+                    true
+                } else {
+                    val path = item.absPath ?: return@withContext false
+                    PlatformFiles.copyExternalToNavData(path, "import/${item.name}")
+                }
             }
         val items =
             withContext(Dispatchers.Default) {
