@@ -38,9 +38,10 @@ MapLibre (Android view + Desktop canvas), kotlinx.serialization, Gradle 8 / JDK 
 
 ```bash
 ./gradlew :composeApp:desktopTest        # unit-тесты core (JVM)
-./gradlew :composeApp:assembleDebug      # APK: composeApp/build/outputs/apk/debug/composeApp-debug.apk
-./gradlew :composeApp:assembleRelease    # подписанный APK
-./gradlew :composeApp:bundleRelease      # AAB для Google Play
+./gradlew :composeApp:detekt :androidApp:detekt
+./gradlew :androidApp:assembleDebug      # APK: androidApp/build/outputs/apk/debug/androidApp-debug.apk
+./gradlew :androidApp:assembleRelease    # подписанный APK
+./gradlew :androidApp:bundleRelease      # AAB для Google Play
 ./gradlew :composeApp:createDistributable :composeApp:packageMsi :composeApp:packageExe
 ```
 

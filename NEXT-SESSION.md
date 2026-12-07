@@ -1,11 +1,14 @@
 # Азимут — памятка для новой сессии
 
-Состояние на 2026-12-07, 15:35. Хроника — `PROGRESS.md`, аудит — `AUDIT-2026-12-07.md`.
+Состояние на 2026-12-07, 23:40. Хроника — `PROGRESS.md`, аудит — `AUDIT-2026-12-07.md`,
+полевой чек-лист — `../ПОЛЕВОЙ-ЧЕКЛИСТ-0.10.0.pdf`.
 
 ## Где работаем
 
-- `D:\1_My_Project\Azimut_2`, ветка `feature/ai-assistant` **смержена в `main`** fast-forward,
-  последний коммит `a230f5c` (без релиза и тега; версия 0.9.3).
+- Исходники: `D:\1_My_Project\Azimut\Source` (латиница — требование Android Gradle Plugin).
+- Готовые сборки: `D:\1_My_Project\Azimut\Windows` и `...\Android`, ключ — `...\Keys`.
+- Ветка `feature/ai-assistant` смержена в `main`; релиз **0.10.0** (versionCode 29), тег `v0.10.0`,
+  подпись `b372bcde…ffa7`.
 - Репозиторий: https://github.com/alexsandr2383-ux/Azimuth
 - Телефон: USB `KKS230714002554`; Wi-Fi `192.168.0.103:5555` работает не всегда.
 
