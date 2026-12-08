@@ -11,6 +11,8 @@ data class MbTilesInfo(
     val minZoom: Int,
     val maxZoom: Int,
     val attribution: String,
+    /** west, south, east, north from the MBTiles metadata, when present. */
+    val bounds: List<Double>? = null,
 ) {
     val isRaster: Boolean get() = format != "pbf"
 
@@ -27,6 +29,11 @@ data class MbTilesInfo(
                 minZoom = metadata["minzoom"]?.toIntOrNull() ?: minZoom ?: 0,
                 maxZoom = metadata["maxzoom"]?.toIntOrNull() ?: maxZoom ?: 18,
                 attribution = metadata["attribution"].orEmpty(),
+                bounds =
+                    metadata["bounds"]
+                        ?.split(',')
+                        ?.mapNotNull { it.trim().toDoubleOrNull() }
+                        ?.takeIf { it.size == 4 },
             )
     }
 }
@@ -77,6 +84,8 @@ object UserMaps {
                         minTileBytes = 1,
                         bulkDownload = false,
                         localPath = path,
+                        bounds = info.bounds,
+                        minZoom = info.minZoom,
                     )
                 }
     }

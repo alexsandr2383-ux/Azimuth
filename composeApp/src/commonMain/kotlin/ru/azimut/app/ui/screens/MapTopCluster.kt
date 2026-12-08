@@ -42,7 +42,6 @@ internal fun BoxScope.MapTopCluster(
     compact: Boolean,
     points: List<Waypoint>,
     poiVersion: Int,
-    onShowTrackPicker: (Boolean) -> Unit,
     onShowPoiTypes: (Boolean) -> Unit,
     showLayers: Boolean,
     onShowLayers: (Boolean) -> Unit,
@@ -68,25 +67,13 @@ internal fun BoxScope.MapTopCluster(
                 Text("⠿", modifier = Modifier.padding(4.dp), style = MaterialTheme.typography.labelLarge)
             }
         }
-        if ("tracks" !in settings.hiddenControls) {
-            MapControl(
-                // Eye = journal tracks sheet: which tracks are drawn and in which colour.
-                Icons.Filled.Visibility,
-                tr("Треки на карте", "Tracks on the map"),
-                true,
-                size = controlSize,
-                modifier = controlDragModifier("tracks", layoutEdit, settings.controlOffsets, onControlMoved),
-                dragMode = layoutEdit,
-            ) {
-                onShowTrackPicker(true)
-            }
-        }
         // POI next to the eye: tap toggles the layer, long press picks the types.
         if ("poi" !in settings.hiddenControls) {
             MapControl(
                 Icons.Filled.Place,
                 tr("Точки POI: вкл/выкл (долгий тап — типы)", "POI points: on/off (long press for types)"),
                 settings.showPois,
+                label = "POI",
                 size = controlSize,
                 modifier = controlDragModifier("poi", layoutEdit, settings.controlOffsets, onControlMoved),
                 dragMode = layoutEdit,

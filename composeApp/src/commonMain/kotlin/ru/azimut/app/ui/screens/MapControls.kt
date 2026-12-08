@@ -60,7 +60,7 @@ internal fun BoxScope.MapControlStack(
     compact: Boolean,
     screenHeight: Dp,
     onRecPressed: () -> Unit,
-    onOpenRoute: () -> Unit,
+    onOpenRouteTracks: () -> Unit,
     onOrientationReset: () -> Unit,
     onRecenter: () -> Unit,
     onShowMenuChange: (Boolean) -> Unit,
@@ -161,7 +161,7 @@ internal fun BoxScope.MapControlStack(
                 size = controlSize,
                 modifier = controlDragModifier("route", editLayout, controlOffsets, onControlOffset),
                 dragMode = editLayout,
-            ) { onOpenRoute() }
+            ) { onOpenRouteTracks() }
 
             MapControl(
                 Icons.Filled.Explore,

@@ -14,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -31,6 +32,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
 import ru.azimut.app.core.location.RecordingControl
 import ru.azimut.app.core.location.TrackRecorder
+import ru.azimut.app.core.map.MapStyles
+import ru.azimut.app.core.map.UserMaps
 import ru.azimut.app.core.platform.AppCommands
 import ru.azimut.app.core.model.AppSettings
 import ru.azimut.app.core.model.GeoPoint
@@ -40,6 +43,7 @@ import ru.azimut.app.core.model.distanceMeters
 import ru.azimut.app.core.model.formatDistance
 import ru.azimut.app.core.platform.PlatformFeedback
 import ru.azimut.app.core.platform.PlatformInfo
+import ru.azimut.app.core.platform.PlatformNetwork
 import ru.azimut.app.core.platform.PlatformSpeech
 import ru.azimut.app.core.ai.NamedPlace
 import ru.azimut.app.core.ai.PlaceMatcher
@@ -205,6 +209,7 @@ fun MapScreen(
     val segmentsSavedMessage = tr("Данные для роутинга загружены.", "Routing data downloaded.")
     val segmentsFailedPrefix = tr("Не удалось скачать: ", "Could not download: ")
     var showTrackPicker by remember { mutableStateOf(false) }
+    var showRouteTracks by remember { mutableStateOf(false) }
     var areaDataDialog by remember { mutableStateOf(false) }
     var showButtonsDialog by remember { mutableStateOf(false) }
     var layoutEdit by remember { mutableStateOf(false) }
@@ -1050,6 +1055,47 @@ fun MapScreen(
         // Viewport reported by the map: drives the "back to location" button and the
         // saved last position restored on the next launch (mobile).
         var camera by remember { mutableStateOf<MapCamera?>(null) }
+
+        // If a satellite layer is selected and the network disappears, fall back once to an imported
+        // offline satellite map covering the current centre. Never switch back automatically: the user
+        // may have moved on, and a surprise base-map change is worse than one tap.
+        val online by produceState(initialValue = PlatformNetwork.isOnline()) {
+            while (true) {
+                value = PlatformNetwork.isOnline()
+                delay(5_000)
+            }
+        }
+        var offlineSatelliteApplied by remember { mutableStateOf(false) }
+        val offlineSatellitePrefix = tr("Нет сети: включена офлайн-карта ", "No network: switched to offline map ")
+        val offlineSatelliteMissing = tr("Нет сети, офлайн-карты для этого места нет.", "No network and no offline map for this place.")
+        LaunchedEffect(online, camera, settings.mapLayer, settings.overlayEnabled, settings.overlayLayer) {
+            if (online) {
+                offlineSatelliteApplied = false
+                return@LaunchedEffect
+            }
+            if (offlineSatelliteApplied || camera == null) return@LaunchedEffect
+            val satelliteActive =
+                settings.mapLayer == "satellite" ||
+                    (settings.overlayEnabled && MapStyles.satelliteByLayer(settings.overlayLayer) != null)
+            if (!satelliteActive) return@LaunchedEffect
+            val here = camera ?: return@LaunchedEffect
+            val local =
+                UserMaps.styles.firstOrNull { style ->
+                    val b = style.bounds ?: return@firstOrNull false
+                    style.id.contains("satellite", ignoreCase = true) &&
+                        here.lat in b[1]..b[3] &&
+                        here.lon in b[0]..b[2] &&
+                        here.zoom >= style.minZoom
+                }
+            if (local == null) {
+                offlineSatelliteApplied = true
+                message = offlineSatelliteMissing
+                return@LaunchedEffect
+            }
+            offlineSatelliteApplied = true
+            onSettingsChange(settings.copy(mapLayer = "base", mapStyle = local.id, overlayEnabled = false))
+            message = offlineSatellitePrefix + local.titleRu
+        }
         var recenter by remember { mutableStateOf(0) }
         var handledLocate by remember { mutableStateOf(0L) }
         // Debug zoom badge: appears when the zoom changes (or the centre moves, if enabled),
@@ -1535,7 +1581,6 @@ fun MapScreen(
                 compact = compact,
                 points = points,
                 poiVersion = poiVersion,
-                onShowTrackPicker = { showTrackPicker = true },
                 onShowPoiTypes = { showPoiTypes = true },
                 showLayers = showLayers,
                 onShowLayers = { showLayers = it },
@@ -1570,13 +1615,7 @@ fun MapScreen(
                 compact = compact,
                 screenHeight = screenHeight,
                 onRecPressed = { onRecPressed() },
-                onOpenRoute = {
-                    // The route sheet is the only route entry: no separate dialog or screen.
-                    route.sheetOpen = true
-                    // A stale "pick a point" mode must not survive entering the scenario.
-                    route.pickTarget = null
-                    secondaryMenu = null
-                },
+                onOpenRouteTracks = { showRouteTracks = true },
                 onOrientationReset = { orientationReset++ },
                 onRecenter = { recenter++ },
                 onShowMenuChange = { open ->
@@ -1926,6 +1965,25 @@ fun MapScreen(
             onDismiss = { areaDataDialog = false },
         )
     }
+
+    RouteTracksSheet(
+        visible = showRouteTracks,
+        routeActive = route.result?.ok == true,
+        tracksShown = backgroundTracks.isNotEmpty() || shownTrack != null,
+        onRoute = {
+            showRouteTracks = false
+            // The route sheet is the only route entry: no separate dialog or screen.
+            route.sheetOpen = true
+            // A stale "pick a point" mode must not survive entering the scenario.
+            route.pickTarget = null
+            secondaryMenu = null
+        },
+        onTracks = {
+            showRouteTracks = false
+            showTrackPicker = true
+        },
+        onDismiss = { showRouteTracks = false },
+    )
 
     MapTrackPickerHost(
         visible = showTrackPicker,

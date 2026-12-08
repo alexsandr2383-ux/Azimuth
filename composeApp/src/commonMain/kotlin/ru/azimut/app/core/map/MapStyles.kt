@@ -15,6 +15,9 @@ data class MapStyle(
     val underlayFromZoom: Int? = null,
     /** Absolute path of an imported .mbtiles file; such maps are offline and never downloaded. */
     val localPath: String? = null,
+    /** Optional coverage: west, south, east, north (MBTiles bounds). */
+    val bounds: List<Double>? = null,
+    val minZoom: Int = 0,
 ) {
     fun title(lang: String): String = if (lang == "en") titleEn else titleRu
 }

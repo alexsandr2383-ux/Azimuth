@@ -79,6 +79,8 @@ internal fun MapControl(
     icon: ImageVector,
     contentDescription: String,
     active: Boolean = false,
+    /** Text shown instead of the icon (e.g. «POI»). */
+    label: String? = null,
     iconRotation: Float = 0f,
     size: Dp = 48.dp,
     /** Free placement: offset + (in layout-edit mode) drag handling. */
@@ -126,12 +128,21 @@ internal fun MapControl(
                 .then(gesture),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                icon,
-                contentDescription,
-                Modifier.size(24.dp).rotate(iconRotation),
-                tint = if (active) MapAccent else MapPanelContent,
-            )
+            if (label != null) {
+                Text(
+                    label,
+                    color = if (active) MapAccent else MapPanelContent,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                )
+            } else {
+                Icon(
+                    icon,
+                    contentDescription,
+                    Modifier.size(24.dp).rotate(iconRotation),
+                    tint = if (active) MapAccent else MapPanelContent,
+                )
+            }
         }
     }
 }
