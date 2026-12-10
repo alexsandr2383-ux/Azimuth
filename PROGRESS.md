@@ -2009,3 +2009,11 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
   без телеметрии. Тест `UpdateCheckerTest`.
 - Telegram-канал/группа пока не созданы: нужен аккаунт Telegram; после создания ссылка будет
   добавлена в FEEDBACK/README и, при необходимости, в приложение.
+
+## Релиз 0.10.3 (2026-12-11)
+
+**Азимут 0.10.3**, versionCode 32, тег `v0.10.3`.
+- В «О приложении»: отчёт через «Поделиться», GitHub Issues/Discussions/почта,
+  кнопка «Проверить обновления» с GitHub Releases.
+- GitHub: Discussions, формы Issue, FEEDBACK.md.
+- Тесты: 271 desktop + 4 Android, 0 падений; APK/AAB/Windows-артефакты обновлены.
