@@ -49,6 +49,10 @@ fun AboutScreen(onBack: () -> Unit) {
             Info(tr("Минимальные версии", "Minimum versions"), "Android 8.0 · Windows 10 (1903)")
 
             Spacer(Modifier.height(16.dp))
+            FeedbackSection()
+            UpdateSection()
+
+            Spacer(Modifier.height(16.dp))
             Text(tr("Приватность", "Privacy"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             Text(
                 tr(
