@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "Если используете «Азимут» или его идеи — укажите автора."
+title: "Азимут — офлайн-навигация для эндуро и походов"
+type: software
+authors:
+  - family-names: "Скляров"
+    given-names: "Александр Михайлович"
+    alias: "Alexander Sklyarov"
+    email: "alexsandr23.83@mail.ru"
+repository-code: "https://github.com/alexsandr2383-ux/Azimuth"
+url: "https://github.com/alexsandr2383-ux/Azimuth"
+license: "Apache-2.0"
+license-url: "https://github.com/alexsandr2383-ux/Azimuth/blob/main/LICENSE"
+keywords:
+  - offline navigation
+  - enduro
+  - hiking
+  - maps
+  - Kotlin Multiplatform

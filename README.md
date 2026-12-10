@@ -71,6 +71,16 @@ MapLibre (Android view + Desktop canvas), kotlinx.serialization, Gradle 8 / JDK 
 - DEM: импортируется пользователем (SRTM/Copernicus), не распространяется с приложением.
 - Google Maps/Google Satellite не используются (ограничения Google ToS).
 
+## Лицензия и атрибуция
+
+- **Код** — [Apache License 2.0](LICENSE).
+- **Документация, тексты, схемы и оформление** — [CC BY 4.0](LICENSE-DOCS).
+- «Идеи как таковые» авторским правом не охраняются; если развиваете похожую идею — просьба указать «Азимут» (подробнее в NOTICE).
+- **NOTICE** — [NOTICE](NOTICE).
+
+Если вы используете код, идеи, концепцию, тексты или материалы «Азимута» — укажите автора:
+**Скляров Александр Михайлович, «Азимут» — https://github.com/alexsandr2383-ux/Azimuth**.
+
 ## Автор
 
 Скляров Александр Михайлович — alexsandr23.83@mail.ru
