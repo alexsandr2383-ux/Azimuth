@@ -75,6 +75,7 @@ MapLibre (Android view + Desktop canvas), kotlinx.serialization, Gradle 8 / JDK 
 
 - **Ошибка** — [Issues → «Сообщить об ошибке»](https://github.com/alexsandr2383-ux/Azimuth/issues/new/choose).
 - **Вопрос или идея** — [Discussions](https://github.com/alexsandr2383-ux/Azimuth/discussions).
+- **Telegram** — [@azimut_nav](https://t.me/azimut_nav).
 - **Без GitHub** — alexsandr23.83@mail.ru.
 
 Подробнее: [FEEDBACK.md](FEEDBACK.md). Не публикуйте ключи, пароли и личные данные.
