@@ -1,0 +1,37 @@
+name: Идея или предложение
+description: Новая функция, улучшение или идея по проекту
+title: "[Идея] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Опишите задачу, а не только решение: так проще найти лучший вариант.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Что неудобно или чего не хватает
+      description: В какой ситуации это мешает
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Как это можно решить
+      description: Ваш вариант; можно несколько
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Что уже пробовали / альтернативы
+  - type: input
+    id: version
+    attributes:
+      label: Версия приложения
+      placeholder: "0.10.2 (31)"
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Проверки
+      options:
+        - label: Проверил, что такой идеи ещё нет в Issues/Discussions
+          required: true

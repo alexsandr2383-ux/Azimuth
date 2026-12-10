@@ -1,0 +1,58 @@
+name: Сообщить об ошибке
+description: Что-то не работает или работает неправильно
+title: "[Баг] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо за отчёт. Чем точнее данные — тем быстрее починим.
+  - type: input
+    id: version
+    attributes:
+      label: Версия приложения
+      description: "Настройки → О приложении, например 0.10.2 (31)"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Телефон / Windows
+      description: Модель, версия Android или Windows
+      placeholder: "KINGKONG STAR, Android 13"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как повторить
+      description: По шагам, как дошли до ошибки
+      placeholder: "1. Открыл... 2. Нажал... 3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Что ожидалось
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Что произошло
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Скриншот или лог
+      description: Можно перетащить файл. Лог — Настройки → Данные → Лог приложения
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Проверки
+      options:
+        - label: Проверил на последней версии
+          required: true
+        - label: Понимаю, что это публичный отчёт
+          required: true

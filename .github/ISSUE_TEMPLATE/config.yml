@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Вопросы и обсуждения
+    url: https://github.com/alexsandr2383-ux/Azimuth/discussions
+    about: Задать вопрос, поделиться опытом или обсудить идею
+  - name: Написать на почту
+    url: mailto:alexsandr23.83@mail.ru?subject=Азимут%20—%20обратная%20связь
+    about: Если нет аккаунта GitHub
