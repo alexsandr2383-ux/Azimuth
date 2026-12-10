@@ -2017,3 +2017,10 @@ debug/release, i18n форматтеров, `jvmMain` без байт-в-бай�
   кнопка «Проверить обновления» с GitHub Releases.
 - GitHub: Discussions, формы Issue, FEEDBACK.md.
 - Тесты: 271 desktop + 4 Android, 0 падений; APK/AAB/Windows-артефакты обновлены.
+
+## Релиз 0.10.4 (2026-12-11)
+
+**Азимут 0.10.4**, versionCode 33, тег `v0.10.4`.
+- Telegram-канал `@azimut_nav` и чат отчётов; кнопки в «О приложении» → «Обратная связь».
+- 0.10.3: отчёт с версией/платформой, GitHub Issues/Discussions, проверка обновлений.
+- Тесты: 271 desktop + 4 Android, 0 падений; артефакты обновлены.
