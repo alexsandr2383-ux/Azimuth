@@ -32,6 +32,8 @@ import ru.azimut.app.ui.tr
 private const val ISSUES_URL = "https://github.com/alexsandr2383-ux/Azimuth/issues/new/choose"
 private const val DISCUSSIONS_URL = "https://github.com/alexsandr2383-ux/Azimuth/discussions"
 private const val EMAIL = "alexsandr23.83@mail.ru"
+private const val TELEGRAM_CHANNEL = "https://t.me/azimut_nav"
+private const val TELEGRAM_CHAT = "https://t.me/+tFJrB0KicjxiOWIy"
 
 /** Report composer and links; the system share sheet lets the user choose Telegram or mail. */
 @Composable
@@ -53,6 +55,14 @@ internal fun FeedbackSection() {
         }
         TextButton(onClick = { runCatching { uri.openUri(ISSUES_URL) } }) {
             Text(tr("GitHub Issues", "GitHub Issues"))
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = { runCatching { uri.openUri(TELEGRAM_CHAT) } }) {
+            Text(tr("Telegram-чат", "Telegram chat"))
+        }
+        TextButton(onClick = { runCatching { uri.openUri(TELEGRAM_CHANNEL) } }) {
+            Text(tr("Telegram-канал", "Telegram channel"))
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
