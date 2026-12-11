@@ -271,6 +271,8 @@ data class AppSettings(
     val aiProvider: String = "gemini",
     val aiBaseUrl: String = "https://generativelanguage.googleapis.com/v1beta/openai/",
     val aiModel: String = "gemini-2.5-flash",
+    /** Epoch ms of the last successful update check; 0 = never. */
+    val lastUpdateCheckMs: Long = 0,
 ) {
     val basePoint: GeoPoint?
         get() = if (baseLat != null && baseLon != null) GeoPoint(baseLat, baseLon) else null

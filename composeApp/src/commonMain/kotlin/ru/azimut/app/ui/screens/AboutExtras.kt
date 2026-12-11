@@ -152,7 +152,7 @@ internal fun UpdateSection() {
 }
 
 @Composable
-private fun UpdateDialog(
+internal fun UpdateDialog(
     result: UpdateResult,
     onDismiss: () -> Unit,
 ) {

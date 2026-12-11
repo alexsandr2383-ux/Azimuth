@@ -48,6 +48,9 @@ import ru.azimut.app.core.points.PointMerge
 import ru.azimut.app.core.storage.PhoneScan
 import ru.azimut.app.core.storage.PointsStore
 import ru.azimut.app.core.storage.SettingsStore
+import ru.azimut.app.core.update.UpdateChecker
+import ru.azimut.app.core.update.UpdateResult
+import ru.azimut.app.ui.screens.UpdateDialog
 import ru.azimut.app.core.storage.TrackStore
 import ru.azimut.app.ui.LocalLang
 import ru.azimut.app.ui.components.PlatformBackHandler
@@ -124,6 +127,7 @@ fun App() {
     var startupScanMessage by remember { mutableStateOf<String?>(null) }
     var pointsRecoveryMessage by remember { mutableStateOf<String?>(null) }
     var trackDeleteError by remember { mutableStateOf<String?>(null) }
+    var autoUpdate by remember { mutableStateOf<UpdateResult.Available?>(null) }
 
     LaunchedEffect(Unit) {
         val t0 = System.currentTimeMillis()
@@ -187,6 +191,24 @@ fun App() {
             }
         mark("autosave")
         ready = true
+    }
+
+    // One background check per day: later launches stay offline until the next day.
+    // A failure is not persisted, so a temporary network error is retried on the next start.
+    LaunchedEffect(ready) {
+        if (!ready) return@LaunchedEffect
+        val now = System.currentTimeMillis()
+        val day = 24L * 60 * 60 * 1000
+        if (settings.lastUpdateCheckMs > 0 && now - settings.lastUpdateCheckMs < day) return@LaunchedEffect
+        val result = runCatching { UpdateChecker.check() }.getOrNull() ?: return@LaunchedEffect
+        if (result is UpdateResult.Available) autoUpdate = result
+        if (result is UpdateResult.Available ||
+            result is UpdateResult.Latest
+        ) {
+            val next = settings.copy(lastUpdateCheckMs = now)
+            settings = next
+            withContext(Dispatchers.IO) { settingsStore.save(next) }
+        }
     }
 
     // Background journal index rebuild: parsing a multi-MB GPX takes ~a minute on ART,
@@ -1106,6 +1128,10 @@ fun App() {
                     pendingRecovery = null
                 },
             )
+
+            autoUpdate?.let { update ->
+                UpdateDialog(update) { autoUpdate = null }
+            }
         }
     }
 }
