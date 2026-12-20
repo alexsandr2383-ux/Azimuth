@@ -36,7 +36,7 @@ class TrackNameLocalizationTest {
         val dt = Instant.fromEpochMilliseconds(timeMillis).toLocalDateTime(TimeZone.currentSystemDefault())
 
         fun two(value: Int) = value.toString().padStart(2, '0')
-        return prefix + two(dt.day) + "." + two(dt.monthNumber) + " " + two(dt.hour) + ":" + two(dt.minute)
+        return prefix + two(dt.day) + "." + two(dt.month.ordinal + 1) + " " + two(dt.hour) + ":" + two(dt.minute)
     }
 
     @Test

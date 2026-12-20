@@ -103,7 +103,7 @@ fun MapScreen(
     onOpenSettings: () -> Unit,
     onOpenHelp: () -> Unit,
     onOpenAbout: () -> Unit,
-    /** Desktop-only В«РРЅСЃС‚СЂСѓРјРµРЅС‚С‹В» entry; null keeps the row out of the menu (Android). */
+    /** Desktop-only «Инструменты» entry; null keeps the row out of the menu (Android). */
     onOpenTools: (() -> Unit)? = null,
     /** Bumped by the app when NavData content changes; reloads DEM cache and OOPT layer. */
     dataVersion: Int = 0,
@@ -112,7 +112,7 @@ fun MapScreen(
     /** Extra saved tracks drawn as thin background lines (journal eye toggle). */
     backgroundTracks: List<Track> = emptyList(),
     following: Boolean,
-    /** Pre-start choices from the В«Р’РµРґРµРЅРёРµ РїРѕ С‚СЂРµРєСѓВ» screen (reversed/loop/threshold/auto-target). */
+    /** Pre-start choices from the «Ведение по треку» screen (reversed/loop/threshold/auto-target). */
     followSetup: ru.azimut.app.core.routing.FollowSetup =
         ru.azimut.app.core.routing
             .FollowSetup(),
@@ -123,11 +123,11 @@ fun MapScreen(
     /** Track picker sheet: show/hide a saved track by id, and set its line colour. */
     onToggleTrackId: (String, Boolean) -> Unit = { _, _ -> },
     onSetTrackColor: (String, String) -> Unit = { _, _ -> },
-    /** Turns every drawn track off (sheet button В«РџРѕРіР°СЃРёС‚СЊ РІСЃРµВ»). */
+    /** Turns every drawn track off (sheet button «Погасить все»). */
     onClearShownTracks: () -> Unit = {},
     onRenameTrack: (Track, String) -> Unit = { _, _ -> },
     onDeleteTrack: (String) -> Unit = {},
-    /** Journal contents for the route window's В«Tracks & plansВ» tab. */
+    /** Journal contents for the route window's «Tracks & plans» tab. */
     trackSummaries: List<ru.azimut.app.core.model.TrackSummary> = emptyList(),
 ) {
     val recorder by TrackRecorder.state.collectAsState()
@@ -178,7 +178,7 @@ fun MapScreen(
     var showSearch by remember { mutableStateOf(false) }
     var selectedWaypoint by remember { mutableStateOf<Waypoint?>(null) }
     var showStartRecording by remember { mutableStateOf(false) }
-    // Journal track finished recently вЂ” ask "continue or new?" before the preset dialog.
+    // Journal track finished recently — ask "continue or new?" before the preset dialog.
     var continueCandidate by remember { mutableStateOf<Track?>(null) }
     val trackStore =
         remember {
@@ -270,7 +270,7 @@ fun MapScreen(
     var renamingTrack by remember { mutableStateOf<Track?>(null) }
 
     // Fuel line for the top route card and the route dialog; hidden entirely when
-    // fuel settings are zero/blank вЂ” display must not rely on stale fuelResult alone.
+    // fuel settings are zero/blank — display must not rely on stale fuelResult alone.
     val fuelText =
         if (!fuelEnabled) {
             null
@@ -354,7 +354,7 @@ fun MapScreen(
                 .SusaninWatch(demStore)
         }
     // Parsing every zone JSON on the main thread stalls the first frame and every
-    // dataVersion bump вЂ” load the polygons on Default and start empty meanwhile.
+    // dataVersion bump — load the polygons on Default and start empty meanwhile.
     var protectedPolygons by remember(settings.showProtected) {
         mutableStateOf<List<ru.azimut.app.core.protected.ProtectedPolygon>>(emptyList())
     }
@@ -1031,7 +1031,7 @@ fun MapScreen(
             }
         }
     }
-    // Dialogs get their own В«BackВ». Declared after the handler above, they win while open;
+    // Dialogs get their own «Back». Declared after the handler above, they win while open;
     // without them the map would arm the exit confirmation instead of closing the dialog.
     PlatformBackHandler(enabled = dataOfferNeeds != null) { dataOfferNeeds = null }
     PlatformBackHandler(enabled = renamingTrack != null) { renamingTrack = null }
@@ -1135,7 +1135,7 @@ fun MapScreen(
                 "Не удалось скачать карты маршрута (возможно, слишком большая область).",
                 "Could not download route maps (the area may be too large).",
             )
-        // Mobile В«РљР°СЂС‚С‹ РІРґРѕР»СЊ РјР°СЂС€СЂСѓС‚Р°В»: bbox of the track with ~2 km padding, zoom cap
+        // Mobile «Карты вдоль маршрута»: bbox of the track with ~2 km padding, zoom cap
         // scales with the area so a long route does not request tens of thousands of tiles.
         val corridorShortMessage = tr("Маршрут слишком короткий.", "The route is too short.")
         val roadFoundPrefix = tr("Ближайшая дорога: ", "Nearest road: ")
@@ -1592,7 +1592,7 @@ fun MapScreen(
                 },
             )
 
-            // Shared caption: the В«РњР°СЂС€СЂСѓС‚В» control and the route card below.
+            // Shared caption: the «Маршрут» control and the route card below.
             val routeLabel = tr("Маршрут", "Route")
             MapControlStack(
                 settings = settings,

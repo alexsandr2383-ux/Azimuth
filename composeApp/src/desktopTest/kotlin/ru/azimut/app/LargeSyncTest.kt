@@ -60,13 +60,13 @@ class LargeSyncTest {
 
         val up = runBlocking { SyncEngine.run(storage) }
         assertTrue(up is SyncEngine.Result.Done, "upload result: $up")
-        assertEquals(1, (up as SyncEngine.Result.Done).uploaded)
+        assertEquals(1, up.uploaded)
         assertEquals(size.toLong(), File(remoteDir, "maps/big.mbtiles").length())
 
         assertTrue(local.delete())
         val down = runBlocking { SyncEngine.run(storage) }
         assertTrue(down is SyncEngine.Result.Done, "download result: $down")
-        assertEquals(1, (down as SyncEngine.Result.Done).downloaded)
+        assertEquals(1, down.downloaded)
         assertEquals(size.toLong(), local.length())
     }
 }

@@ -12,12 +12,14 @@ import ru.azimut.app.core.sync.SyncEngine
 import ru.azimut.app.core.sync.SyncEntry
 import ru.azimut.app.core.sync.SyncManifest
 
+private val lenientJson = Json { ignoreUnknownKeys = true }
+
 class SyncEngineTest {
     /** Old manifests (before the baseline fields) must keep decoding. */
     @Test
     fun entryOldJsonMigratesWithDefaults() {
         val entry =
-            Json { ignoreUnknownKeys = true }
+            lenientJson
                 .decodeFromString<SyncEntry>("""{"path":"tracks/x.gpx","size":10,"modifiedAt":123}""")
         assertEquals(0L, entry.remoteModifiedAt)
         assertEquals(0L, entry.remoteSize)
@@ -130,7 +132,7 @@ class SyncEngineTest {
             // Same mtime, different size -> conflict; local is not older, so local wins.
             val first = runBlocking { SyncEngine.run(storage) }
             assertTrue(first is SyncEngine.Result.Done)
-            val done = first as SyncEngine.Result.Done
+            val done = first
             assertEquals(1, done.conflictCopies)
             // Winner transferred to the remote.
             assertEquals(localBytes.toList(), storage.files["tracks/x.bin"]!!.first.toList())
@@ -143,7 +145,7 @@ class SyncEngineTest {
             val entry = manifest?.entries?.firstOrNull { it.path == "tracks/x.bin" }
             assertTrue(entry != null && entry.remoteModifiedAt != 0L)
             val second = runBlocking { SyncEngine.run(storage) }
-            assertTrue(second is SyncEngine.Result.Done && (second as SyncEngine.Result.Done).conflictCopies == 0)
+            assertTrue(second is SyncEngine.Result.Done && second.conflictCopies == 0)
         } finally {
             System.setProperty("user.home", oldHome)
             temp.deleteRecursively()
@@ -238,7 +240,7 @@ class SyncEngineTest {
             // Identical bytes: nothing to transfer, no conflict copies.
             val same = runBlocking { SyncEngine.run(storage) }
             assertTrue(same is SyncEngine.Result.Done)
-            assertEquals(0, (same as SyncEngine.Result.Done).conflictCopies)
+            assertEquals(0, same.conflictCopies)
             assertEquals(0, same.uploaded + same.downloaded)
 
             // Same size, one byte differs: must surface as a conflict, not silence.
@@ -246,7 +248,7 @@ class SyncEngineTest {
             SyncEngine.saveManifest(SyncManifest())
             val differing = runBlocking { SyncEngine.run(storage) }
             assertTrue(differing is SyncEngine.Result.Done)
-            assertEquals(1, (differing as SyncEngine.Result.Done).conflictCopies)
+            assertEquals(1, differing.conflictCopies)
         } finally {
             System.setProperty("user.home", oldHome)
             temp.deleteRecursively()
