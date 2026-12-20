@@ -1,12 +1,12 @@
 # Азимут 2 — состояние работы
 
-Рабочая папка: `D:\1_My_Project\Azimut_2` (копия `D:\Azimut-Dev`, старая папка не тронута).
+Рабочая папка: `D:\1_My_Project\Azimut\Source` (исходники; сборки — `..\Android\`, `..\Windows\`, ключи — `..\Keys\`). Старые `Azimut_2` и `D:\Azimut-Dev` удалены.
 
 ## Как собирать и проверять
-- Перед Gradle: `GRADLE_USER_HOME=D:\Azimut-Dev\.gradle-home` и `GRADLE_OPTS="-Djava.io.tmpdir=D:/1_My_Project/Azimut_2/.gradle-tmp"` (обход кириллического профиля; tmpdir убран из gradle.properties, т.к. ломал CI на Linux).
+- JDK: `C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot`. Сборки от 11.12 шли с обычным `GRADLE_USER_HOME` (`C:\Users\Александр\.gradle`) — отдельный ASCII-хом не нужен; если воркер тестов упадёт с `GradleWorkerMain ClassNotFoundException`, задать `GRADLE_USER_HOME` на ASCII-путь. tmpdir убран из gradle.properties, т.к. ломал CI на Linux.
 - Тесты и сборка: `./gradlew :composeApp:desktopTest :composeApp:assembleDebug`.
 - Телефон: `adb install -r composeApp/build/outputs/apk/debug/composeApp-debug.apk` (данные сохраняются).
-- Wi-Fi adb: `adb connect 192.168.0.101:5555` (если IP сменился — один раз по USB `adb tcpip 5555`).
+- Wi-Fi adb: `adb connect 192.168.0.103:5555` (если IP сменился — один раз по USB `adb tcpip 5555`).
 - В Git Bash для путей `/sdcard/...` нужен `MSYS_NO_PATHCONV=1`.
 - ВАЖНО: не автоматизировать нажатия на реальных данных телефона без копии файлов (так был потерян трек).
 
@@ -65,7 +65,7 @@
 - Бэкап-копии `.jar` от ручной подмены удалены вместе со старой сборкой — чистая пересборка.
 
 ## Как начать следующую сессию
-Скажи: «Прочитай PROGRESS.md в D:\1_My_Project\Azimut_2 и продолжай по плану с пункта 1/2». Перед правками UI не нажимай на реальных данных телефона без копии; для тестов использовать отдельный профиль.
+Скажи: «Прочитай PROGRESS.md в D:\1_My_Project\Azimut\Source и продолжай по плану с пункта 1/2». Перед правками UI не нажимай на реальных данных телефона без копии; для тестов использовать отдельный профиль.
 
 ## Образцы интерфейса
 - Guru Maps Pro на телефоне: `com.bodunov.GalileoPro` (экраны: настройки с цветными иконками и значением в строке, шторка слоёв с вкладками, облачко по долгому нажатию).

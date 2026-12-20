@@ -18,14 +18,9 @@
 .\gradlew.bat bundleRelease                                      # AAB (R8 + shrink, keep-rules в composeApp/proguard-rules.pro)
 ```
 
-**ВАЖНО: тесты запускать с ASCII-хомом Gradle** — с кириллическим `C:\Users\Александр\.gradle` воркер тестов падает
-(`GradleWorkerMain ClassNotFoundException`). Рабочий обход:
-
-```
-set GRADLE_USER_HOME=D:\1_My_Project\Azimut_2\.gradle-home
-.\gradlew.bat desktopTest
-```
-`.gradle-home` (1.6 ГБ, кэши зависимостей) и `.gradle-tmp` — в `.gitignore`.
+**Примечание о `GRADLE_USER_HOME`:** сборки от 11.12 шли с обычным `C:\Users\Александр\.gradle`.
+Если воркер тестов упадёт с `GradleWorkerMain ClassNotFoundException` — задать `GRADLE_USER_HOME`
+на ASCII-путь (например, `D:\gradle-home`): отдельной папки `Azimut_2\.gradle-home` больше нет.
 
 **Установка на телефон (USB, adb):**
 ```
