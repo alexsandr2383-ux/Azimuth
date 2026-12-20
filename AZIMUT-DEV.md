@@ -44,15 +44,14 @@ compileSdk **37.1** / targetSdk 37, minSdk 26. JDK 21. Более новый Com
 ## Стиль и статический анализ
 
 - ktlint (плагин 12.3.0, движок **1.5.0** — версия задана явно: дефолтный 1.0.1 не парсит Kotlin 2.1) + .editorconfig; форматирование — `.gradlew.bat :composeApp:ktlintFormat`. Отключены: line length, import-ordering, value-argument/parameter-comment, discouraged-comment-location (+ зависимый if-else-wrapping), function/property-naming (Compose-имена).
-- detekt 1.23.7, конфиг `config/detekt.yml`: правила сложности выключены до разбора `MapScreen`; включены potential-bugs/performance/style (без MaxLineLength/MagicNumber).
+- detekt 1.23.8, конфиг `config/detekt.yml`: правила сложности выключены до разбора `MapScreen`; включены potential-bugs/performance/style (без MaxLineLength/MagicNumber).
 - Перед коммитом: `ktlintCheck detekt desktopTest`.
 
-## Версионирование (менять всегда вместе)
-1. `composeApp/build.gradle.kts` — `versionCode` / `versionName`
-2. `SettingsScreen.kt` — InfoRow «Версия»
-3. `AboutScreen.kt` — Info «Версия»
-4. `HelpScreen.kt` — заголовок «Ограничения версии …»
-5. `INSTRUKCIYA.md` — шапка и заголовок ограничений; затем pandoc + Word COM
+## Версионирование и релиз
+1. `composeApp/src/commonMain/kotlin/ru/azimut/app/AppInfo.kt` — `VERSION` / `VERSION_CODE` (единственный источник; его читают build.gradle.kts и UI).
+2. `INSTRUKCIYA.md` — шапка/«Что нового» (затем pandoc + Word COM, по желанию).
+3. Заметки релиза — `docs/archive/RELEASE-<версия>.md` (попадут в тело GitHub Release).
+4. Коммит, тег `v<версия>`, `git push origin v<версия>` — CI соберёт APK/AAB/EXE/MSI/portable zip и опубликует GitHub Release (`.github/workflows/ci.yml`, джобы `release-*`). `workflow_dispatch` — сухой прогон сборки без публикации.
 
 ## Структура кода (composeApp/src)
 

@@ -97,6 +97,15 @@ adb -s KKS230714002554 install -r androidApp\build\outputs\apk\release\androidAp
 - Диагностика: `adb shell "top -b -n 1 -H -p $(pidof ru.azimut.app)"`, `dumpsys meminfo`.
 - ПК: `composeApp\build\compose\binaries\main\app\Azimuth\Azimuth.exe` (после проверок закрыть).
 
+## Релиз (автоматически в CI)
+
+1. Поднять `VERSION`/`VERSION_CODE` в `AppInfo.kt` (+ при желании обновить `INSTRUKCIYA.md`).
+2. Заметки релиза — `docs/archive/RELEASE-<версия>.md` (если файла нет, GitHub сгенерирует из коммитов).
+3. Коммит и тег: `git tag v<версия> && git push origin v<версия>`.
+4. CI (`.github/workflows/ci.yml`): джобы `release-android` (APK/AAB), `release-windows`
+   (EXE/MSI/portable zip), `release-publish` (GitHub Release + 5 ассетов). Ручной
+   `workflow_dispatch` — сухой прогон сборки без публикации. Тег должен совпадать с `AppInfo.VERSION`.
+
 ## Правила
 
 - Структуру меню менять только с явного разрешения; «Для разработчиков» разрешён.
