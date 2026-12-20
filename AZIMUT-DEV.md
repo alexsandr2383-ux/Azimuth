@@ -1,4 +1,4 @@
-# Азимут / Azimuth — документация разработчика (v0.8.0)
+# Азимут / Azimuth — документация разработчика (v0.10.5)
 
 Всё, что нужно для продолжения работы. Пользовательская инструкция — `INSTRUKCIYA.md` (обновляется вместе с кодом).
 
@@ -12,7 +12,7 @@
 .\gradlew.bat bundleRelease                                     # AAB: composeApp\build\outputs\bundle\release\
 .\gradlew.bat createDistributable                               # Desktop: composeApp\build\compose\binaries\main\app\Azimuth\Azimuth.exe
 .\gradlew.bat packageExe packageMsi                             # установщики (WiX Gradle скачивает сам)
-.\gradlew.bat desktopTest                                       # unit-тесты (189)
+.\gradlew.bat desktopTest                                       # unit-тесты (271)
 .\gradlew.bat testDebugUnitTest                                  # Android-юнит-тесты (JVM)
 .\gradlew.bat ktlintCheck detekt                                 # стиль и статический анализ
 .\gradlew.bat bundleRelease                                      # AAB (R8 + shrink, keep-rules в composeApp/proguard-rules.pro)
@@ -106,7 +106,7 @@ compileSdk **37.1** / targetSdk 37, minSdk 26. JDK 21. Более новый Com
 - NavData: `maps/ tracks/ dem/ photos/ voice/ backups/ import/ protected/ export/ xyz/ routing/segments4 profiles2`.
 - Автоимпорт из `import/` на старте (gpx kml kmz tcx geojson json mbtiles sqlitedb gpkg hgt tif tiff), исключение `autoscan.json`.
 - Источники: Copernicus GLO-30/90 (S3, без токена), Overpass API (overpass-api.de), Open-Meteo (текущая + 24 ч + 3 дня), Nominatim (поиск по названию). Никаких выдуманных URL.
-- Версия 0.7.0: см. «Версионирование» и `AppInfo.kt`. Desktop `packageVersion` синхронизирован с `AppInfo`.
+- Текущая версия — в `AppInfo.kt` (см. «Версионирование»). Desktop `packageVersion` синхронизирован с `AppInfo`.
 
 ## Что нового в 0.5.6–0.6.1 (для разработчика)
 - Подписи точек: `poiLabelText` (commonMain, отсекает теги/`node/…`), desktop — `drawText` в общем Canvas, Android — Compose `Canvas` поверх `AndroidView` с пересчётом по `cameraTick` (camera idle). Коллизии — список занятых `Rect`.
@@ -122,7 +122,7 @@ compileSdk **37.1** / targetSdk 37, minSdk 26. JDK 21. Более новый Com
 - Хиллшейд: первый рендер тайла ~100 мс (кэш далее).
 - LAN-синк: канал не шифрован (токен 12 симв., path-guard по canonical containment) — для домашней сети.
 - Overpass: relations → только внешние контуры; 429/504 → «сервер перегружен».
-- desktopTest требует GRADLE_USER_HOME-обход (см. выше).
+- desktopTest: обычно работает с обычным `GRADLE_USER_HOME`; если воркер падает — см. примечание о `GRADLE_USER_HOME` выше.
 - Android: чужие папки видны только после выбора SAF-папки; «все файлы» не запрашиваются (требование Play).
 - На карте нет подписей точек — только маркеры.
 - Окно маршрута/контекст-меню вынесены из `MapScreen.kt` (~2030 строк) в `MapRouteDialog.kt`/`MapContextMenu.kt`; дальнейшие кандидаты — `AddPointDialog`, карточки/панели.
@@ -131,7 +131,7 @@ compileSdk **37.1** / targetSdk 37, minSdk 26. JDK 21. Более новый Com
 1. **P5 iOS** — только при наличии Mac; архитектура готова (expect/actual изолированы).
 2. **Нижняя навигационная панель** — сделана в 0.3.4 (ширина < 600 dp; выпадающее меню карты сохранено).
 3. Идеи на потом: кластеры POI на Android, поиск АЗС для трамплинов-топлива (нужен офлайн-источник данных).
-4. Тесты: синк/DEM/ретеншн/ДП/EXIF/TileDb-битые/трек-сравнение/топливо/автобэкап покрыты; Compose UI-тесты появились (`MapScreenDialogsTest`, `compose.uiTest`); дальше — правила навигации и экранные сценарии. Android-юнит-тесты есть (`src/androidUnitTest`, 2 теста); CI их пока не запускает — добавить при следующем проходе.
+4. Тесты: синк/DEM/ретеншн/ДП/EXIF/TileDb-битые/трек-сравнение/топливо/автобэкап покрыты; Compose UI-тесты появились (`MapScreenDialogsTest`, `ToolsScreenTest`, `compose.uiTest`); дальше — правила навигации и экранные сценарии. Android-юнит-тесты (`src/androidUnitTest`, 4 теста) запускаются в CI (`testDebugUnitTest`).
 5. **Форматы координат (ввод/импорт точек)** — сейчас только десятичные градусы (DD). Нужны автоопределение и/или выбор формата при импорте и ручном вводе (файлы организаторов/геокэшинг, сотни точек): DDM (N 55° 12.345'), DMS, варианты разделителей/колонок CSV и т.п.; уточнить по реальному файлу.
 6. **Подключение карт «как в AlpineQuest»** — уточнить сценарий (URL-шаблоны {s}/TMS {-y}/quadkey, WMS/WMTS, импорт каталогов/описаний провайдеров, пакетная загрузка области для пользовательских XYZ и др.); сейчас: XYZ {z}/{x}/{y} + растровый MBTiles (импорт .sqlitedb/.gpkg).
 

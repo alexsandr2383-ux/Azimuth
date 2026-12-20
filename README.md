@@ -7,7 +7,16 @@
 
 Платформы: **Android** (основная, фоновая запись через foreground service) и **Windows/десктоп**
 (одна кодовая база Kotlin Multiplatform). Стек: Kotlin 2.x + Compose Multiplatform,
-MapLibre (Android view + Desktop canvas), kotlinx.serialization, Gradle 8 / JDK 21.
+MapLibre (Android view + Desktop canvas), kotlinx.serialization, Gradle 9.9 / JDK 21.
+
+## Скачать
+
+Готовые сборки последней версии — в разделе [Releases](https://github.com/alexsandr2383-ux/Azimuth/releases/latest):
+
+- **Android** — `Azimuth-<версия>.apk` (установка вручную, Android попросит разрешить установку из браузера).
+- **Windows** — `Azimuth-<версия>.exe`, `Azimuth-<версия>.msi` или портативный `Azimuth-<версия>-windows-portable.zip`.
+
+Данные и настройки хранятся в папке `NavData` и переносятся между устройствами и версиями.
 
 ## Возможности
 
