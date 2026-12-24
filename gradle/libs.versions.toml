@@ -10,7 +10,7 @@ androidx-core = "1.17.0"
 maplibre = "13.8.0"
 sqlite-jdbc = "3.54.1.0"
 jserialcomm = "2.11.0"
-ktlint = "12.3.0"
+ktlint = "15.0.1"
 detekt = "1.23.8"
 
 [libraries]
